@@ -79,9 +79,14 @@ public enum TaskQueries {
     }
 
     /// Completed tasks, most recent first.
+    /// The Completed list shows the most recent completions only; it would otherwise grow without bound.
+    public static let completedLimit = 500
+
     public static func completed() -> FetchDescriptor<TodoTask> {
-        FetchDescriptor(
+        var descriptor = FetchDescriptor<TodoTask>(
             predicate: #Predicate { $0.isCompleted }, sortBy: [SortDescriptor(\.completedAt, order: .reverse)])
+        descriptor.fetchLimit = completedLimit
+        return descriptor
     }
 }
 

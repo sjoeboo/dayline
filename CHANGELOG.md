@@ -1,0 +1,31 @@
+# Changelog
+
+All notable changes to Dayline. The format follows [Keep a Changelog](https://keepachangelog.com/), and versions
+follow [Semantic Versioning](https://semver.org/).
+
+## [1.0.0] - 2026-12-01
+
+First release, for iPhone, iPad and Mac.
+
+### Added
+- **Tasks:** lists in folders, tags, priorities, notes in Markdown, subtasks, dates with optional times and
+  durations, reminders. Sort by manual order, date or priority; filter by tag; search.
+- **Quick add:** natural-language capture ("pay rent every month on the 1st #Home !3") with live highlights you can
+  tap to undo, from every list, ⌘N, and the "+" that's always one tap away.
+- **Repeating tasks:** daily, weekdays, weekly on chosen days, every N weeks, monthly by date or Nth weekday, yearly,
+  with month-end handling and readable summaries.
+- **Schedule picker:** type a date, quick chips, a compact month grid, time and duration, repeat and reminders.
+- **End-of-day rollover:** when your day ends, choose what happens to unfinished tasks.
+- **Agenda:** list, day, 3-day, week and month views with your calendars (read-only), drag to reschedule and resize,
+  and per-device calendar selection. Dismiss events in Dayline without touching the calendar.
+- **Notifications:** local reminders with Complete, Snooze and Tomorrow actions, planned per device.
+- **iCloud sync:** private CloudKit database, synced settings, duplicate merging, and a status you can see.
+- **Widgets and Shortcuts:** Today and Upcoming widgets (configurable, interactive checkboxes, Lock Screen), App
+  Intents for adding, completing and opening lists, and Siri phrases.
+- **Import and export:** full Dayline JSON export ([format](docs/EXPORT_FORMAT.md)); import from Dayline, Todoist
+  (CSV) and TickTick (backup CSV) with a preview and Undo Import.
+- **Settings:** general, tasks, end of day, agenda and calendars, reminders, appearance, sync and privacy, import and
+  export, about.
+- **Accessibility:** VoiceOver labels and actions on rows and agenda items, Dynamic Type through AX5, Increase
+  Contrast colors, Reduce Motion, full keyboard control on Mac.
+- Welcome cards on first launch.

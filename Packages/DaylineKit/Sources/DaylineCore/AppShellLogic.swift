@@ -100,6 +100,12 @@ public enum TaskSearch {
     public static func filter(_ tasks: [TodoTask], query: String) -> [TodoTask] {
         tasks.filter { matches(title: $0.title, notes: $0.notesMarkdown, query: query) }
     }
+
+    /// The tasks carrying the tag with `tagID`; all of them when it's nil (§5.1, "filter by tag").
+    public static func filter(_ tasks: [TodoTask], tagID: UUID?) -> [TodoTask] {
+        guard let tagID else { return tasks }
+        return tasks.filter { task in (task.tags ?? []).contains { $0.id == tagID } }
+    }
 }
 
 /// When the logical day changes, so the UI can refresh "today" exactly then (PROJECT.md D11).

@@ -4,12 +4,21 @@ A calm, native task manager for iPhone, iPad and Mac, in the spirit of TickTick,
 Fast natural-language capture ("pay rent every month on the 1st #Home !3"), repeating tasks, an agenda
 that shows your calendar next to your tasks, and private iCloud sync. Single-user, open source (MIT).
 
-> **Status:** early development. See the full spec in [docs/PROJECT.md](docs/PROJECT.md) and the
-> implementation roadmap in [docs/prompts/](docs/prompts/README.md).
+> **Status:** 1.0. See the spec in [docs/PROJECT.md](docs/PROJECT.md), how it's built in
+> [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), what's next in [docs/ROADMAP.md](docs/ROADMAP.md), and what changed
+> in [CHANGELOG.md](CHANGELOG.md).
 
 ## Screenshots
 
-_Coming soon._
+<p>
+  <img src="docs/images/iphone-today.png" width="260" alt="Today on iPhone, light">
+  <img src="docs/images/iphone-today-dark.png" width="260" alt="Today on iPhone, dark">
+</p>
+
+## Privacy
+
+No accounts, no analytics, nothing sent to the developer. Your data stays on your devices and in your own iCloud.
+Details: [docs/PRIVACY.md](docs/PRIVACY.md).
 
 ## Requirements
 
@@ -64,3 +73,7 @@ swift format lint --strict --recursive App Widgets Packages/DaylineKit/Sources P
 ## License
 
 [MIT](LICENSE)
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md).

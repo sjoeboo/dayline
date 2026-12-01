@@ -45,3 +45,18 @@ struct PaletteTests {
         #expect(DaylineColor.custom(hex: "#123456").darkHex == "#123456")
     }
 }
+
+@Test func increaseContrastVariantsReachAAA() throws {
+    for color in DaylinePalette.allCases {
+        for (hex, dark, rows) in [
+            (color.lightHex, false, ["#FFFFFF", "#F2F2F7"]), (color.darkHex, true, ["#1C1C1E", "#2C2C2E"]),
+        ] {
+            let high = try #require(DaylineColor.highContrast(hex, dark: dark))
+            for row in rows {
+                #expect(try #require(DaylineColor.contrast(high, row)) >= 7, "\(color) \(dark ? "dark" : "light")")
+            }
+        }
+    }
+    #expect(DaylineColor.highContrast("#000000", dark: false) == "#000000")
+    #expect(DaylineColor.highContrast("nope", dark: true) == nil)
+}

@@ -111,6 +111,17 @@ struct SidebarView: View {
                 ToolbarItem(placement: .bottomBar) {
                     SyncStatusLabel().labelStyle(.iconOnly)
                 }
+                // Bottom bar, not the top: on iPad the sidebar's top bar is narrow and the title got squeezed.
+                #if DEBUG
+                    ToolbarItem(placement: .bottomBar) {
+                        Menu("Debug", systemImage: "ladybug") {
+                            Button("Seed Sample Data") { services.seedSampleData() }
+                            Button("Seed 10,000 Tasks") { services.seedStressData() }
+                            Button("Erase All Data", role: .destructive) { services.eraseAllData() }
+                            Button("Advance Logical Day") { services.debugAdvanceLogicalDay() }
+                        }
+                    }
+                #endif
                 // Same spot as the task list's "+", so adding a task is one tap from anywhere.
                 ToolbarItem(placement: .bottomBar) { Spacer() }
                 ToolbarItem(placement: .bottomBar) {
@@ -119,15 +130,6 @@ struct SidebarView: View {
                     }
                     .accessibilityHint("Adds to the Inbox")
                 }
-                #if DEBUG
-                    ToolbarItem(placement: .topBarLeading) {
-                        Menu("Debug", systemImage: "ladybug") {
-                            Button("Seed Sample Data") { services.seedSampleData() }
-                            Button("Erase All Data", role: .destructive) { services.eraseAllData() }
-                            Button("Advance Logical Day") { services.debugAdvanceLogicalDay() }
-                        }
-                    }
-                #endif
             }
         #endif
     }

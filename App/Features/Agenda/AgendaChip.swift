@@ -54,8 +54,13 @@ struct AgendaChip: View {
         .contentShape(Rectangle())
         .onTapGesture { appState.selectedTaskID = task.id }
         .draggable(TaskDrag.payload(task.id))
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isButton)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(taskLabel(task))
+        .accessibilityAddTraits(task.isCompleted ? [.isButton, .isSelected] : .isButton)
+        .accessibilityHint("Opens the task")
+        .accessibilityAction(named: task.isCompleted ? "Mark Incomplete" : "Complete") {
+            services.toggleCompletion([task.id])
+        }
     }
 
     private func eventChip(_ event: AgendaEvent, dismissed: Bool) -> some View {
@@ -83,8 +88,32 @@ struct AgendaChip: View {
             Button("Open in Calendar", systemImage: "calendar") { calendars.openInCalendar(event) }
         }
         .sheet(isPresented: $showsEvent) { EventDetailView(event: event) }
-        .accessibilityElement(children: .combine)
-        .accessibilityHint(dismissed ? "Dismissed calendar event" : "Calendar event")
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(eventLabel(event, dismissed: dismissed))
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction(named: dismissed ? "Show in Dayline Again" : "Dismiss in Dayline") {
+            dismissed ? services.undismiss(event) : services.dismiss(event)
+        }
+        .accessibilityAction(named: "Open in Calendar") { calendars.openInCalendar(event) }
+    }
+
+    /// "Task, Write report, 9:00 AM, repeats, completed": time and type even where the chip is too small to show them.
+    private func taskLabel(_ task: AgendaTask) -> String {
+        var parts = [String(localized: "Task"), task.title, whenText]
+        if task.isRepeating { parts.append(String(localized: "repeats")) }
+        if task.isCompleted { parts.append(String(localized: "completed")) }
+        return parts.joined(separator: ", ")
+    }
+
+    private func eventLabel(_ event: AgendaEvent, dismissed: Bool) -> String {
+        var parts = [String(localized: "Calendar event"), event.title, whenText]
+        if dismissed { parts.append(String(localized: "dismissed")) }
+        return parts.joined(separator: ", ")
+    }
+
+    private var whenText: String {
+        guard let start = item.startMinute else { return String(localized: "all day") }
+        return timeText(start)
     }
 
     private func timeText(_ minute: Int) -> String {

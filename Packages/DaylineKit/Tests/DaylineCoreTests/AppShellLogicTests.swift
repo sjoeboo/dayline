@@ -135,6 +135,19 @@ struct GroupingAndQueryTests {
         #expect(groups[1].tasks.map(\.title) == ["today b", "today a"])
     }
 
+    @Test func filterByTag() throws {
+        let f = try Fixture()
+        let work = DaylineModels.Tag(name: "work")
+        f.context.insert(work)
+        let tagged = try f.tasks.create(title: "tagged")
+        tagged.tags = [work]
+        try f.tasks.create(title: "plain")
+        let tasks = try f.context.fetch(FetchDescriptor<TodoTask>(sortBy: [SortDescriptor(\.sortOrder)]))
+        #expect(TaskSearch.filter(tasks, tagID: work.id).map(\.title) == ["tagged"])
+        #expect(TaskSearch.filter(tasks, tagID: nil).count == 2)
+        #expect(TaskSearch.filter(tasks, tagID: UUID()).isEmpty)
+    }
+
     @Test func sortOptions() throws {
         let f = try Fixture()
         try f.tasks.create(title: "a undated low", priority: .low)

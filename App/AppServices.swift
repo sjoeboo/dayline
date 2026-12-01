@@ -249,6 +249,11 @@ final class AppServices {
             perform("Seed") { try PreviewData.seed(context, now: Date(), calendar: .autoupdatingCurrent) }
         }
 
+        /// 10k tasks in 300 lists, for performance work (prompt 18). Erase All Data removes them.
+        func seedStressData() {
+            perform("Seed stress data") { try StressData.seed(context, today: appState.today, now: appState.now()) }
+        }
+
         /// Moves the app clock a day forward and checks for rollover, as if the day just ended.
         func debugAdvanceLogicalDay() {
             AppClock.offset += 24 * 60 * 60

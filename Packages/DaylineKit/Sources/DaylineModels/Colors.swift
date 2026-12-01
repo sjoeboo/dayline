@@ -129,6 +129,24 @@ public enum DaylineColor: Hashable, Sendable {
         return 0.2126 * channel(16) + 0.7152 * channel(8) + 0.0722 * channel(0)
     }
 
+    /// Increase Contrast variant: `hex` mixed toward black (light appearance) or white (dark) in small steps until it
+    /// reaches `ratio` (WCAG AAA, 7:1) against the darkest/lightest row background of that appearance. Unchanged if it
+    /// already does; nil if `hex` is unreadable.
+    public static func highContrast(_ hex: String, dark: Bool, ratio: Double = 7) -> String? {
+        let digits = hex.hasPrefix("#") ? String(hex.dropFirst()) : hex
+        guard digits.count == 6, let value = UInt32(digits, radix: 16) else { return nil }
+        let backgrounds = dark ? ["#1C1C1E", "#2C2C2E"] : ["#FFFFFF", "#F2F2F7"]
+        let target: Double = dark ? 255 : 0
+        let channels = [16, 8, 0].map { Double((value >> UInt32($0)) & 0xFF) }
+        for step in 0...20 {
+            let mix = Double(step) / 20
+            let mixed = channels.map { Int(($0 + (target - $0) * mix).rounded()) }
+            let candidate = String(format: "#%02X%02X%02X", mixed[0], mixed[1], mixed[2])
+            if backgrounds.allSatisfy({ (contrast(candidate, $0) ?? 0) >= ratio }) { return candidate }
+        }
+        return dark ? "#FFFFFF" : "#000000"
+    }
+
     /// Contrast ratio between two `#RRGGBB` colors (1…21).
     public static func contrast(_ a: String, _ b: String) -> Double? {
         guard let la = luminance(a), let lb = luminance(b) else { return nil }

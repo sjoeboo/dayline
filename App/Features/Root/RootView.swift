@@ -11,6 +11,12 @@ import SwiftUI
 struct RootView: View {
     @Environment(AppState.self) private var appState
     @Environment(AppServices.self) private var services
+    /// Device-local (SettingsRegistry); not a synced key, so `@AppStorage` is fine here.
+    @AppStorage(SettingsKey.hasSeenOnboarding) private var hasSeenOnboarding = false
+    /// Decided once at launch; in-memory runs are UI tests and demos.
+    @State private var showsOnboarding =
+        !UserDefaults.standard.bool(forKey: SettingsKey.hasSeenOnboarding)
+        && !ProcessInfo.processInfo.arguments.contains("-DaylineInMemory")
 
     var body: some View {
         @Bindable var appState = appState
@@ -43,11 +49,11 @@ struct RootView: View {
         .sheet(item: $appState.organizationEditor) { OrganizationEditor(request: $0) }
         .focusedSceneValue(\.appServices, services)
         .focusedSceneValue(\.appState, appState)
-        .task { services.checkRollover() }
+        .task { if !showsOnboarding { services.checkRollover() } }
         // The platform notification, not `scenePhase`: in this split-view hierarchy the phase can stay `inactive`.
         .onReceive(NotificationCenter.default.publisher(for: Self.didBecomeActive)) { _ in
             appState.refreshToday()
-            services.checkRollover()
+            if !showsOnboarding { services.checkRollover() }
         }
         // The logical day ticked over while the app was open.
         .onChange(of: appState.today) { services.checkRollover() }
@@ -56,7 +62,23 @@ struct RootView: View {
                 RolloverSheet(taskIDs: ids)
             }
         }
-        .onChange(of: appState.selection) { appState.selectedTaskID = nil }
+        // One sheet at a time: the rollover check waits until the welcome cards are closed.
+        .sheet(
+            isPresented: $showsOnboarding,
+            onDismiss: {
+                hasSeenOnboarding = true
+                services.checkRollover()
+            }
+        ) {
+            OnboardingView {
+                hasSeenOnboarding = true
+                showsOnboarding = false
+            }
+        }
+        .onChange(of: appState.selection) {
+            appState.selectedTaskID = nil
+            appState.tagFilter = nil
+        }
     }
 
     private var isInspectingTask: Binding<Bool> {

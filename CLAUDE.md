@@ -25,7 +25,7 @@ literals in `project.yml`, so they can be blanked out. Target-level settings in 
 swift test --package-path Packages/DaylineKit
 xcodebuild -scheme Dayline -destination 'platform=macOS' build
 xcodebuild -scheme Dayline -destination 'platform=iOS Simulator,name=iPhone 17' build
-swift format lint --strict --recursive App Widgets UITests Packages/DaylineKit/Sources Packages/DaylineKit/Tests
+swift format lint --strict --recursive App Widgets Shared UITests Packages/DaylineKit/Sources Packages/DaylineKit/Tests
 xcodebuild test -scheme Dayline -destination 'platform=iOS Simulator,name=iPhone 17' -xcconfig Config/NoSigning.xcconfig
 ```
 
@@ -152,4 +152,8 @@ xcrun simctl io booted screenshot shot.png
   App side: `AppServices+Data.swift`, `DataSettings.swift`. Fixtures live in `Tests/DaylineImportTests/Fixtures`.
   To try an import in the simulator, copy a file into the `group.com.apple.FileProvider.LocalStorage` app group's
   `File Provider Storage` ("On My iPhone").
+- Polish (prompt 18): `docs/V1_AUDIT.md` tracks spec coverage; `docs/ROADMAP.md` holds the next prompts. Performance
+  budgets are `PerformanceTests` (10k tasks via `StressData`, also Debug → Seed 10,000 Tasks). Palette colours resolve
+  Increase Contrast variants in `Color(dayline:)`. Don't give menu commands shortcuts that text fields need (⌘⌫).
+  Regenerate the icon with `swift scripts/make-icon.swift App/Resources/Assets.xcassets/AppIcon.appiconset`.
 - On iOS don't add a `primaryAction` to `contextMenu(forSelectionType:)`: it swallows the tap that selects a row.

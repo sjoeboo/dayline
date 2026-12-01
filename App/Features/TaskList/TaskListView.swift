@@ -10,6 +10,7 @@ struct TaskListView: View {
     @Environment(AppState.self) private var appState
     @Environment(AppServices.self) private var services
     @Environment(SettingsStore.self) private var settings
+    @Query(sort: \Tag.sortOrder) private var tags: [Tag]
     #if os(iOS)
         @State private var editMode: EditMode = .inactive
     #endif
@@ -18,7 +19,7 @@ struct TaskListView: View {
         @Bindable var appState = appState
         TaskListContent(
             selection: selection, today: appState.today, search: appState.searchText, sort: appState.sort,
-            showCompleted: settings.settings.showCompleted
+            showCompleted: settings.settings.showCompleted, tagFilter: canFilterByTag ? appState.tagFilter : nil
         )
         .navigationTitle(title)
         .searchable(text: $appState.searchText, isPresented: $appState.isSearchPresented, prompt: "Search")
@@ -32,7 +33,14 @@ struct TaskListView: View {
                         ForEach(TaskSort.allCases) { Text($0.title).tag($0) }
                     }
                     Toggle("Show Completed", isOn: showCompleted)
+                    if canFilterByTag, !tags.isEmpty {
+                        Picker("Filter by Tag", selection: $appState.tagFilter) {
+                            Text("All Tags").tag(UUID?.none)
+                            ForEach(tags) { Text("@\($0.name)").tag(Optional($0.id)) }
+                        }
+                    }
                 }
+                .symbolVariant(appState.tagFilter != nil && canFilterByTag ? .fill : .none)
             }
             #if os(iOS)
                 ToolbarItem(placement: .topBarTrailing) { EditButton() }
@@ -61,6 +69,12 @@ struct TaskListView: View {
         }
     }
 
+    /// A tag view is already filtered by its tag.
+    private var canFilterByTag: Bool {
+        if case .tag = selection { return false }
+        return true
+    }
+
     private var showCompleted: Binding<Bool> {
         Binding(get: { settings.settings.showCompleted }, set: { settings.settings.showCompleted = $0 })
     }
@@ -82,6 +96,7 @@ private struct TaskListContent: View {
     let search: String
     let sort: TaskSort
     let showCompleted: Bool
+    let tagFilter: UUID?
     @Query private var tasks: [TodoTask]
     @Environment(AppState.self) private var appState
     @Environment(AppServices.self) private var services
@@ -91,7 +106,11 @@ private struct TaskListContent: View {
         @Environment(\.editMode) private var editMode
     #endif
 
-    init(selection: SidebarSelection, today: LocalDay, search: String, sort: TaskSort, showCompleted: Bool) {
+    init(
+        selection: SidebarSelection, today: LocalDay, search: String, sort: TaskSort, showCompleted: Bool,
+        tagFilter: UUID?
+    ) {
+        self.tagFilter = tagFilter
         self.selection = selection
         self.today = today
         self.search = search
@@ -107,9 +126,12 @@ private struct TaskListContent: View {
 
     private var isSearching: Bool { !search.trimmingCharacters(in: .whitespaces).isEmpty }
 
+    /// Search and the tag filter, applied to the query's results.
+    private var filtered: [TodoTask] { TaskSearch.filter(TaskSearch.filter(tasks, query: search), tagID: tagFilter) }
+
     /// Drag-to-reorder only where manual order is what you see.
     private var canReorder: Bool {
-        guard sort == .manual, !isSearching else { return false }
+        guard sort == .manual, !isSearching, tagFilter == nil else { return false }
         switch selection {
         case .smart(.inbox), .list, .tag: return true
         default: return false
@@ -117,7 +139,7 @@ private struct TaskListContent: View {
     }
 
     var body: some View {
-        let visible = TaskSearch.filter(tasks, query: search)
+        let visible = filtered
         let parts = TaskGrouping.partitionCompleted(visible)
         selectableList {
             listRows(visible: visible, parts: parts)
@@ -193,7 +215,7 @@ private struct TaskListContent: View {
         Binding(
             get: {
                 guard let request = appState.scheduleRequest,
-                    anchorID(visible: TaskSearch.filter(tasks, query: search)) == id
+                    anchorID(visible: filtered) == id
                 else { return nil }
                 return request
             },
@@ -280,6 +302,9 @@ private struct TaskListContent: View {
     private var emptyState: some View {
         if isSearching {
             ContentUnavailableView.search(text: search)
+        } else if tagFilter != nil {
+            ContentUnavailableView(
+                "No Tasks with This Tag", systemImage: "tag", description: Text("Change the filter in View Options."))
         } else {
             switch selection {
             case .smart(.inbox):

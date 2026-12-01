@@ -91,6 +91,8 @@ public enum SettingsKey {
     public static let hiddenCalendarIDs = "hiddenCalendarIDs"
     /// `yyyy-MM-dd` of the last logical day this device checked for rollover (§5.6).
     public static let lastRolloverCheckDay = "lastRolloverCheckDay"
+    /// Whether this device has shown the welcome cards (prompt 18).
+    public static let hasSeenOnboarding = "hasSeenOnboarding"
 }
 
 /// Where each preference lives (PROJECT.md §5.12, D16). Synced ones follow the user through iCloud key-value storage;
@@ -125,6 +127,7 @@ public enum SettingsRegistry {
         SettingsKey.sidebarArchivedExpanded: .device,
         SettingsKey.hiddenCalendarIDs: .device,
         SettingsKey.lastRolloverCheckDay: .device,
+        SettingsKey.hasSeenOnboarding: .device,
     ]
 
     public static var syncedKeys: Set<String> { Set(scopes.filter { $0.value == .synced }.map(\.key)) }

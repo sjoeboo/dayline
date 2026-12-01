@@ -103,9 +103,15 @@ private struct MetadataLine: View {
     let today: LocalDay
     let calendar: Calendar
     var showsListColor = true
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    /// One line normally; at accessibility text sizes the parts wrap instead of each truncating to "…".
+    private var layout: AnyLayout {
+        dynamicTypeSize.isAccessibilitySize ? AnyLayout(FlowLayout(spacing: 6)) : AnyLayout(HStackLayout(spacing: 6))
+    }
 
     var body: some View {
-        HStack(spacing: 6) {
+        layout {
             if let day = metadata.dueDay {
                 Text(dueText(day))
                     .foregroundStyle(dueColor)
@@ -136,7 +142,7 @@ private struct MetadataLine: View {
         }
         .font(.caption)
         .foregroundStyle(.secondary)
-        .lineLimit(1)
+        .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
     }
 
     private func dueText(_ day: LocalDay) -> String {

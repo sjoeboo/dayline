@@ -44,6 +44,8 @@ final class AppState {
     var scheduleRequest: ScheduleRequest?
     /// View options sort for task lists.
     var sort: TaskSort = .manual
+    /// View Options → Filter by Tag; cleared when the sidebar selection changes.
+    var tagFilter: UUID?
     /// Set to show and focus the search field (⌘F).
     var isSearchPresented = false
 
