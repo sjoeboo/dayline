@@ -53,6 +53,7 @@
 | D31 | Widgets | The widget opens the same SwiftData store in the app group, local-only (CloudKit stays in the app). Settings reach it through a copy of `DaylineSettings.values()` the app mirrors into the app-group defaults. Timelines refresh at the next logical-day boundary and on app saves (debounced 1 s). Widget/intent code shared by both targets lives in `Shared/` | §5.10 |
 | D32 | Import/export | Dayline JSON v1 (`docs/EXPORT_FORMAT.md`) is the full export and the future sync wire format: additive-only within a version, ms-rounded UTC timestamps so a round trip is byte-identical, synced settings only. Every import goes file → pure `ImportPlan` (export-shaped records + warnings) → preview → one-save `ImportApplier.apply`, whose `Result` lists exactly what was created for Undo Import. Dayline JSON merges by UUID (keep mine / replace); other apps land in an "Imported from …" folder; tags merge by normalized name. Todoist CSV priority is the p-number (1 = High) | §5.11 |
 | D33 | Polish | Task lists filter by one tag (View Options; cleared on navigation). Completed shows the 500 most recent. Palette colours get Increase Contrast variants computed to AAA (`DaylineColor.highContrast`). Onboarding is three cards, once per device (`hasSeenOnboarding`, device-local), skipped for in-memory runs, and the rollover check waits for it. v1 audit: `docs/V1_AUDIT.md`; follow-ups: `docs/ROADMAP.md` | §5.1, §6 |
+| D34 | Agenda | A sixth view, **Timeline** (⌘6): one day as a vertical line, nodes sized by duration, labelled free time (tap to add a task there), a now marker, all-day events on top and untimed tasks under Anytime. Ordering is `DayTimeline` (pure, tested). On iPhone the view switcher is the title menu and ‹ Today › sits in the bottom bar; wider layouts keep the segmented control | §5.7 |
 | D24 | Notes Markdown | Own block reader (`MarkdownReader`: headings, lists, `[ ]` items, code, quotes, rules) + `AttributedString(markdown:)` for inline styles and links. No package | `swift-markdown-ui` is in maintenance mode; Apple `swift-markdown` brings cmark-gfm and still needs a renderer. Notes are short; a tested 150-line reader is the smaller risk |
 
 ## 3. Architecture
@@ -195,7 +196,7 @@ Examples that must parse:
   subtask checks. Debug builds: Debug → Advance Logical Day (⌥⌘D) shifts the app clock (`AppClock`) a day.
 
 ### 5.7 Agenda (D12, D13)
-- Views: **List** (chronological, grouped by day), **Day**, **3-Day**, **Week**, **Month**. Persist last-used view.
+- Views: **List** (chronological, grouped by day), **Day**, **3-Day**, **Week**, **Month**, **Timeline** (one day as a vertical line with free time; D34). Persist last-used view.
 - Content: tasks with due dates (+ timed tasks with durations as blocks) and EventKit events from enabled calendars.
 - All-day row at the top of day/3-day/week. Month cells show dots/compact titles; tap a day to drill in.
 - Complete a task in place (checkbox on the block/row). Dismiss an event in place (dims it, then hides it if "hide dismissed" is on) → `DismissedEvent`.

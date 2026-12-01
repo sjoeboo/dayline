@@ -1,0 +1,365 @@
+import DaylineCore
+import DaylineModels
+import DaylineRecurrence
+import SwiftUI
+
+/// Agenda → Timeline: one day as a vertical line. Each timed task or event is a node as tall as its duration, free
+/// time between them is labelled (tap it to add a task there), a marker shows now, all-day events sit on top and dated
+/// tasks without a time are under "Anytime". The ordering is `DayTimeline` (package, tested).
+struct TimelineDayView: View {
+    let day: AgendaDay?
+
+    @Environment(AppState.self) private var appState
+    @Environment(AppServices.self) private var services
+
+    var body: some View {
+        if let day {
+            // Re-evaluates each minute so the now marker moves.
+            TimelineView(.everyMinute) { _ in
+                content(for: day, timeline: DayTimeline(day, nowMinute: nowMinute(on: day.day)))
+            }
+        } else {
+            ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+
+    private func content(for day: AgendaDay, timeline: DayTimeline) -> some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 0) {
+                    if !timeline.allDay.isEmpty {
+                        section("All Day") {
+                            ForEach(timeline.allDay) { TimelineItemRow(item: $0, isAllDay: true) }
+                        }
+                    }
+                    if timeline.entries.contains(where: { if case .item = $0 { true } else { false } }) {
+                        VStack(alignment: .leading, spacing: 0) {
+                            ForEach(timeline.entries) { entry in
+                                row(entry, on: day.day).id(entry.id)
+                            }
+                        }
+                        // One continuous line behind every node, from the first entry to the last.
+                        .background(alignment: .topLeading) {
+                            TimelineSpine()
+                                .frame(width: TimelineMetrics.nodeWidth)
+                                .padding(.leading, TimelineMetrics.timeWidth + 12)
+                                .padding(.vertical, 12)
+                        }
+                    } else {
+                        emptyDay(day.day)
+                    }
+                    if !timeline.anytime.isEmpty {
+                        section("Anytime") {
+                            ForEach(timeline.anytime) { TimelineItemRow(item: $0, isAllDay: true) }
+                        }
+                    }
+                    addButton(day.day)
+                }
+                .padding(.vertical, 12)
+                .padding(.horizontal, 16)
+            }
+            .onAppear {
+                if timeline.entries.contains(where: { $0.id == "now" }) {
+                    proxy.scrollTo("now", anchor: .center)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func row(_ entry: DayTimeline.Entry, on day: LocalDay) -> some View {
+        switch entry {
+        case .item(let item): TimelineItemRow(item: item, isAllDay: false)
+        case .gap(let start, let end): gapRow(start: start, end: end, on: day)
+        case .now(let minute): nowRow(minute, on: day)
+        }
+    }
+
+    private func section<Content: View>(_ title: LocalizedStringKey, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                .accessibilityAddTraits(.isHeader)
+            content()
+        }
+        .padding(.vertical, 10)
+    }
+
+    /// Free time: a dotted stretch of the line, taller for longer gaps (within limits), that adds a task when tapped.
+    private func gapRow(start: Int, end: Int, on day: LocalDay) -> some View {
+        Button {
+            appState.presentQuickAdd(placement: NewTaskPlacement(dueDay: day, dueMinute: start))
+        } label: {
+            HStack(spacing: 12) {
+                Color.clear.frame(width: TimelineMetrics.timeWidth)
+                Color.clear.frame(width: TimelineMetrics.nodeWidth)
+                Label("\(DayTimeline.durationText(minutes: end - start)) free", systemImage: "plus.circle")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                Spacer(minLength: 0)
+            }
+            .frame(height: min(max(CGFloat(end - start) * 0.35, 36), 90))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(DayTimeline.durationText(minutes: end - start)) free, from \(timeText(start, on: day))")
+        .accessibilityHint("Adds a task at this time")
+    }
+
+    private func nowRow(_ minute: Int, on day: LocalDay) -> some View {
+        HStack(spacing: 12) {
+            Text(timeText(minute, on: day))
+                .font(.caption.weight(.semibold).monospacedDigit())
+                .foregroundStyle(.red)
+                .frame(width: TimelineMetrics.timeWidth, alignment: .trailing)
+            Circle().fill(.red).frame(width: 10, height: 10).frame(width: TimelineMetrics.nodeWidth)
+            Rectangle().fill(.red).frame(height: 1.5)
+        }
+        .frame(height: 24)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Now, \(timeText(minute, on: day))")
+    }
+
+    private func emptyDay(_ day: LocalDay) -> some View {
+        ContentUnavailableView(
+            "Nothing Scheduled", systemImage: "timeline.selection",
+            description: Text("Timed tasks and events for this day appear on the timeline.")
+        )
+        .padding(.vertical, 24)
+    }
+
+    private func addButton(_ day: LocalDay) -> some View {
+        Button("Add Task", systemImage: "plus") {
+            appState.presentQuickAdd(placement: NewTaskPlacement(dueDay: day))
+        }
+        .padding(.top, 16)
+    }
+
+    private func nowMinute(on day: LocalDay) -> Int? {
+        let now = appState.now()
+        guard LocalDay(now, calendar: appState.calendar) == day else { return nil }
+        let parts = appState.calendar.dateComponents([.hour, .minute], from: now)
+        return (parts.hour ?? 0) * 60 + (parts.minute ?? 0)
+    }
+
+    private func timeText(_ minute: Int, on day: LocalDay) -> String {
+        TimeOfDay(minutes: minute).map { DueText.time($0, on: day, calendar: appState.calendar) } ?? ""
+    }
+}
+
+enum TimelineMetrics {
+    static let timeWidth: CGFloat = 64
+    static let nodeWidth: CGFloat = 40
+    /// Points per minute of duration, within `minNode…maxNode`.
+    static let pointsPerMinute: CGFloat = 1.1
+    static let minNode: CGFloat = 40
+    static let maxNode: CGFloat = 220
+}
+
+/// The vertical line that runs through the node column.
+struct TimelineSpine: View {
+    var body: some View {
+        GeometryReader { proxy in
+            Path { path in
+                path.move(to: CGPoint(x: proxy.size.width / 2, y: 0))
+                path.addLine(to: CGPoint(x: proxy.size.width / 2, y: proxy.size.height))
+            }
+            .stroke(Color.secondary.opacity(0.45), style: StrokeStyle(lineWidth: 2, lineCap: .round))
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// A task or event on the timeline: start time, a capsule node sized by duration, title and details.
+private struct TimelineItemRow: View {
+    let item: AgendaItem
+    let isAllDay: Bool
+
+    @Environment(AppState.self) private var appState
+    @Environment(AppServices.self) private var services
+    @Environment(CalendarService.self) private var calendars
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var showsEvent = false
+
+    private var duration: Int? {
+        guard let start = item.startMinute, let end = item.endMinute, end > start else { return nil }
+        return end - start
+    }
+
+    private var nodeHeight: CGFloat {
+        guard let duration else { return TimelineMetrics.minNode }
+        return min(
+            max(CGFloat(duration) * TimelineMetrics.pointsPerMinute, TimelineMetrics.minNode), TimelineMetrics.maxNode)
+    }
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            if !isAllDay {
+                Text(item.startMinute.map { timeText($0) } ?? "")
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .frame(width: TimelineMetrics.timeWidth, alignment: .trailing)
+                    .padding(.top, 12)
+            }
+            node
+            VStack(alignment: .leading, spacing: 2) {
+                Text(item.title)
+                    .font(.body)
+                    .strikethrough(isDone)
+                    .foregroundStyle(isDone || isDismissed ? .secondary : .primary)
+                if let detail { Text(detail).font(.caption).foregroundStyle(.secondary) }
+            }
+            .padding(.top, isAllDay ? 2 : 9)
+            Spacer(minLength: 0)
+        }
+        .padding(.vertical, isAllDay ? 2 : 0)
+        .contentShape(Rectangle())
+        .onTapGesture(perform: open)
+        .contextMenu { menu }
+        .sheet(isPresented: $showsEvent) {
+            if case .event(let event, _) = item.kind { EventDetailView(event: event) }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(accessibilityLabel)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityActions { menuActions }
+    }
+
+    // MARK: - Node
+
+    @ViewBuilder
+    private var node: some View {
+        let shape = RoundedRectangle(cornerRadius: TimelineMetrics.nodeWidth / 2, style: .continuous)
+        let height = isAllDay ? 32 : nodeHeight
+        let width: CGFloat = isAllDay ? 32 : TimelineMetrics.nodeWidth
+        switch item.kind {
+        case .task(let task):
+            Button {
+                services.toggleCompletion([task.id])
+            } label: {
+                ZStack(alignment: .top) {
+                    shape.fill(tint.opacity(task.isCompleted ? 0.25 : 1))
+                    Image(systemName: task.isCompleted ? "checkmark" : "circle")
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(.white)
+                        .padding(.top, (min(height, width) - 20) / 2)
+                        .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
+                }
+                .frame(width: width, height: height)
+            }
+            .buttonStyle(.plain)
+            .accessibilityHidden(true)
+        case .event(_, let dismissed):
+            ZStack(alignment: .top) {
+                shape.fill(tint.opacity(dismissed ? 0.25 : 0.85))
+                Image(systemName: "calendar")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.white)
+                    .padding(.top, (min(height, width) - 16) / 2)
+            }
+            .frame(width: width, height: height)
+            .accessibilityHidden(true)
+        }
+    }
+
+    private var tint: Color {
+        switch item.kind {
+        case .task(let task): Color(dayline: task.listColorHex) ?? .accentColor
+        case .event(let event, _): Color(hex: event.colorHex) ?? .gray
+        }
+    }
+
+    private var isDone: Bool {
+        if case .task(let task) = item.kind { task.isCompleted } else { false }
+    }
+
+    private var isDismissed: Bool {
+        if case .event(_, let dismissed) = item.kind { dismissed } else { false }
+    }
+
+    /// "9:00 – 9:45 AM · 45m", plus the calendar for events.
+    private var detail: String? {
+        var parts: [String] = []
+        if let start = item.startMinute {
+            if let end = item.endMinute, end > start {
+                parts.append("\(timeText(start)) – \(timeText(end))")
+                parts.append(DayTimeline.durationText(minutes: end - start))
+            } else {
+                parts.append(timeText(start))
+            }
+        }
+        if case .event(let event, _) = item.kind { parts.append(event.calendarTitle) }
+        if case .task(let task) = item.kind, task.isRepeating { parts.append(String(localized: "repeats")) }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
+    private var accessibilityLabel: String {
+        var parts = [
+            String(localized: item.kind.isTask ? "Task" : "Calendar event"), item.title,
+            detail ?? String(localized: "all day"),
+        ]
+        if isDone { parts.append(String(localized: "completed")) }
+        if isDismissed { parts.append(String(localized: "dismissed")) }
+        return parts.joined(separator: ", ")
+    }
+
+    // MARK: - Actions
+
+    private func open() {
+        switch item.kind {
+        case .task(let task): appState.selectedTaskID = task.id
+        case .event: showsEvent = true
+        }
+    }
+
+    @ViewBuilder
+    private var menu: some View {
+        switch item.kind {
+        case .task(let task):
+            TaskActionsMenu(ids: [task.id])
+        case .event(let event, let dismissed):
+            if dismissed {
+                Button("Show in Dayline Again", systemImage: "eye") { services.undismiss(event) }
+            } else {
+                Button("Dismiss in Dayline", systemImage: "eye.slash") { services.dismiss(event) }
+            }
+            Button("Open in Calendar", systemImage: "calendar") { calendars.openInCalendar(event) }
+        }
+    }
+
+    @ViewBuilder
+    private var menuActions: some View {
+        switch item.kind {
+        case .task(let task):
+            Button(task.isCompleted ? "Mark Incomplete" : "Complete") { services.toggleCompletion([task.id]) }
+        case .event(let event, let dismissed):
+            Button(dismissed ? "Show in Dayline Again" : "Dismiss in Dayline") {
+                dismissed ? services.undismiss(event) : services.dismiss(event)
+            }
+            Button("Open in Calendar") { calendars.openInCalendar(event) }
+        }
+    }
+
+    private func timeText(_ minute: Int) -> String {
+        TimeOfDay(minutes: minute).map { DueText.time($0, on: item.day, calendar: appState.calendar) } ?? ""
+    }
+}
+
+extension AgendaItem.Kind {
+    fileprivate var isTask: Bool {
+        if case .task = self { true } else { false }
+    }
+}
+
+extension AgendaMode {
+    /// For the view menus.
+    var symbolName: String {
+        switch self {
+        case .list: "list.bullet"
+        case .day: "calendar.day.timeline.left"
+        case .threeDay: "rectangle.split.3x1"
+        case .week: "calendar"
+        case .month: "calendar.badge.clock"
+        case .timeline: "timeline.selection"
+        }
+    }
+}

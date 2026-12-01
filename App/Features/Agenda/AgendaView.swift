@@ -15,6 +15,13 @@ struct AgendaView: View {
     private var showDismissed: Bool { settings.settings.showDismissedEvents }
     @State private var anchor: LocalDay?
     @State private var isJumping = false
+    #if os(iOS)
+        @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+        /// iPhone (and narrow iPad windows): the view switcher is the title menu and paging is in the bottom bar.
+        private var isCompact: Bool { horizontalSizeClass == .compact }
+    #else
+        private let isCompact = false
+    #endif
 
     private var mode: AgendaMode { appState.agendaMode }
     private var day: LocalDay { anchor ?? appState.today }
@@ -37,33 +44,20 @@ struct AgendaView: View {
             .navigationBarTitleDisplayMode(.inline)
         #endif
         .toolbar {
-            ToolbarItem(placement: .principal) {
-                // A menu where width is tight (iPhone, narrow iPad); five segments otherwise.
-                ViewThatFits {
-                    Picker("View", selection: $appState.agendaMode) {
-                        ForEach(AgendaMode.allCases) { Text($0.title).tag($0) }
-                    }
-                    .pickerStyle(.segmented)
-                    .fixedSize()
-                    Picker("View", selection: $appState.agendaMode) {
-                        ForEach(AgendaMode.allCases) { Text($0.title).tag($0) }
-                    }
-                    .pickerStyle(.menu)
+            #if os(iOS)
+                if isCompact { compactToolbar } else { regularToolbar }
+            #else
+                regularToolbar
+            #endif
+        }
+        #if os(iOS)
+            .toolbarTitleMenu {
+                if isCompact {
+                    modePicker.pickerStyle(.inline)
+                    dismissedToggle
                 }
             }
-            ToolbarItemGroup(placement: .primaryAction) {
-                Button("Previous", systemImage: "chevron.left") { move(-1) }
-                Button("Today") { anchor = nil }
-                    .disabled(anchor == nil || anchor == appState.today)
-                Button("Next", systemImage: "chevron.right") { move(1) }
-                Button("Go to Date", systemImage: "calendar") { isJumping = true }
-                    .popover(isPresented: $isJumping) { jumpPicker }
-            }
-            ToolbarItem(placement: .secondaryAction) {
-                @Bindable var settings = settings
-                Toggle("Show Dismissed Events", isOn: $settings.settings.showDismissedEvents)
-            }
-        }
+        #endif
         .task { await calendars.requestAccessIfNeeded() }
         #if os(iOS)
             .gesture(
@@ -75,6 +69,63 @@ struct AgendaView: View {
         #endif
     }
 
+    private var modePicker: some View {
+        @Bindable var appState = appState
+        return Picker("View", selection: $appState.agendaMode) {
+            ForEach(AgendaMode.allCases) { mode in
+                Label(mode.title, systemImage: mode.symbolName).tag(mode)
+            }
+        }
+    }
+
+    private var dismissedToggle: some View {
+        @Bindable var settings = settings
+        return Toggle("Show Dismissed Events", isOn: $settings.settings.showDismissedEvents)
+    }
+
+    /// Mac and iPad: segmented views in the middle (a menu if it doesn't fit), paging on the right.
+    @ToolbarContentBuilder
+    private var regularToolbar: some ToolbarContent {
+        ToolbarItem(placement: .principal) {
+            ViewThatFits {
+                modePicker.pickerStyle(.segmented).labelStyle(.titleOnly).fixedSize()
+                modePicker.pickerStyle(.menu)
+            }
+        }
+        ToolbarItemGroup(placement: .primaryAction) {
+            Button("Previous", systemImage: "chevron.left") { move(-1) }
+            todayButton
+            Button("Next", systemImage: "chevron.right") { move(1) }
+            jumpButton
+        }
+        ToolbarItem(placement: .secondaryAction) { dismissedToggle }
+    }
+
+    #if os(iOS)
+        /// iPhone: views in the title menu, "Go to Date" top right, ‹ Today › in the bottom bar.
+        @ToolbarContentBuilder
+        private var compactToolbar: some ToolbarContent {
+            ToolbarItem(placement: .topBarTrailing) { jumpButton }
+            ToolbarItemGroup(placement: .bottomBar) {
+                Button("Previous", systemImage: "chevron.left") { move(-1) }
+                Spacer()
+                todayButton
+                Spacer()
+                Button("Next", systemImage: "chevron.right") { move(1) }
+            }
+        }
+    #endif
+
+    private var todayButton: some View {
+        Button("Today") { withAnimation(.snappy) { anchor = nil } }
+            .disabled(anchor == nil || anchor == appState.today)
+    }
+
+    private var jumpButton: some View {
+        Button("Go to Date", systemImage: "calendar") { isJumping = true }
+            .popover(isPresented: $isJumping) { jumpPicker }
+    }
+
     private func move(_ direction: Int) {
         withAnimation(.snappy) { anchor = AgendaRange.step(mode, anchor: day, by: direction) }
     }
@@ -84,7 +135,7 @@ struct AgendaView: View {
         let start = days.first?.startDate(in: calendar) ?? .now
         switch mode {
         case .list: return String(localized: "Agenda")
-        case .day: return DueText.day(day, today: appState.today, calendar: calendar)
+        case .day, .timeline: return DueText.day(day, today: appState.today, calendar: calendar)
         case .month: return day.startDate(in: calendar).formatted(.dateTime.month(.wide).year())
         case .threeDay, .week:
             let end = days.last?.startDate(in: calendar) ?? start
@@ -163,6 +214,7 @@ private struct AgendaContent: View {
             case .list: AgendaListView(days: merged)
             case .day, .threeDay, .week: TimeGridView(days: merged)
             case .month: MonthAgendaView(days: merged, onOpenDay: onOpenDay)
+            case .timeline: TimelineDayView(day: merged.first)
             }
         }
         .task(id: inputs) {

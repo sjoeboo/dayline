@@ -3,6 +3,16 @@
 All notable changes to Dayline. The format follows [Keep a Changelog](https://keepachangelog.com/), and versions
 follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- Agenda **Timeline** view: your day as one vertical line, with free time between items (tap it to add a task
+  there) and a marker for now.
+
+### Fixed
+- On iPhone the agenda was stuck in Week view; tap the title to switch views. Previous, Today and Next are in the
+  bottom bar.
+
 ## [1.0.0] - 2026-12-01
 
 First release, for iPhone, iPad and Mac.

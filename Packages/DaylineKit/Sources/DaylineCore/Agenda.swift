@@ -8,7 +8,8 @@ import SwiftData
 
 /// The agenda's view modes, in toolbar order (⌘1–⌘5).
 public enum AgendaMode: String, CaseIterable, Sendable, Identifiable {
-    case list, day, threeDay, week, month
+    // New modes go last: the order is the ⌘1… shortcut order.
+    case list, day, threeDay, week, month, timeline
 
     public var id: String { rawValue }
 
@@ -19,6 +20,7 @@ public enum AgendaMode: String, CaseIterable, Sendable, Identifiable {
         case .threeDay: "3 Days"
         case .week: "Week"
         case .month: "Month"
+        case .timeline: "Timeline"
         }
     }
 
@@ -35,7 +37,7 @@ public enum AgendaRange {
     ) -> [LocalDay] {
         switch mode {
         case .list: return (0..<max(listDays, 1)).map(anchor.adding(days:))
-        case .day: return [anchor]
+        case .day, .timeline: return [anchor]
         case .threeDay: return (0..<3).map(anchor.adding(days:))
         case .week:
             let start = anchor.adding(days: -Weekday(anchor).position(inWeekStartingOn: firstWeekday))
@@ -48,7 +50,7 @@ public enum AgendaRange {
     /// The anchor after one previous (-1) or next (+1) step.
     public static func step(_ mode: AgendaMode, anchor: LocalDay, by direction: Int) -> LocalDay {
         switch mode {
-        case .list, .day: anchor.adding(days: direction)
+        case .list, .day, .timeline: anchor.adding(days: direction)
         case .threeDay: anchor.adding(days: 3 * direction)
         case .week: anchor.adding(days: 7 * direction)
         case .month: anchor.adding(months: direction)
