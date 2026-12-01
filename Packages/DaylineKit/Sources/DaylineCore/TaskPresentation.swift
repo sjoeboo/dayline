@@ -16,9 +16,13 @@ public struct DaylineSettings: Equatable, Sendable {
     public init() {}
 }
 
-/// The schedule choices offered in swipe actions and context menus (PROJECT.md §5.2, §5.3).
+/// The schedule chips in the picker (all cases) and the shorter list in swipe actions and context menus
+/// (`menuChoices`). PROJECT.md §5.2, §5.3.
 public enum QuickSchedule: String, CaseIterable, Sendable, Identifiable {
-    case today, tomorrow, nextWeek, noDate
+    case today, tomorrow, thisWeekend, nextWeek, noDate
+
+    /// What context menus and the swipe dialog offer; "Schedule…" opens the full picker for the rest.
+    public static let menuChoices: [QuickSchedule] = [.today, .tomorrow, .nextWeek, .noDate]
 
     public var id: String { rawValue }
 
@@ -26,6 +30,7 @@ public enum QuickSchedule: String, CaseIterable, Sendable, Identifiable {
         switch self {
         case .today: "Today"
         case .tomorrow: "Tomorrow"
+        case .thisWeekend: "This Weekend"
         case .nextWeek: "Next Week"
         case .noDate: "No Date"
         }
@@ -35,16 +40,22 @@ public enum QuickSchedule: String, CaseIterable, Sendable, Identifiable {
         switch self {
         case .today: "sun.max"
         case .tomorrow: "sunrise"
+        case .thisWeekend: "sofa"
         case .nextWeek: "calendar.badge.plus"
         case .noDate: "calendar.badge.minus"
         }
     }
 
     /// The day this choice means. "Next week" is the first day of next week, like the quick-add parser (D23).
+    /// "This weekend" is the coming Saturday, or today when today is already Saturday or Sunday.
     public func day(today: LocalDay, firstWeekday: Int) -> LocalDay? {
         switch self {
         case .today: return today
         case .tomorrow: return today.adding(days: 1)
+        case .thisWeekend:
+            let weekday = Weekday(today)
+            return weekday == .saturday || weekday == .sunday
+                ? today : today.adding(days: Weekday.saturday.rawValue - weekday.rawValue)
         case .nextWeek:
             let offset = Weekday(today).position(inWeekStartingOn: firstWeekday)
             return today.adding(days: 7 - offset)

@@ -44,6 +44,7 @@
 | D21 | Repeat anchoring | A series is anchored on the task's current due day: for "every N weeks" its week is an on-week, with weeks grouped by the device's first weekday. A repeating task with no date starts from today. Overdue completion walks the series forward, so rhythm is kept | `RecurrenceEngine`; Codable rule is versioned, readable JSON (weekday codes `mon`…`sun`) |
 | D22 | NL date fallback | No `NSDataDetector` fallback in v1. Own grammar only | It can't take an injected "now" (breaks determinism and table tests) and varies by OS/locale. Benchmarked on 215 chars, release: our full parse 0.08 ms, detector alone 0.15 ms |
 | D23 | Quick-add semantics | "today/tomorrow/tonight" use the logical day; "next <weekday>" is strictly after today, bare "<weekday>" may be today; "next week/month" = start of that period; a time alone = its next occurrence on the clock; a repeat with no date starts on the first matching day ≥ today, which anchors the interval; weekday abbreviations and morning/evening need a cue word; all-digit `#2` isn't a list | `DaylineParsing`, see `QuickAddParserTests` |
+| D25 | Schedule picker semantics | Edits a `ScheduleDraft`; nothing is written until Done. "No Date" clears time, duration, repeat and reminders. A time, repeat or reminder with no day starts today. Preset repeats follow the day; editing a repeat moves the day to its first occurrence on or after it. "This Weekend" = the coming Saturday (today on Sat/Sun). Duration stays nil unless chosen (D13's 30 min is the agenda's default). Typed text uses the quick-add grammar for the schedule only; a time alone keeps the picked day. With several tasks, only the parts the user changed are applied | `ScheduleDraft` in `DaylineCore`, see `ScheduleDraftTests` |
 | D24 | Notes Markdown | Own block reader (`MarkdownReader`: headings, lists, `[ ]` items, code, quotes, rules) + `AttributedString(markdown:)` for inline styles and links. No package | `swift-markdown-ui` is in maintenance mode; Apple `swift-markdown` brings cmark-gfm and still needs a renderer. Notes are short; a tested 150-line reader is the smaller risk |
 
 ## 3. Architecture
@@ -136,9 +137,11 @@ Notes:
 - Detail: title, Markdown notes (edit ↔ rendered preview), list picker, tags (token field, create inline), priority, date/time/duration, repeat, reminders, subtasks (reorderable, Return adds next).
 
 ### 5.3 Date/time picker (clean & simple)
-- Top row of chips: Today, Tomorrow, Next Week, Someday (clear).
-- Compact month grid; optional time toggle → time wheel / stepper; duration chips (15m/30m/1h/2h/custom).
-- Repeat row and Reminder row as disclosures. On macOS a popover; on iOS a sheet with `.presentationDetents([.medium, .large])`.
+- "Type a date…" field at the top (quick-add grammar, schedule part only, live preview; Return applies).
+- Chips: Today, Tomorrow, This Weekend, Next Week, No Date (clears the schedule). Menus offer Today/Tomorrow/Next Week/No Date + "Schedule…".
+- Compact month grid (today ring, selected fill, weekend tint, device week start; arrows/swipe page months); optional time toggle → time wheel (iOS) / stepper field (macOS) with 9:00/12:00/17:00/20:00 chips; duration chips (15m/30m/1h/2h/custom).
+- Repeat row (presets labelled with their summary, or Custom: interval, unit, weekdays, monthly by day or Nth weekday; live summary + next 3 dates) and Reminder row (at time, 5m, 15m, 30m, 1h, 1 day before; several allowed) as disclosures.
+- On macOS a popover (date row, or the first selected list row for "Schedule…" / ⇧⌘D); arrows move the day, Page Up/Down a month, Return confirms, Esc cancels. On iOS a sheet with `.presentationDetents([.medium, .large])`. Semantics: D25.
 
 ### 5.4 Natural-language quick add (D14)
 Examples that must parse:

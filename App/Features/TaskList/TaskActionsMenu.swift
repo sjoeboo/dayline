@@ -7,6 +7,7 @@ import SwiftUI
 struct TaskActionsMenu: View {
     let ids: Set<UUID>
     @Environment(AppServices.self) private var services
+    @Environment(AppState.self) private var appState
     @Query(sort: \TaskList.sortOrder) private var lists: [TaskList]
     @Query(sort: \Tag.sortOrder) private var tags: [Tag]
 
@@ -14,8 +15,11 @@ struct TaskActionsMenu: View {
         if !ids.isEmpty {
             Button("Complete", systemImage: "checkmark.circle") { services.toggleCompletion(ids) }
             Section("Schedule") {
-                ForEach(QuickSchedule.allCases) { choice in
+                ForEach(QuickSchedule.menuChoices) { choice in
                     Button(choice.title, systemImage: choice.symbolName) { services.schedule(ids, choice) }
+                }
+                Button("Schedule…", systemImage: "calendar") {
+                    appState.scheduleRequest = ScheduleRequest(taskIDs: ids)
                 }
             }
             Menu("Priority", systemImage: "flag") {

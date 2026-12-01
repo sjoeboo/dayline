@@ -66,6 +66,14 @@ public struct LocalDay: Hashable, Comparable, Sendable, CustomStringConvertible 
 
     public func adding(days: Int) -> LocalDay { LocalDay(ordinal: ordinal + days) }
 
+    /// The same day of the month `months` later (or earlier), clamped to the last day of shorter months.
+    public func adding(months: Int) -> LocalDay {
+        let zeroBased = year * 12 + (month - 1) + months
+        let (newYear, newMonth) = (zeroBased / 12, zeroBased % 12 + 1)
+        return LocalDay(
+            year: newYear, month: newMonth, day: min(day, Self.daysInMonth(year: newYear, month: newMonth)))!
+    }
+
     /// Whole days from `self` to `other` (positive if `other` is later).
     public func days(until other: LocalDay) -> Int { other.ordinal - ordinal }
 

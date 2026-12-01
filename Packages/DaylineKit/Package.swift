@@ -18,12 +18,12 @@ let package = Package(
         .target(name: "DaylineParsing", dependencies: ["DaylineRecurrence"]),
         // SwiftData @Model types (CloudKit-compatible, see docs/PROJECT.md §4.1).
         .target(name: "DaylineModels", dependencies: ["DaylineRecurrence"]),
-        // Repositories and services built on the models.
-        .target(name: "DaylineCore", dependencies: ["DaylineModels", "DaylineRecurrence"]),
+        // Repositories and services built on the models (and the parser, for typed schedules).
+        .target(name: "DaylineCore", dependencies: ["DaylineModels", "DaylineRecurrence", "DaylineParsing"]),
         .target(name: "DaylineImport", dependencies: ["DaylineModels", "DaylineParsing"]),
 
         .testTarget(name: "DaylineModelsTests", dependencies: ["DaylineModels"]),
-        .testTarget(name: "DaylineCoreTests", dependencies: ["DaylineCore"]),
+        .testTarget(name: "DaylineCoreTests", dependencies: ["DaylineCore", "DaylineParsing"]),
         .testTarget(name: "DaylineRecurrenceTests", dependencies: ["DaylineRecurrence"]),
         .testTarget(name: "DaylineParsingTests", dependencies: ["DaylineParsing"]),
         .testTarget(name: "DaylineImportTests", dependencies: ["DaylineImport"]),

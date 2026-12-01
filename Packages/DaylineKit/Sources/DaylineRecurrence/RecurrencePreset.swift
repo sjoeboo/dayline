@@ -37,7 +37,7 @@ public enum RecurrencePreset: String, CaseIterable, Sendable {
     }
 
     /// Which occurrence of its weekday `day` is in its month: 1…4, or -1 for a 5th.
-    static func ordinal(of day: LocalDay) -> Int {
+    public static func ordinal(of day: LocalDay) -> Int {
         let ordinal = (day.day - 1) / 7 + 1
         return ordinal > 4 ? -1 : ordinal
     }

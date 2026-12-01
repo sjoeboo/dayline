@@ -82,6 +82,18 @@ final class AppServices {
         perform("Schedule") { try tasks.schedule(tasks(withIDs: ids), on: day) }
     }
 
+    /// The schedule the picker starts from: the first task's (in list order).
+    func scheduleDraft(for ids: Set<UUID>) -> ScheduleDraft {
+        tasks(withIDs: ids).first.map(ScheduleDraft.init(task:)) ?? ScheduleDraft()
+    }
+
+    /// Commits the picker: every task takes the parts changed since `original`.
+    func applySchedule(_ draft: ScheduleDraft, editedFrom original: ScheduleDraft, to ids: Set<UUID>) {
+        perform("Apply schedule") {
+            try tasks.applySchedule(draft, editedFrom: original, to: tasks(withIDs: ids))
+        }
+    }
+
     func setPriority(_ ids: Set<UUID>, _ priority: Priority) {
         perform("Set priority") { try tasks.setPriority(tasks(withIDs: ids), to: priority) }
     }

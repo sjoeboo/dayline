@@ -294,6 +294,20 @@ struct RecurrenceEngineTests {
         }
     }
 
+    @Test func occurrencesPreviewTheNextDaysAfterTheAnchor() {
+        let calendar = weekCalendar()
+        #expect(
+            RecurrenceEngine.occurrences(
+                after: day("2026-12-01"), rule: .weekly(on: [.tuesday, .thursday]), count: 3, calendar: calendar)
+                == [day("2026-12-03"), day("2026-12-08"), day("2026-12-10")])
+        #expect(
+            RecurrenceEngine.occurrences(
+                after: day("2027-01-31"), rule: .monthly(.dayOfMonth(31)), count: 3, calendar: calendar)
+                == [day("2027-02-28"), day("2027-03-31"), day("2027-04-30")])
+        #expect(
+            RecurrenceEngine.occurrences(after: day("2026-12-01"), rule: .daily, count: 0, calendar: calendar).isEmpty)
+    }
+
     /// Whether `day` is a valid occurrence day for a resolved rule (ignoring interval phase).
     static func matches(_ day: LocalDay, _ rule: RecurrenceRule) -> Bool {
         switch rule.frequency {

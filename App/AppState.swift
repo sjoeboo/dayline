@@ -1,4 +1,5 @@
 import DaylineCore
+import DaylineParsing
 import DaylineRecurrence
 import Foundation
 import Observation
@@ -26,6 +27,8 @@ final class AppState {
         set { selectedTaskIDs = newValue.map { [$0] } ?? [] }
     }
     var searchText = ""
+    /// Set to open the schedule picker for these tasks ("Schedule…" in menus and swipe actions).
+    var scheduleRequest: ScheduleRequest?
     /// View options sort for task lists.
     var sort: TaskSort = .manual
     /// Set to show and focus the search field (⌘F).
@@ -37,6 +40,11 @@ final class AppState {
 
     var dayEndsAtHour: Int {
         UserDefaults.standard.object(forKey: AppSettingsKey.dayEndsAtHour) as? Int ?? LogicalDay.defaultDayEndsAtHour
+    }
+
+    /// What the parser needs from the clock and preferences, read now (typed dates in the schedule picker).
+    func parserContext(now: Date = Date()) -> ParserContext {
+        ParserContext(now: now, calendar: calendar, locale: .autoupdatingCurrent, dayEndsAtHour: dayEndsAtHour)
     }
 
     @ObservationIgnored private var ticker: Task<Void, Never>?
@@ -80,4 +88,10 @@ final class AppState {
             }
         }
     }
+}
+
+/// Tasks the schedule picker should edit. A fresh `id` per request, so asking again re-presents it.
+struct ScheduleRequest: Identifiable, Equatable {
+    let id = UUID()
+    let taskIDs: Set<UUID>
 }

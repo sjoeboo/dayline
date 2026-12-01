@@ -108,4 +108,9 @@ xcrun simctl io booted screenshot shot.png
   iPhone otherwise the list binds the single `selectedTaskID`, because a `Set` selection only selects in edit mode).
   Actions for one or many tasks live in `AppServices` (`schedule`, `setPriority`, `move`, `toggleTag`, `duplicate`,
   `delete`) and `TaskActionsMenu`. Behaviour settings come from `SettingsStore` → `DaylineSettings`.
+- Schedule picker (prompt 07): `SchedulePicker` edits a `ScheduleDraft` (`DaylineCore`) and commits through
+  `AppServices.applySchedule` → `TaskRepository.applySchedule`, which applies only the changed parts (D25). Open it with
+  `.schedulePicker(isPresented:taskIDs:)` or by setting `AppState.scheduleRequest` ("Schedule…", ⇧⌘D, swipe).
+  `DaylineCore` depends on `DaylineParsing` for typed dates. Inside a `Form`, use explicit `HStack` chip labels and
+  `.fixedSize()`: a `Label` picks up the row's wide icon column.
 - On iOS don't add a `primaryAction` to `contextMenu(forSelectionType:)`: it swallows the tap that selects a row.

@@ -153,12 +153,49 @@ private struct TaskListContent: View {
         .confirmationDialog(
             "Schedule", isPresented: Binding(get: { scheduleTarget != nil }, set: { if !$0 { scheduleTarget = nil } })
         ) {
-            ForEach(QuickSchedule.allCases) { choice in
+            ForEach(QuickSchedule.menuChoices) { choice in
                 Button(choice.title) {
                     if let id = scheduleTarget { services.schedule([id], choice) }
                 }
             }
+            Button("Schedule…") {
+                if let id = scheduleTarget { appState.scheduleRequest = ScheduleRequest(taskIDs: [id]) }
+            }
         }
+        #if os(macOS)
+            // Anchored on the first requested row; on the list itself if none of them is showing.
+            .schedulePicker(request: unanchoredRequest(visible: visible), arrowEdge: .trailing)
+        #else
+            .schedulePicker(request: scheduleRequest)
+        #endif
+    }
+
+    private var scheduleRequest: Binding<ScheduleRequest?> {
+        Binding(get: { appState.scheduleRequest }, set: { appState.scheduleRequest = $0 })
+    }
+
+    /// The first visible row among the requested tasks, which the macOS popover points at.
+    private func anchorID(visible: [TodoTask]) -> UUID? {
+        guard let ids = appState.scheduleRequest?.taskIDs else { return nil }
+        return sort.sorted(visible).first { ids.contains($0.id) }?.id
+    }
+
+    private func unanchoredRequest(visible: [TodoTask]) -> Binding<ScheduleRequest?> {
+        let anchored = anchorID(visible: visible) != nil
+        return Binding(
+            get: { anchored ? nil : appState.scheduleRequest },
+            set: { if !anchored { appState.scheduleRequest = $0 } })
+    }
+
+    private func rowRequest(for id: UUID) -> Binding<ScheduleRequest?> {
+        Binding(
+            get: {
+                guard let request = appState.scheduleRequest,
+                    anchorID(visible: TaskSearch.filter(tasks, query: search)) == id
+                else { return nil }
+                return request
+            },
+            set: { appState.scheduleRequest = $0 })
     }
 
     /// Mac, iPad and iPhone edit mode: multi-select. iPhone otherwise: single selection, which the split view turns
@@ -217,6 +254,9 @@ private struct TaskListContent: View {
         ForEach(tasks) { task in
             TaskRowView(task: task, today: today, contextListID: contextListID)
                 .tag(task.id)
+                #if os(macOS)
+                    .schedulePicker(request: rowRequest(for: task.id), arrowEdge: .trailing)
+                #endif
                 #if os(iOS)
                     .swipeActions(edge: .leading) {
                         Button(task.isCompleted ? "Reopen" : "Complete", systemImage: "checkmark") {

@@ -17,6 +17,15 @@ struct AppCommands: Commands {
                 .keyboardShortcut("n")
                 .disabled(services == nil)
         }
+        CommandMenu("Task") {
+            Button("Schedule…") {
+                if let ids = appState?.selectedTaskIDs, !ids.isEmpty {
+                    appState?.scheduleRequest = ScheduleRequest(taskIDs: ids)
+                }
+            }
+            .keyboardShortcut("d", modifiers: [.command, .shift])
+            .disabled(appState?.selectedTaskIDs.isEmpty ?? true)
+        }
         CommandGroup(after: .textEditing) {
             Button("Find") { appState?.isSearchPresented = true }
                 .keyboardShortcut("f")

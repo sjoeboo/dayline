@@ -220,10 +220,19 @@ struct TaskPresentationTests {
 
     @Test(arguments: [
         (QuickSchedule.today, 1, "2026-12-01"), (.tomorrow, 1, "2026-12-02"), (.nextWeek, 1, "2026-12-06"),
-        (.nextWeek, 2, "2026-12-07"),
+        (.nextWeek, 2, "2026-12-07"), (.thisWeekend, 1, "2026-12-05"), (.thisWeekend, 2, "2026-12-05"),
     ])
     func quickSchedule(_ choice: QuickSchedule, _ firstWeekday: Int, _ expected: String) {
         #expect(choice.day(today: today, firstWeekday: firstWeekday)?.string == expected)
+    }
+
+    @Test(arguments: [("2026-12-05", "2026-12-05"), ("2026-12-06", "2026-12-06"), ("2026-12-07", "2026-12-12")])
+    func thisWeekendIsTodayDuringTheWeekend(_ today: String, _ expected: String) {
+        #expect(QuickSchedule.thisWeekend.day(today: LocalDay(today)!, firstWeekday: 2)?.string == expected)
+    }
+
+    @Test func menuChoicesLeaveTheWeekendToThePicker() {
+        #expect(QuickSchedule.menuChoices == [.today, .tomorrow, .nextWeek, .noDate])
     }
 
     @Test func noDateIsNil() {

@@ -54,6 +54,14 @@ struct LocalDayTests {
         #expect(day.days(until: LocalDay("2027-01-14")!) == 14)
     }
 
+    @Test(arguments: [
+        ("2026-01-31", 1, "2026-02-28"), ("2024-01-31", 1, "2024-02-29"), ("2026-12-15", 1, "2027-01-15"),
+        ("2027-01-31", -2, "2026-11-30"), ("2026-03-31", 12, "2027-03-31"), ("2026-05-10", 0, "2026-05-10"),
+    ])
+    func addingMonthsClampsToMonthEnd(_ start: String, _ months: Int, _ expected: String) {
+        #expect(LocalDay(start)!.adding(months: months).string == expected)
+    }
+
     @Test func ordersChronologicallyLikeItsString() {
         let days = ["2026-01-09", "2025-12-31", "2026-01-10", "2026-10-01"].map { LocalDay($0)! }
         #expect(days.sorted().map(\.string) == days.map(\.string).sorted())

@@ -195,6 +195,24 @@ extension TaskRepository {
         try context.save()
     }
 
+    /// Commits the schedule picker. Each task takes only the parts changed since `original` (see
+    /// `ScheduleDraft.merged`); tasks whose schedule ends up the same aren't touched.
+    public func applySchedule(_ draft: ScheduleDraft, editedFrom original: ScheduleDraft, to tasks: [TodoTask])
+        throws
+    {
+        let stamp = now()
+        var changed = false
+        for task in tasks {
+            let current = ScheduleDraft(task: task)
+            let result = draft.merged(into: current, editedFrom: original)
+            guard result != current else { continue }
+            result.write(to: task)
+            task.updatedAt = stamp
+            changed = true
+        }
+        if changed { try context.save() }
+    }
+
     public func setPriority(_ tasks: [TodoTask], to priority: Priority) throws {
         let stamp = now()
         for task in tasks {

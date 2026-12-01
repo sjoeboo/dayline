@@ -67,11 +67,10 @@ struct TaskDetailView: View {
                     } label: {
                         Label("Date", systemImage: "calendar")
                     }
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .popover(isPresented: $isPickingDate) {
-                    DueDatePickerStub(task: task)
-                }
+                .schedulePicker(isPresented: $isPickingDate, taskIDs: [task.id])
                 TagTokenField(task: task, focus: $focus)
             }
 

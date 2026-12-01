@@ -23,6 +23,20 @@ public enum RecurrenceEngine {
         }
     }
 
+    /// The next `count` occurrences strictly after `day`, with `day` as the anchor occurrence (repeat previews).
+    public static func occurrences(
+        after day: LocalDay, rule: RecurrenceRule, count: Int, calendar: Calendar
+    ) -> [LocalDay] {
+        let rule = rule.resolved(anchor: day)
+        var result: [LocalDay] = []
+        var current = day
+        for _ in 0..<max(count, 0) {
+            current = nextOccurrence(after: current, rule: rule, calendar: calendar)
+            result.append(current)
+        }
+        return result
+    }
+
     /// The first occurrence on or after `target`, walking forward from `anchor` (a known occurrence) so weekly
     /// interval parity is kept. Returns `anchor` itself if it's already on or after `target`.
     public static func firstOccurrence(
