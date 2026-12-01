@@ -9,12 +9,34 @@ public struct NewTaskPlacement: Equatable, Sendable {
     public var dueDay: LocalDay?
     /// A time to go with `dueDay` (an empty agenda slot was clicked).
     public var dueMinute: Int?
+    /// Priority for tasks that don't type one (the "default priority" setting).
+    public var priority: Priority
 
-    public init(listID: UUID? = nil, tagID: UUID? = nil, dueDay: LocalDay? = nil, dueMinute: Int? = nil) {
+    public init(
+        listID: UUID? = nil, tagID: UUID? = nil, dueDay: LocalDay? = nil, dueMinute: Int? = nil,
+        priority: Priority = .none
+    ) {
         self.listID = listID
         self.tagID = tagID
         self.dueDay = dueDay
         self.dueMinute = dueMinute
+        self.priority = priority
+    }
+
+    /// `for(_:today:)` plus the "default list" and "default priority" settings. The default list applies only where
+    /// the view doesn't imply one (Today, Upcoming, All, Agenda); the Inbox stays the Inbox.
+    public static func `for`(_ selection: SidebarSelection?, today: LocalDay, settings: DaylineSettings)
+        -> NewTaskPlacement
+    {
+        var placement = Self.for(selection, today: today)
+        placement.priority = settings.defaultPriority
+        switch selection {
+        case .smart(.today), .smart(.upcoming), .smart(.all), .agenda, nil:
+            if placement.listID == nil { placement.listID = settings.defaultListID }
+        default:
+            break
+        }
+        return placement
     }
 
     /// Today → due today; Upcoming → due tomorrow; a list or tag → in it; everything else → the Inbox.

@@ -31,6 +31,8 @@ targets:
     supportedDestinations: [iOS, macOS]
     sources:
       - App
+      - path: LICENSE
+        buildPhase: resources
     dependencies:
       - package: DaylineKit
         product: DaylineKit

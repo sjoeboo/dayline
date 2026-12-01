@@ -13,6 +13,7 @@ struct TaskRowView: View {
     @Environment(AppState.self) private var appState
     @Environment(AppServices.self) private var services
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(SettingsStore.self) private var settings
     /// Shows the completed look briefly before the write, since completed tasks then leave the list.
     @State private var isCompleting = false
 
@@ -27,12 +28,16 @@ struct TaskRowView: View {
                     .strikethrough(looksCompleted)
                     .foregroundStyle(looksCompleted ? .secondary : .primary)
                 if !metadata.isEmpty {
-                    MetadataLine(metadata: metadata, today: today, calendar: appState.calendar)
+                    MetadataLine(
+                        metadata: metadata, today: today, calendar: appState.calendar,
+                        showsListColor: settings.settings.showListColorInRows)
                 }
             }
             .opacity(isCompleting ? 0.5 : 1)
         }
-        .padding(.vertical, 2)
+        .font(settings.settings.compactRows ? .callout : .body)
+        .padding(.vertical, settings.settings.compactRows ? 0 : 2)
+        .environment(\.defaultMinListRowHeight, settings.settings.compactRows ? 30 : 44)
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityLabel)
@@ -97,6 +102,7 @@ private struct MetadataLine: View {
     let metadata: TaskRowMetadata
     let today: LocalDay
     let calendar: Calendar
+    var showsListColor = true
 
     var body: some View {
         HStack(spacing: 6) {
@@ -109,7 +115,9 @@ private struct MetadataLine: View {
             }
             if let list = metadata.listName {
                 HStack(spacing: 3) {
-                    Circle().fill(Color(dayline: metadata.listColorHex) ?? .secondary).frame(width: 6, height: 6)
+                    if showsListColor {
+                        Circle().fill(Color(dayline: metadata.listColorHex) ?? .secondary).frame(width: 6, height: 6)
+                    }
                     Text(list)
                 }
             }

@@ -74,7 +74,8 @@ final class NotificationScheduler: NSObject {
     /// - Parameter mayAskPermission: Only a user edit may show the permission prompt (never launch, sync or a clock
     ///   change). A pending request keeps the flag if any trigger in the burst had it.
     func scheduleReconcile(after delay: Duration = .milliseconds(600), mayAskPermission: Bool = false) {
-        askOnNextReconcile = askOnNextReconcile || mayAskPermission
+        let pastLaunch = Date().timeIntervalSince(launchedAt) > 3
+        askOnNextReconcile = askOnNextReconcile || (mayAskPermission && pastLaunch)
         pendingReconcile?.cancel()
         pendingReconcile = Task { [weak self] in
             try? await Task.sleep(for: delay)
@@ -86,6 +87,8 @@ final class NotificationScheduler: NSObject {
     }
 
     @ObservationIgnored private var askOnNextReconcile = false
+    /// Saves in the first seconds after launch (seed data, dedupe, migrations) aren't the user setting a reminder.
+    @ObservationIgnored private let launchedAt = Date()
 
     func reconcile(mayAskPermission: Bool = false) async {
         let current = await center.notificationSettings().authorizationStatus
@@ -169,7 +172,7 @@ final class NotificationScheduler: NSObject {
 
     // MARK: - Actions
 
-    fileprivate func handle(action: String, taskID: UUID, content: UNNotificationContent) async {
+    fileprivate func handle(action: String, taskID: UUID, snapshot: NotificationSnapshot) async {
         guard let task = services.task(withID: taskID) else { return }
         guard let known = NotificationAction(rawValue: action) else {
             // Tapped the notification itself: open the task.
@@ -182,8 +185,13 @@ final class NotificationScheduler: NSObject {
                 known, to: task, repository: services.tasks, today: services.appState.today)
         }
         if let minutes = snoozeMinutes {
-            let copy = (content.mutableCopy() as? UNMutableNotificationContent) ?? UNMutableNotificationContent()
-            copy.body = String(localized: "Snoozed · \(content.body)")
+            let copy = UNMutableNotificationContent()
+            copy.title = snapshot.title
+            copy.body = String(localized: "Snoozed · \(snapshot.body)")
+            copy.sound = .default
+            copy.categoryIdentifier = NotificationAction.categoryID
+            copy.threadIdentifier = taskID.uuidString
+            copy.userInfo = ["taskID": taskID.uuidString]
             let id =
                 "\(PlannedNotification.snoozePrefix)\(taskID.uuidString)-\(Int(AppClock.now().timeIntervalSince1970))"
             let trigger = UNTimeIntervalNotificationTrigger(timeInterval: Double(minutes * 60), repeats: false)
@@ -194,20 +202,37 @@ final class NotificationScheduler: NSObject {
 }
 
 extension NotificationScheduler: UNUserNotificationCenterDelegate {
+    /// The completion-handler form, finished on the main actor: the async form can resume off the main thread, and
+    /// UIKit asserts when its completion updates the app snapshot from there.
     nonisolated func userNotificationCenter(
-        _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse
-    ) async {
+        _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+        withCompletionHandler completionHandler: @escaping @Sendable () -> Void
+    ) {
         let content = response.notification.request.content
-        guard let raw = content.userInfo["taskID"] as? String, let taskID = UUID(uuidString: raw) else { return }
+        guard let raw = content.userInfo["taskID"] as? String, let taskID = UUID(uuidString: raw) else {
+            completionHandler()
+            return
+        }
         let action = response.actionIdentifier
-        await handle(action: action, taskID: taskID, content: content)
+        let snapshot = NotificationSnapshot(title: content.title, body: content.body)
+        Task { @MainActor in
+            await self.handle(action: action, taskID: taskID, snapshot: snapshot)
+            completionHandler()
+        }
     }
 
     nonisolated func userNotificationCenter(
-        _ center: UNUserNotificationCenter, willPresent notification: UNNotification
-    ) async -> UNNotificationPresentationOptions {
-        [.banner, .list, .sound]
+        _ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+        withCompletionHandler completionHandler: @escaping @Sendable (UNNotificationPresentationOptions) -> Void
+    ) {
+        completionHandler([.banner, .list, .sound])
     }
+}
+
+/// What a snooze needs from the delivered notification (its content isn't `Sendable`).
+struct NotificationSnapshot: Sendable {
+    let title: String
+    let body: String
 }
 
 #if canImport(UIKit)

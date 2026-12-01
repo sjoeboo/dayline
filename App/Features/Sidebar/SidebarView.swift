@@ -106,12 +106,10 @@ struct SidebarView: View {
                 ToolbarItem(placement: .topBarTrailing) { addMenu }
                 ToolbarItem(placement: .topBarTrailing) { EditButton() }
                 ToolbarItem(placement: .bottomBar) {
-                    Button {
-                        showsSettings = true
-                    } label: {
-                        SyncStatusLabel()
-                    }
-                    .accessibilityHint("Opens Settings")
+                    Button("Settings", systemImage: "gearshape") { showsSettings = true }
+                }
+                ToolbarItem(placement: .bottomBar) {
+                    SyncStatusLabel().labelStyle(.iconOnly)
                 }
                 // Same spot as the task list's "+", so adding a task is one tap from anywhere.
                 ToolbarItem(placement: .bottomBar) { Spacer() }

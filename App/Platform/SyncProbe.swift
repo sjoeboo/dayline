@@ -13,10 +13,12 @@
     @MainActor
     enum SyncProbe {
         static let logger = Logger(subsystem: "dev.dayline.Dayline", category: "Probe")
+        static var settings: SettingsStore?
 
         static var isActive: Bool { ProcessInfo.processInfo.arguments.contains("-DaylineProbe") }
 
-        static func runLaunchCommands(services: AppServices) {
+        static func runLaunchCommands(services: AppServices, settings: SettingsStore) {
+            self.settings = settings
             let arguments = ProcessInfo.processInfo.arguments
             guard let index = arguments.firstIndex(of: "-DaylineProbe"), index + 1 < arguments.count else { return }
             for command in arguments[index + 1].split(separator: ";").map(String.init) where !command.isEmpty {
@@ -46,6 +48,18 @@
                 case "tag":
                     guard pair.count == 2, let task = task(titled: pair[0], services) else { return }
                     try services.tasks.toggleTag(try services.organization.tag(named: pair[1]), on: [task])
+                case "setting":
+                    // setting:key=value writes through the synced/device split, as the Settings UI does.
+                    let parts = argument.components(separatedBy: "=")
+                    guard parts.count == 2, let store = settings?.store else { return }
+                    let value: Any =
+                        switch parts[1] {
+                        case "true": true
+                        case "false": false
+                        default: Int(parts[1]).map { $0 as Any } ?? parts[1]
+                        }
+                    store.set(value, forKey: parts[0])
+                    NSUbiquitousKeyValueStore.default.synchronize()
                 case "list":
                     guard pair.count == 2 else { return }
                     let list = try services.organization.createList(name: pair[0])
@@ -72,6 +86,12 @@
                 let tagNames = task.orderedTags.map(\.name).joined(separator: ",")
                 return
                     "\(task.title) | list=\(task.list?.name ?? "Inbox") | tags=\(tagNames) | notes=\(task.notesMarkdown)"
+            }
+            if let settings {
+                let s = settings.settings
+                logger.notice(
+                    "SETTINGS dayEndsAtHour=\(s.dayEndsAtHour) notifications=\(s.notifications.enabled) appearance=\(s.appearance.rawValue, privacy: .public)"
+                )
             }
             logger.notice(
                 """

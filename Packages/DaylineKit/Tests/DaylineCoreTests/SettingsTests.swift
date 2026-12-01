@@ -1,0 +1,125 @@
+import DaylineModels
+import DaylineRecurrence
+import Foundation
+import Testing
+
+@testable import DaylineCore
+
+/// PROJECT.md §5.12, D16: one source of truth for every preference.
+struct SettingsTests {
+    @Test func defaults() {
+        let s = DaylineSettings()
+        #expect(s.defaultListID == nil)
+        #expect(s.weekStart == 0)
+        #expect(s.launchView == .today)
+        #expect(s.defaultPriority == .none)
+        #expect(!s.showCompleted)
+        #expect(!s.autoCompleteParentWhenSubtasksDone)
+        #expect(s.resetSubtasksOnRepeat)
+        #expect(s.dayEndsAtHour == 4)
+        #expect(s.rolloverEnabled)
+        #expect(s.rolloverDefault == .today)
+        #expect(s.defaultDuration == 30)
+        #expect(!s.showDismissedEvents)
+        #expect(s.notifications == NotificationSettings())
+        #expect(s.notifications.allDayReminderMinute == 540)
+        #expect(s.appearance == .system)
+        #expect(s.accentColor.isEmpty)
+        #expect(!s.compactRows)
+        #expect(s.showListColorInRows)
+    }
+
+    @Test func everyStoredSettingHasAScope() {
+        let keys = Set(DaylineSettings().values().keys)
+        #expect(keys.isSubset(of: Set(SettingsRegistry.scopes.keys)))
+    }
+
+    @Test(arguments: [
+        SettingsKey.notificationsEnabled, SettingsKey.launchView, SettingsKey.iCloudSyncEnabled,
+        SettingsKey.hiddenCalendarIDs, SettingsKey.lastRolloverCheckDay, SettingsKey.sidebarArchivedExpanded,
+    ])
+    func deviceLocal(_ key: String) {
+        #expect(!SyncedSettingsStore.syncedKeys.contains(key))
+    }
+
+    @Test(arguments: [
+        SettingsKey.appearance, SettingsKey.accentColorHex, SettingsKey.dayEndsAtHour, SettingsKey.weekStart,
+        SettingsKey.defaultDuration, SettingsKey.resetSubtasksOnRepeat, SettingsKey.allDayReminderMinute,
+        SettingsKey.defaultListID, SettingsKey.showDismissedEvents,
+    ])
+    func synced(_ key: String) {
+        #expect(SyncedSettingsStore.syncedKeys.contains(key))
+    }
+
+    @Test func roundTripsThroughStoredValues() {
+        var s = DaylineSettings()
+        s.defaultListID = UUID()
+        s.weekStart = 2
+        s.launchView = .agenda
+        s.defaultPriority = .high
+        s.showCompleted = true
+        s.resetSubtasksOnRepeat = false
+        s.dayEndsAtHour = 6
+        s.rolloverDefault = .leave
+        s.defaultDuration = 45
+        s.showDismissedEvents = true
+        s.notifications.enabled = false
+        s.notifications.defaultOffset = 15
+        s.appearance = .dark
+        s.accentColor = "green"
+        s.compactRows = true
+        s.showListColorInRows = false
+        let stored = s.values()
+        #expect(DaylineSettings(values: { stored[$0] }) == s)
+    }
+
+    @Test func badValuesKeepDefaults() {
+        let stored: [String: Any] = [
+            SettingsKey.weekStart: 9, SettingsKey.dayEndsAtHour: 99, SettingsKey.defaultDuration: 1,
+            SettingsKey.appearance: "sepia", SettingsKey.defaultListID: "not-a-uuid", SettingsKey.showCompleted: "yes",
+        ]
+        let s = DaylineSettings(values: { stored[$0] })
+        #expect(s.weekStart == 0)
+        #expect(s.dayEndsAtHour == 23)
+        #expect(s.defaultDuration == 5)
+        #expect(s.appearance == .system)
+        #expect(s.defaultListID == nil)
+        #expect(!s.showCompleted)
+    }
+
+    @Test func weekStartOverridesTheCalendar() {
+        var base = Calendar(identifier: .gregorian)
+        base.firstWeekday = 1
+        var s = DaylineSettings()
+        #expect(s.calendar(base).firstWeekday == 1)
+        s.weekStart = 2
+        #expect(s.calendar(base).firstWeekday == 2)
+    }
+
+    @Test func placementUsesDefaultListOutsideListsAndDefaultPriority() {
+        let list = UUID()
+        let today = LocalDayFactory.dec1
+        var s = DaylineSettings()
+        s.defaultListID = list
+        s.defaultPriority = .medium
+        #expect(NewTaskPlacement.for(.smart(.today), today: today, settings: s).listID == list)
+        #expect(NewTaskPlacement.for(.smart(.inbox), today: today, settings: s).listID == nil, "Inbox stays Inbox")
+        let other = UUID()
+        #expect(NewTaskPlacement.for(.list(other), today: today, settings: s).listID == other)
+        #expect(NewTaskPlacement.for(.agenda, today: today, settings: s).priority == .medium)
+    }
+
+    @Test func plannerUsesTheDefaultOffset() {
+        var settings = NotificationSettings()
+        settings.defaultOffset = 15
+        let task = NotificationTaskInput(id: UUID(), title: "t", dueDay: LocalDayFactory.dec1, dueMinute: 900)
+        let planned = NotificationPlanner.plan(
+            [task], settings: settings, now: instant("2026-12-01T10:00:00-05:00"),
+            calendar: calendar("America/New_York"))
+        #expect(planned.map(\.offset) == [15])
+    }
+}
+
+enum LocalDayFactory {
+    static let dec1 = LocalDay("2026-12-01")!
+}

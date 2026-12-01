@@ -86,6 +86,7 @@ private struct TaskListContent: View {
     @Environment(AppState.self) private var appState
     @Environment(AppServices.self) private var services
     @State private var scheduleTarget: UUID?
+    @Environment(SettingsStore.self) private var settings
     #if os(iOS)
         @Environment(\.editMode) private var editMode
     #endif
@@ -237,7 +238,7 @@ private struct TaskListContent: View {
             }
         }
         if selection != .smart(.completed), !isSearching {
-            QuickAddField(placement: NewTaskPlacement.for(selection, today: today))
+            QuickAddField(placement: NewTaskPlacement.for(selection, today: today, settings: settings.settings))
                 .selectionDisabled()
         }
         if selection != .smart(.completed) {

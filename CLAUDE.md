@@ -135,6 +135,10 @@ xcrun simctl io booted screenshot shot.png
   `EventKitReadOnlyTests` scans the sources. Signed Mac builds need the sandbox calendars entitlement (present).
 - `-DaylineProbe` logs at `notice` level: `info` lines aren't reliably persisted, so `log show` can miss them.
 - Don't attach `.sheet` to a `Section` inside a `Form`; present from the form or above (it can dismiss the parent).
+- Settings (prompt 15): add a preference by adding a field to `DaylineSettings` (+ `init(values:)`/`values()`), a
+  `SettingsKey` and its scope in `SettingsRegistry`; `SettingsTests` checks every stored key has a scope. Read
+  settings from `SettingsStore` (env), never `@AppStorage` for synced keys.
+- Simulators: with more than one booted, `simctl … booted` picks either. Use the UDID.
 - Notifications (prompt 14): `NotificationScheduler` (env object) reconciles; never schedule requests elsewhere.
   Simulator gotcha: preferences survive `simctl uninstall` (cfprefsd caches them); UI tests override keys with launch
   arguments (`-lastRolloverCheckDay ""`). Sheets driven by `AppState` use `$appState.…` projections, not hand-built

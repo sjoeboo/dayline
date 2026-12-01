@@ -15,9 +15,6 @@ struct DaylineApp: App {
     @State private var calendarService = CalendarService()
     @State private var notifications: NotificationScheduler
 
-    @AppStorage(SettingsKey.appearance) private var appearance: AppearancePreference = .system
-    @AppStorage(SettingsKey.accentColorHex) private var accentColorHex = ""
-
     init() {
         // nil when the build has no iCloud entitlements (NoSigning.xcconfig): never touch CloudKit then.
         let iCloudContainer =
@@ -51,9 +48,14 @@ struct DaylineApp: App {
             NotificationCenter.default.post(name: .daylineRemoteChangesMerged, object: nil)
         }
         settings.onExternalChange = { appState.refreshToday() }
+        let notifyAppState = settings.onChange
+        settings.onChange = {
+            notifyAppState()
+            appState.refreshToday()
+        }
         #if DEBUG
             if SyncProbe.isActive {
-                SyncProbe.runLaunchCommands(services: services)
+                SyncProbe.runLaunchCommands(services: services, settings: settings)
                 let merged = syncMonitor.onRemoteChanges
                 syncMonitor.onRemoteChanges = {
                     merged()
@@ -80,8 +82,8 @@ struct DaylineApp: App {
                 .environment(syncMonitor)
                 .environment(calendarService)
                 .environment(notifications)
-                .preferredColorScheme(appearance.colorScheme)
-                .tint(Color(hex: accentColorHex))
+                .preferredColorScheme(settings.settings.appearance.colorScheme)
+                .tint(Color(dayline: settings.settings.accentColor))
                 .onOpenURL { url in
                     if let link = DeepLink(url: url) { services.open(link) }
                 }

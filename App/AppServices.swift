@@ -192,6 +192,20 @@ final class AppServices {
         appState.rolloverTaskIDs = nil
     }
 
+    /// Settings → Reset Local Data (sync must be off, or it would delete everywhere).
+    func resetLocalData() {
+        appState.selectedTaskIDs = []
+        appState.selection = .smart(.inbox)
+        perform("Reset local data") {
+            for model in [TodoTask.self, Subtask.self, TaskList.self, Folder.self, Tag.self, DismissedEvent.self]
+                as [any PersistentModel.Type]
+            {
+                try context.delete(model: model)
+            }
+            try context.save()
+        }
+    }
+
     /// Merges duplicate folders, lists, tags and dismissed events (D28).
     func dedupe() {
         perform("Dedupe") {

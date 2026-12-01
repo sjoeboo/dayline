@@ -15,7 +15,7 @@ import Observation
 @MainActor
 @Observable
 final class AppState {
-    var selection: SidebarSelection? = .smart(.today)
+    var selection: SidebarSelection? = AppState.storedSettings.launchView.selection
     /// Selected task rows. Several on Mac and iPad (and in edit mode on iPhone).
     var selectedTaskIDs: Set<UUID> = []
     /// Set to the task whose title the detail view should focus (Return on a row, new tasks).
@@ -62,7 +62,11 @@ final class AppState {
         set { if !newValue { rolloverTaskIDs = nil } }
     }
 
-    var calendar: Calendar { .autoupdatingCurrent }
+    /// The device calendar with the week-start preference applied. Refreshed with `refreshToday()`.
+    private(set) var calendar: Calendar = AppState.storedSettings.calendar(.autoupdatingCurrent)
+
+    /// Preferences as stored on this device, for reads that happen before `SettingsStore` is wired in.
+    static var storedSettings: DaylineSettings { DaylineSettings(values: UserDefaults.standard.object(forKey:)) }
 
     /// The app's clock (`AppClock`). Everything in the app layer that needs "now" reads this.
     func now() -> Date { AppClock.now() }
@@ -91,6 +95,8 @@ final class AppState {
 
     /// Recomputes `today` and re-arms the rollover timer.
     func refreshToday() {
+        let configured = Self.storedSettings.calendar(.autoupdatingCurrent)
+        if configured.firstWeekday != calendar.firstWeekday { calendar = configured }
         let current = LogicalDay.today(now: now(), calendar: calendar, dayEndsAtHour: dayEndsAtHour)
         if current != today { today = current }
         scheduleTicker()

@@ -56,46 +56,27 @@ final class SettingsStore {
     private func load() {
         isLoading = true
         defer { isLoading = false }
-        var settings = DaylineSettings()
-        if let value = store.object(forKey: SettingsKey.showCompleted) as? Bool { settings.showCompleted = value }
-        if let value = store.object(forKey: SettingsKey.autoCompleteParent) as? Bool {
-            settings.autoCompleteParentWhenSubtasksDone = value
-        }
-        if let value = store.object(forKey: SettingsKey.resetSubtasksOnRepeat) as? Bool {
-            settings.resetSubtasksOnRepeat = value
-        }
-        if let value = store.object(forKey: SettingsKey.dayEndsAtHour) as? Int { settings.dayEndsAtHour = value }
-        if let value = store.object(forKey: SettingsKey.rolloverEnabled) as? Bool { settings.rolloverEnabled = value }
-        if let value = store.object(forKey: SettingsKey.defaultDuration) as? Int { settings.defaultDuration = value }
-        if let value = store.object(forKey: SettingsKey.remindAtDueTime) as? Bool {
-            settings.notifications.remindAtDueTime = value
-        }
-        if let value = store.object(forKey: SettingsKey.remindAllDayTasks) as? Bool {
-            settings.notifications.remindAllDayTasks = value
-        }
-        if let value = store.object(forKey: SettingsKey.allDayReminderMinute) as? Int {
-            settings.notifications.allDayReminderMinute = value
-        }
-        if let raw = store.object(forKey: SettingsKey.rolloverDefault) as? String,
-            let value = RolloverDefault(rawValue: raw)
-        {
-            settings.rolloverDefault = value
-        }
-        self.settings = settings
+        settings = DaylineSettings(values: store.object(forKey:))
     }
 
+    /// Writes only what changed, so an iCloud update for one key doesn't echo every key back.
     private func save() {
         guard !isLoading else { return }
-        store.set(settings.showCompleted, forKey: SettingsKey.showCompleted)
-        store.set(settings.autoCompleteParentWhenSubtasksDone, forKey: SettingsKey.autoCompleteParent)
-        store.set(settings.resetSubtasksOnRepeat, forKey: SettingsKey.resetSubtasksOnRepeat)
-        store.set(settings.dayEndsAtHour, forKey: SettingsKey.dayEndsAtHour)
-        store.set(settings.rolloverEnabled, forKey: SettingsKey.rolloverEnabled)
-        store.set(settings.rolloverDefault.rawValue, forKey: SettingsKey.rolloverDefault)
-        store.set(settings.defaultDuration, forKey: SettingsKey.defaultDuration)
-        store.set(settings.notifications.remindAtDueTime, forKey: SettingsKey.remindAtDueTime)
-        store.set(settings.notifications.remindAllDayTasks, forKey: SettingsKey.remindAllDayTasks)
-        store.set(settings.notifications.allDayReminderMinute, forKey: SettingsKey.allDayReminderMinute)
+        let old = DaylineSettings(values: store.object(forKey:)).values()
+        for (key, value) in settings.values() where !Self.equal(old[key], value) {
+            store.set(value, forKey: key)
+        }
+        onChange()
+    }
+
+    private static func equal(_ lhs: Any?, _ rhs: Any) -> Bool {
+        (lhs as? NSObject)?.isEqual(rhs) ?? false
+    }
+
+    /// Erases this device's preferences (Reset Local Data). Synced ones come back from iCloud if sync is on.
+    func resetDevicePreferences() {
+        for key in SettingsRegistry.scopes.keys { store.local.set(nil, forKey: key) }
+        load()
         onChange()
     }
 }

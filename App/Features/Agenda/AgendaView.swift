@@ -11,7 +11,8 @@ import SwiftUI
 struct AgendaView: View {
     @Environment(AppState.self) private var appState
     @Environment(CalendarService.self) private var calendars
-    @AppStorage("agendaShowDismissed") private var showDismissed = false
+    @Environment(SettingsStore.self) private var settings
+    private var showDismissed: Bool { settings.settings.showDismissedEvents }
     @State private var anchor: LocalDay?
     @State private var isJumping = false
 
@@ -59,7 +60,8 @@ struct AgendaView: View {
                     .popover(isPresented: $isJumping) { jumpPicker }
             }
             ToolbarItem(placement: .secondaryAction) {
-                Toggle("Show Dismissed Events", isOn: $showDismissed)
+                @Bindable var settings = settings
+                Toggle("Show Dismissed Events", isOn: $settings.settings.showDismissedEvents)
             }
         }
         .task { await calendars.requestAccessIfNeeded() }

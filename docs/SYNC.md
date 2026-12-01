@@ -94,5 +94,5 @@ environment, both signed with `com.mattynick.dayline.app`; edits made with `-Day
 | 5 | Pass | `errands` (Mac) and `Errands` (iPhone) created simultaneously: one `errands` tag on both devices, on both tasks. |
 | 6 | Pass | "Trips" created on both: one list with both items on both devices. |
 | 7 | Not run | Sync switch verified only on an unsigned build (status "iCloud sync off"). |
-| 8 | Not run | Needs the Settings UI (prompt 15). |
+| 8 | Not confirmed | Mac wrote `dayEndsAtHour=6` (synced) and `notificationsEnabled=false` (device) through the probe; after ~1 min and `simctl icloud_sync` (which errors with BRCloudDocs 153) the simulator still showed 4:00 AM. iCloud key-value storage is unreliable in the Simulator; recheck on a physical iPhone. |
 

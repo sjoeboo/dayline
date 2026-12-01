@@ -1,47 +1,27 @@
 import DaylineCore
+import DaylineModels
+import SwiftData
 import SwiftUI
 
-#if canImport(UIKit)
-    import UIKit
-#else
-    import AppKit
-#endif
-
-/// Settings (PROJECT.md §5.12). Prompt 10 adds Sync & Privacy; prompt 15 adds the rest.
+/// Settings (PROJECT.md §5.12): a tabbed window on macOS, a list of sections on iOS. Every control writes through
+/// `SettingsStore`, which decides (via `SettingsRegistry`) whether the value syncs or stays on this device.
 struct SettingsView: View {
     var body: some View {
         #if os(macOS)
             TabView {
-                Tab("Tasks", systemImage: "checklist") {
-                    Form { RolloverSettingsSection() }
-                        .formStyle(.grouped)
-                }
-                Tab("Notifications", systemImage: "bell") {
-                    Form { NotificationSettingsSection() }
-                        .formStyle(.grouped)
-                }
-                Tab("Calendars", systemImage: "calendar") {
-                    CalendarsSettingsView()
-                }
-                Tab("Sync & Privacy", systemImage: "icloud") {
-                    Form { SyncSettingsSection() }
-                        .formStyle(.grouped)
+                ForEach(SettingsPane.allCases) { pane in
+                    Tab(pane.title, systemImage: pane.symbol) { pane.form }
                 }
             }
-            .frame(width: 520, height: 460)
+            .frame(width: 560, height: 520)
         #else
             NavigationStack {
-                Form {
-                    RolloverSettingsSection()
-                    NotificationSettingsSection()
-                    Section {
-                        NavigationLink {
-                            CalendarsSettingsView()
-                        } label: {
-                            Label("Calendars", systemImage: "calendar")
-                        }
+                List(SettingsPane.allCases) { pane in
+                    NavigationLink {
+                        pane.form.navigationTitle(pane.title)
+                    } label: {
+                        Label(pane.title, systemImage: pane.symbol)
                     }
-                    SyncSettingsSection()
                 }
                 .navigationTitle("Settings")
             }
@@ -49,27 +29,227 @@ struct SettingsView: View {
     }
 }
 
-/// Reminders (§5.9): on/off for this device, default reminders, the all-day time.
-struct NotificationSettingsSection: View {
+enum SettingsPane: String, CaseIterable, Identifiable {
+    case general, tasks, rollover, agenda, notifications, appearance, sync, about
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .general: String(localized: "General")
+        case .tasks: String(localized: "Tasks")
+        case .rollover: String(localized: "End of Day")
+        case .agenda: String(localized: "Agenda & Calendars")
+        case .notifications: String(localized: "Reminders")
+        case .appearance: String(localized: "Appearance")
+        case .sync: String(localized: "Sync & Privacy")
+        case .about: String(localized: "About")
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .general: "gearshape"
+        case .tasks: "checklist"
+        case .rollover: "moon"
+        case .agenda: "calendar"
+        case .notifications: "bell"
+        case .appearance: "paintbrush"
+        case .sync: "icloud"
+        case .about: "info.circle"
+        }
+    }
+
+    @ViewBuilder @MainActor
+    var form: some View {
+        Group {
+            switch self {
+            case .general: Form { GeneralSettings() }
+            case .tasks: Form { TaskSettings() }
+            case .rollover: Form { RolloverSettingsSection() }
+            case .agenda: AgendaSettings()
+            case .notifications: Form { NotificationSettingsSection() }
+            case .appearance: Form { AppearanceSettings() }
+            case .sync: Form { SyncSettingsSection() }
+            case .about: Form { AboutSettings() }
+            }
+        }
+        .formStyle(.grouped)
+    }
+}
+
+// MARK: - General
+
+private struct GeneralSettings: View {
     @Environment(SettingsStore.self) private var store
-    @Environment(NotificationScheduler.self) private var scheduler
-    @AppStorage(SettingsKey.notificationsEnabled) private var enabledHere = true
+    @Query(filter: #Predicate<TaskList> { !$0.isArchived }, sort: \TaskList.sortOrder) private var lists: [TaskList]
 
     var body: some View {
         @Bindable var store = store
         Section {
-            Toggle("Reminders on This Device", isOn: $enabledHere)
-                .onChange(of: enabledHere) { scheduler.scheduleReconcile(after: .zero) }
-            Toggle("Remind at the Due Time", isOn: $store.settings.notifications.remindAtDueTime)
-            Toggle("Remind About All-Day Tasks", isOn: $store.settings.notifications.remindAllDayTasks)
-            DatePicker("All-Day Reminder Time", selection: allDayTime, displayedComponents: .hourAndMinute)
-            NotificationPermissionHint()
-        } header: {
-            Text("Reminders")
+            Picker("Default List", selection: $store.settings.defaultListID) {
+                Text("Inbox").tag(UUID?.none)
+                ForEach(lists) { Text($0.name).tag(UUID?.some($0.id)) }
+            }
         } footer: {
             Text(
-                "Timed tasks remind at their due time unless they have their own reminders. Each device schedules its own."
+                "Where tasks go when you add them from Today, Upcoming, All or the Agenda. Inbox and lists keep their own."
             )
+        }
+        Section {
+            Picker("Start Week On", selection: $store.settings.weekStart) {
+                Text("System Setting").tag(0)
+                ForEach(1...7, id: \.self) { day in
+                    Text(Calendar.current.standaloneWeekdaySymbols[day - 1]).tag(day)
+                }
+            }
+        } footer: {
+            Text("Used by the calendar grids, the Agenda week and \"next week\".")
+        }
+        Section {
+            Picker("Open To", selection: $store.settings.launchView) {
+                Text("Inbox").tag(DaylineSettings.LaunchView.inbox)
+                Text("Today").tag(DaylineSettings.LaunchView.today)
+                Text("Upcoming").tag(DaylineSettings.LaunchView.upcoming)
+                Text("Agenda").tag(DaylineSettings.LaunchView.agenda)
+            }
+        } footer: {
+            Text("What this device shows when Dayline launches.")
+        }
+    }
+}
+
+// MARK: - Tasks
+
+private struct TaskSettings: View {
+    @Environment(SettingsStore.self) private var store
+
+    var body: some View {
+        @Bindable var store = store
+        Section {
+            Picker("Default Priority", selection: $store.settings.defaultPriority) {
+                ForEach(Priority.allCases, id: \.self) { Text($0.label).tag($0) }
+            }
+            Toggle("Show Completed Tasks", isOn: $store.settings.showCompleted)
+        } footer: {
+            Text("Completed tasks appear at the bottom of lists. They're always in Completed.")
+        }
+        Section {
+            Picker("When a Task Repeats", selection: $store.settings.resetSubtasksOnRepeat) {
+                Text("Reset Subtasks").tag(true)
+                Text("Keep Subtask State").tag(false)
+            }
+            Toggle("Complete Task When All Subtasks Are Done", isOn: $store.settings.autoCompleteParentWhenSubtasksDone)
+        } header: {
+            Text("Subtasks")
+        } footer: {
+            Text("Resetting unchecks a repeating task's subtasks each time it moves to its next date.")
+        }
+    }
+}
+
+// MARK: - Agenda & Calendars
+
+private struct AgendaSettings: View {
+    @Environment(SettingsStore.self) private var store
+
+    var body: some View {
+        @Bindable var store = store
+        Form {
+            Section {
+                Stepper(value: $store.settings.defaultDuration, in: 5...240, step: 5) {
+                    LabeledContent("Default Duration", value: ScheduleText.duration(store.settings.defaultDuration))
+                }
+                Toggle("Show Dismissed Events", isOn: $store.settings.showDismissedEvents)
+            } footer: {
+                Text("Timed tasks without a duration take this long in the Agenda. Dismissed events show dimmed.")
+            }
+            Section {
+                NavigationLink {
+                    CalendarsSettingsView()
+                } label: {
+                    Label("Calendars", systemImage: "calendar")
+                }
+            } footer: {
+                Text("Which calendars appear, chosen separately on each device. Week start is under General.")
+            }
+        }
+        .formStyle(.grouped)
+    }
+}
+
+// MARK: - Rollover
+
+/// End-of-day rollover (§5.6): on/off, when the day ends, and the sheet's default choice.
+struct RolloverSettingsSection: View {
+    @Environment(SettingsStore.self) private var store
+
+    var body: some View {
+        @Bindable var store = store
+        Section {
+            Toggle("Offer to Reschedule Overdue Tasks", isOn: $store.settings.rolloverEnabled)
+            Picker("Day Ends At", selection: $store.settings.dayEndsAtHour) {
+                ForEach(0...12, id: \.self) { Text(hourText($0)).tag($0) }
+            }
+            Picker("Default Choice", selection: $store.settings.rolloverDefault) {
+                Text("Today").tag(RolloverDefault.today)
+                Text("Tomorrow").tag(RolloverDefault.tomorrow)
+                Text("Leave As Is").tag(RolloverDefault.leave)
+            }
+            .disabled(!store.settings.rolloverEnabled)
+        } header: {
+            Text("End of Day")
+        } footer: {
+            Text(
+                "Your day ends at this hour, not at midnight: at 4:00 AM, staying up until 1:00 still counts as the same day. The first time you open Dayline after it ends, unfinished tasks are listed so you can move them."
+            )
+        }
+    }
+
+    private func hourText(_ hour: Int) -> String {
+        let date = Calendar.current.date(from: DateComponents(hour: hour)) ?? .now
+        return date.formatted(date: .omitted, time: .shortened)
+    }
+}
+
+// MARK: - Reminders
+
+/// Reminders (§5.9): permission, on/off for this device, defaults, the all-day time.
+struct NotificationSettingsSection: View {
+    @Environment(SettingsStore.self) private var store
+    @Environment(NotificationScheduler.self) private var scheduler
+
+    var body: some View {
+        @Bindable var store = store
+        Section {
+            LabeledContent("Permission", value: permissionText)
+            NotificationPermissionHint()
+            Toggle("Reminders on This Device", isOn: $store.settings.notifications.enabled)
+        } footer: {
+            Text("Each device schedules its own reminders. Turn them off here to silence just this one.")
+        }
+        Section {
+            Toggle("Remind at the Due Time", isOn: $store.settings.notifications.remindAtDueTime)
+            Picker("Default Reminder", selection: $store.settings.notifications.defaultOffset) {
+                ForEach(ScheduleDraft.reminderChoices, id: \.self) { Text(ScheduleText.reminder($0)).tag($0) }
+            }
+            .disabled(!store.settings.notifications.remindAtDueTime && !store.settings.notifications.remindAllDayTasks)
+            Toggle("Remind About All-Day Tasks", isOn: $store.settings.notifications.remindAllDayTasks)
+            DatePicker("All-Day Reminder Time", selection: allDayTime, displayedComponents: .hourAndMinute)
+        } header: {
+            Text("Defaults")
+        } footer: {
+            Text("Used for tasks that don't have reminders of their own. All-day tasks remind at the all-day time.")
+        }
+        .disabled(!store.settings.notifications.enabled)
+    }
+
+    private var permissionText: String {
+        switch scheduler.permission {
+        case .granted: String(localized: "Allowed")
+        case .denied: String(localized: "Off in System Settings")
+        case .notDetermined: String(localized: "Asked when you add a reminder")
+        case .unknown: "…"
         }
     }
 
@@ -86,80 +266,74 @@ struct NotificationSettingsSection: View {
     }
 }
 
-/// Shown where reminders are set when the system has notifications turned off for Dayline.
-struct NotificationPermissionHint: View {
-    @Environment(NotificationScheduler.self) private var scheduler
+// MARK: - Appearance
 
-    var body: some View {
-        if scheduler.permission == .denied {
-            Label {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Notifications are off for Dayline, so reminders won't appear.")
-                    Button("Open Settings") { Self.openSettings() }.buttonStyle(.borderless)
-                }
-            } icon: {
-                Image(systemName: "bell.slash").foregroundStyle(.orange)
-            }
-            .font(.footnote)
-        }
-    }
-
-    static func openSettings() {
-        #if canImport(UIKit)
-            if let url = URL(string: UIApplication.openNotificationSettingsURLString) { UIApplication.shared.open(url) }
-        #else
-            if let url = URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension") {
-                NSWorkspace.shared.open(url)
-            }
-        #endif
-    }
-}
-
-/// End-of-day rollover (§5.6): on/off, when the day ends, and the sheet's default choice.
-struct RolloverSettingsSection: View {
+private struct AppearanceSettings: View {
     @Environment(SettingsStore.self) private var store
-    @Environment(AppState.self) private var appState
 
     var body: some View {
         @Bindable var store = store
         Section {
-            Toggle("Offer to Reschedule Overdue Tasks", isOn: $store.settings.rolloverEnabled)
-            Stepper(value: dayEndsAtHour, in: 0...12) {
-                LabeledContent("Day Ends At", value: hourText(store.settings.dayEndsAtHour))
+            Picker("Theme", selection: $store.settings.appearance) {
+                Text("System").tag(AppearancePreference.system)
+                Text("Light").tag(AppearancePreference.light)
+                Text("Dark").tag(AppearancePreference.dark)
             }
-            Picker("Default Choice", selection: $store.settings.rolloverDefault) {
-                Text("Today").tag(RolloverDefault.today)
-                Text("Tomorrow").tag(RolloverDefault.tomorrow)
-                Text("Leave As Is").tag(RolloverDefault.leave)
-            }
-            .disabled(!store.settings.rolloverEnabled)
-        } header: {
-            Text("End of Day")
-        } footer: {
-            Text("After the day ends, the first time you open Dayline it lists unfinished tasks so you can move them.")
+            .pickerStyle(.segmented)
         }
-    }
-
-    /// Writes through the store and moves the logical day at once.
-    private var dayEndsAtHour: Binding<Int> {
-        Binding(
-            get: { store.settings.dayEndsAtHour },
-            set: {
-                store.settings.dayEndsAtHour = $0
-                appState.refreshToday()
-            })
-    }
-
-    private func hourText(_ hour: Int) -> String {
-        let date = Calendar.current.date(from: DateComponents(hour: hour)) ?? .now
-        return date.formatted(date: .omitted, time: .shortened)
+        Section("Accent Color") {
+            AccentChooser(stored: $store.settings.accentColor)
+        }
+        Section {
+            Toggle("Compact Rows", isOn: $store.settings.compactRows)
+            Toggle("Show List Color in Rows", isOn: $store.settings.showListColorInRows)
+        } footer: {
+            Text("Compact rows fit more tasks on screen. Changes apply right away.")
+        }
     }
 }
 
-/// Sync status, the iCloud switch and the Advanced Data Protection explainer (D5, D28).
+/// System accent plus the palette (same colors as lists, so they read in both appearances).
+private struct AccentChooser: View {
+    @Binding var stored: String
+
+    var body: some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 7), spacing: 10) {
+            swatch(nil)
+            ForEach(DaylinePalette.allCases) { swatch($0) }
+        }
+        .padding(.vertical, 4)
+    }
+
+    private func swatch(_ entry: DaylinePalette?) -> some View {
+        let isSelected = entry?.key == stored || (entry == nil && stored.isEmpty)
+        return Button {
+            stored = entry?.key ?? ""
+        } label: {
+            Circle()
+                .fill(entry.map { Color($0) } ?? Color.blue)
+                .overlay {
+                    if entry == nil { Text("A").font(.caption.bold()).foregroundStyle(.white) }
+                }
+                .overlay { if isSelected { Circle().strokeBorder(.primary, lineWidth: 2).padding(-4) } }
+                .frame(width: 26, height: 26)
+                .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(entry?.name ?? String(localized: "System Accent"))
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}
+
+// MARK: - Sync & Privacy
+
+/// Sync status, the iCloud switch, the Advanced Data Protection explainer (D5, D28), export/import and reset.
 struct SyncSettingsSection: View {
     @Environment(SyncMonitor.self) private var monitor
+    @Environment(AppServices.self) private var services
+    @Environment(SettingsStore.self) private var settings
     @AppStorage(SettingsKey.iCloudSyncEnabled) private var syncEnabled = true
+    @State private var resetStep = 0
 
     var body: some View {
         Section {
@@ -199,64 +373,83 @@ struct SyncSettingsSection: View {
                 "About Advanced Data Protection",
                 destination: URL(string: "https://support.apple.com/en-us/102651")!)
         }
+
+        Section {
+            Button("Export Everything…", systemImage: "square.and.arrow.up") {}.disabled(true)
+            Button("Import…", systemImage: "square.and.arrow.down") {}.disabled(true)
+        } header: {
+            Text("Your Data")
+        } footer: {
+            Text("JSON export and Todoist/TickTick import arrive in a later version.")
+        }
+
+        Section {
+            Button("Reset Local Data…", role: .destructive) { resetStep = 1 }
+                .disabled(monitor.isCloudBacked)
+        } footer: {
+            Text(
+                monitor.isCloudBacked
+                    ? "Turn off iCloud Sync first: with sync on, resetting would delete your tasks on every device."
+                    : "Deletes every task, list, folder and tag on this device, and this device's preferences.")
+        }
+        .confirmationDialog(
+            "Reset local data?", isPresented: step(1), titleVisibility: .visible
+        ) {
+            Button("Continue", role: .destructive) { resetStep = 2 }
+        } message: {
+            Text("All tasks, lists, folders and tags on this device will be deleted.")
+        }
+        .confirmationDialog(
+            "This can't be undone", isPresented: step(2), titleVisibility: .visible
+        ) {
+            Button("Delete Everything on This Device", role: .destructive) {
+                services.resetLocalData()
+                settings.resetDevicePreferences()
+                resetStep = 0
+            }
+        } message: {
+            Text("Export first if you might want your tasks back.")
+        }
+    }
+
+    private func step(_ value: Int) -> Binding<Bool> {
+        Binding(get: { resetStep == value }, set: { if !$0, resetStep == value { resetStep = 0 } })
     }
 }
 
-/// "Synced 2 min ago", "Syncing…", "iCloud off" and so on, with an icon.
-struct SyncStatusLabel: View {
-    var showsDetail = false
-    @Environment(SyncMonitor.self) private var monitor
+// MARK: - About
 
-    /// Ticks once a minute so "Synced 2 min ago" stays current. (A `TimelineView` here stretches inside form rows.)
-    @State private var now = Date()
-
+private struct AboutSettings: View {
     var body: some View {
-        Label {
-            Text(text(now: now))
-        } icon: {
-            Image(systemName: symbol).foregroundStyle(tint)
-                .symbolEffect(.pulse, isActive: monitor.status.state == .syncing)
+        Section {
+            LabeledContent("Version", value: Self.version)
+            Link("Source on GitHub", destination: URL(string: "https://github.com/sjoeboo/dayline")!)
         }
-        .font(showsDetail ? .body : .caption)
-        .foregroundStyle(.secondary)
-        .accessibilityElement(children: .combine)
-        .task {
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(60))
-                now = Date()
-            }
+        Section("License") {
+            Text(Self.licenseText)
+                .font(.footnote.monospaced())
+                .textSelection(.enabled)
         }
-    }
-
-    private func text(now: Date) -> String {
-        let status = monitor.status
-        switch status.state {
-        case .disabled: return String(localized: "iCloud sync off")
-        case .noAccount: return String(localized: "Not signed in to iCloud")
-        case .syncing: return String(localized: "Syncing…")
-        case .error: return String(localized: "Sync problem")
-        case .idle:
-            guard let last = status.lastSync else { return String(localized: "Waiting to sync") }
-            if now.timeIntervalSince(last) < 60 { return String(localized: "Synced just now") }
-            return String(
-                localized: "Synced \(last.formatted(.relative(presentation: .named, unitsStyle: .abbreviated)))")
+        Section {
+            Text(Acknowledgements.text)
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+        } header: {
+            Text("Acknowledgements")
         }
     }
 
-    private var symbol: String {
-        switch monitor.status.state {
-        case .disabled: "icloud.slash"
-        case .noAccount: "person.crop.circle.badge.exclamationmark"
-        case .syncing: "arrow.triangle.2.circlepath.icloud"
-        case .error: "exclamationmark.icloud"
-        case .idle: "checkmark.icloud"
-        }
+    static var version: String {
+        let info = Bundle.main.infoDictionary
+        let short = info?["CFBundleShortVersionString"] as? String ?? "?"
+        let build = info?["CFBundleVersion"] as? String ?? "?"
+        return "\(short) (\(build))"
     }
 
-    private var tint: Color {
-        switch monitor.status.state {
-        case .error, .noAccount: .orange
-        default: .secondary
-        }
+    static var licenseText: String {
+        guard let url = Bundle.main.url(forResource: "LICENSE", withExtension: nil),
+            let text = try? String(contentsOf: url, encoding: .utf8)
+        else { return "MIT License" }
+        return text
     }
 }

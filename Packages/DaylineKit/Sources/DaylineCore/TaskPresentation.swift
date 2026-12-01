@@ -2,26 +2,128 @@ import DaylineModels
 import DaylineRecurrence
 import Foundation
 
-/// User preferences that change behaviour. Read from storage by the app; the Settings UI arrives in prompt 15.
+/// Every user preference (PROJECT.md §5.12, D16), with its default. Where each one is stored, and whether it syncs, is
+/// in `SettingsRegistry`; `init(values:)` / `values()` convert to and from stored values.
 public struct DaylineSettings: Equatable, Sendable {
+    // General
+    /// New tasks created outside a list (Today, Upcoming, All, Agenda) go here; nil = Inbox.
+    public var defaultListID: UUID?
+    /// 0 = the system's first weekday, else 1 (Sunday) … 7 (Saturday).
+    public var weekStart = 0
+    /// Which view opens at launch (device-local).
+    public var launchView = LaunchView.today
+
+    // Tasks
+    public var defaultPriority = Priority.none
     /// Show completed tasks at the bottom of lists (Inbox, lists, tags, All).
     public var showCompleted = false
-    /// Completing the last open subtask completes the parent (PROJECT.md §5.12; off by default).
+    /// Completing the last open subtask completes the parent (off by default).
     public var autoCompleteParentWhenSubtasksDone = false
     /// Un-check subtasks when a repeating task advances (D10).
     public var resetSubtasksOnRepeat = true
-    /// When the logical day ends (D11).
+
+    // Rollover (D11)
     public var dayEndsAtHour = LogicalDay.defaultDayEndsAtHour
     /// Offer to reschedule overdue tasks on the first open of a new logical day (§5.6).
     public var rolloverEnabled = true
     /// The rollover sheet's default choice for each task.
     public var rolloverDefault = RolloverDefault.today
+
+    // Agenda
     /// Agenda length of a timed task without a duration (D13).
     public var defaultDuration = 30
-    /// Notifications (§5.9). `enabled` is device-local; the rest sync.
+    public var showDismissedEvents = false
+
+    // Notifications (§5.9). `enabled` is device-local; the rest sync.
     public var notifications = NotificationSettings()
 
+    // Appearance
+    public var appearance = AppearancePreference.system
+    /// A palette key or `#RRGGBB`; empty = the system accent.
+    public var accentColor = ""
+    public var compactRows = false
+    public var showListColorInRows = true
+
     public init() {}
+
+    /// The view the app opens to.
+    public enum LaunchView: String, CaseIterable, Sendable, Identifiable {
+        case inbox, today, upcoming, agenda
+        public var id: String { rawValue }
+        public var selection: SidebarSelection {
+            switch self {
+            case .inbox: .smart(.inbox)
+            case .today: .smart(.today)
+            case .upcoming: .smart(.upcoming)
+            case .agenda: .agenda
+            }
+        }
+    }
+
+    /// Reads stored values; anything missing or of the wrong type keeps its default.
+    public init(values: (String) -> Any?) {
+        func value<T>(_ key: String) -> T? { values(key) as? T }
+        defaultListID = (value(SettingsKey.defaultListID) as String?).flatMap(UUID.init(uuidString:))
+        weekStart = (value(SettingsKey.weekStart) as Int?).map { (0...7).contains($0) ? $0 : 0 } ?? weekStart
+        launchView = (value(SettingsKey.launchView) as String?).flatMap(LaunchView.init) ?? launchView
+        defaultPriority = (value(SettingsKey.defaultPriority) as Int?).flatMap(Priority.init) ?? defaultPriority
+        showCompleted = value(SettingsKey.showCompleted) ?? showCompleted
+        autoCompleteParentWhenSubtasksDone = value(SettingsKey.autoCompleteParent) ?? autoCompleteParentWhenSubtasksDone
+        resetSubtasksOnRepeat = value(SettingsKey.resetSubtasksOnRepeat) ?? resetSubtasksOnRepeat
+        dayEndsAtHour = (value(SettingsKey.dayEndsAtHour) as Int?).map { min(max($0, 0), 23) } ?? dayEndsAtHour
+        rolloverEnabled = value(SettingsKey.rolloverEnabled) ?? rolloverEnabled
+        rolloverDefault =
+            (value(SettingsKey.rolloverDefault) as String?).flatMap(RolloverDefault.init) ?? rolloverDefault
+        defaultDuration =
+            (value(SettingsKey.defaultDuration) as Int?).map { min(max($0, 5), 24 * 60) } ?? defaultDuration
+        showDismissedEvents = value(SettingsKey.showDismissedEvents) ?? showDismissedEvents
+        notifications.enabled = value(SettingsKey.notificationsEnabled) ?? notifications.enabled
+        notifications.remindAtDueTime = value(SettingsKey.remindAtDueTime) ?? notifications.remindAtDueTime
+        notifications.remindAllDayTasks = value(SettingsKey.remindAllDayTasks) ?? notifications.remindAllDayTasks
+        notifications.allDayReminderMinute =
+            value(SettingsKey.allDayReminderMinute) ?? notifications.allDayReminderMinute
+        notifications.defaultOffset =
+            (value(SettingsKey.defaultReminderOffset) as Int?).map { max($0, 0) }
+            ?? notifications.defaultOffset
+        appearance = (value(SettingsKey.appearance) as String?).flatMap(AppearancePreference.init) ?? appearance
+        accentColor = value(SettingsKey.accentColorHex) ?? accentColor
+        compactRows = value(SettingsKey.compactRows) ?? compactRows
+        showListColorInRows = value(SettingsKey.showListColorInRows) ?? showListColorInRows
+    }
+
+    /// Every setting as a stored value, keyed by `SettingsKey`.
+    public func values() -> [String: Any] {
+        [
+            SettingsKey.defaultListID: defaultListID?.uuidString ?? "",
+            SettingsKey.weekStart: weekStart,
+            SettingsKey.launchView: launchView.rawValue,
+            SettingsKey.defaultPriority: defaultPriority.rawValue,
+            SettingsKey.showCompleted: showCompleted,
+            SettingsKey.autoCompleteParent: autoCompleteParentWhenSubtasksDone,
+            SettingsKey.resetSubtasksOnRepeat: resetSubtasksOnRepeat,
+            SettingsKey.dayEndsAtHour: dayEndsAtHour,
+            SettingsKey.rolloverEnabled: rolloverEnabled,
+            SettingsKey.rolloverDefault: rolloverDefault.rawValue,
+            SettingsKey.defaultDuration: defaultDuration,
+            SettingsKey.showDismissedEvents: showDismissedEvents,
+            SettingsKey.notificationsEnabled: notifications.enabled,
+            SettingsKey.remindAtDueTime: notifications.remindAtDueTime,
+            SettingsKey.remindAllDayTasks: notifications.remindAllDayTasks,
+            SettingsKey.allDayReminderMinute: notifications.allDayReminderMinute,
+            SettingsKey.defaultReminderOffset: notifications.defaultOffset,
+            SettingsKey.appearance: appearance.rawValue,
+            SettingsKey.accentColorHex: accentColor,
+            SettingsKey.compactRows: compactRows,
+            SettingsKey.showListColorInRows: showListColorInRows,
+        ]
+    }
+
+    /// The calendar with the week-start preference applied.
+    public func calendar(_ base: Calendar) -> Calendar {
+        var calendar = base
+        if weekStart != 0 { calendar.firstWeekday = weekStart }
+        return calendar
+    }
 }
 
 /// The schedule chips in the picker (all cases) and the shorter list in swipe actions and context menus

@@ -287,7 +287,7 @@ public struct QuickAddPlan: Equatable, Sendable {
             dueDay = nil
             dayFromContext = false
         }
-        priority = parsed.priority.flatMap { Priority(rawValue: $0.rawValue) } ?? .none
+        priority = parsed.priority.flatMap { Priority(rawValue: $0.rawValue) } ?? placement.priority
     }
 
     /// Creates the task (and an unknown list or tags). Returns the task and the list created for it, if any.

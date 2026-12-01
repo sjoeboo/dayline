@@ -5,6 +5,7 @@ import SwiftUI
 /// ⌘Return / ⇧Return adds, closes and opens the task.
 struct QuickAddSheet: View {
     @Environment(AppState.self) private var appState
+    @Environment(SettingsStore.self) private var settings
     @Environment(\.dismiss) private var dismiss
     /// Fixed when the sheet opens, so navigating underneath doesn't move new tasks.
     @State private var placement = NewTaskPlacement()
@@ -28,7 +29,11 @@ struct QuickAddSheet: View {
                 .foregroundStyle(.secondary)
             Spacer(minLength: 0)
         }
-        .onAppear { placement = appState.quickAddPlacement ?? .for(appState.selection, today: appState.today) }
+        .onAppear {
+            placement =
+                appState.quickAddPlacement
+                ?? .for(appState.selection, today: appState.today, settings: settings.settings)
+        }
         .padding()
         #if os(macOS)
             .frame(width: 480)

@@ -12,14 +12,8 @@ public protocol KeyValueStoring: AnyObject {
 /// to a synced key go to both stores; external iCloud changes are copied into the local store. Device-local keys
 /// never touch iCloud. Without an iCloud store (no entitlement, sync off) this is plain `UserDefaults`.
 public final class SyncedSettingsStore {
-    /// Preferences that follow the user across devices.
-    public static let syncedKeys: Set<String> = [
-        SettingsKey.appearance, SettingsKey.accentColorHex, SettingsKey.dayEndsAtHour, SettingsKey.showCompleted,
-        SettingsKey.autoCompleteParent, SettingsKey.resetSubtasksOnRepeat, SettingsKey.weekStart,
-        SettingsKey.defaultReminderOffsets, SettingsKey.defaultDuration, SettingsKey.rolloverEnabled,
-        SettingsKey.rolloverDefault, SettingsKey.remindAtDueTime, SettingsKey.remindAllDayTasks,
-        SettingsKey.allDayReminderMinute,
-    ]
+    /// Preferences that follow the user across devices (`SettingsRegistry`).
+    public static var syncedKeys: Set<String> { SettingsRegistry.syncedKeys }
 
     public let local: KeyValueStoring
     public let cloud: KeyValueStoring?
@@ -68,30 +62,72 @@ public final class SyncedSettingsStore {
     }
 }
 
-/// Preference keys. Synced ones are listed in `SyncedSettingsStore.syncedKeys`; the rest stay on the device.
+/// Preference keys. Which ones sync is decided in `SettingsRegistry`.
 public enum SettingsKey {
-    // Synced
-    public static let appearance = "appearance"
-    public static let accentColorHex = "accentColorHex"
-    public static let dayEndsAtHour = "dayEndsAtHour"
+    public static let defaultListID = "defaultListID"
+    public static let weekStart = "weekStart"
+    public static let launchView = "launchView"
+    public static let defaultPriority = "defaultPriority"
     public static let showCompleted = "showCompleted"
     public static let autoCompleteParent = "autoCompleteParentWhenSubtasksDone"
     public static let resetSubtasksOnRepeat = "resetSubtasksOnRepeat"
-    public static let weekStart = "weekStart"
-    public static let defaultReminderOffsets = "defaultReminderOffsets"
-    public static let defaultDuration = "defaultDuration"
+    public static let dayEndsAtHour = "dayEndsAtHour"
     public static let rolloverEnabled = "rolloverEnabled"
     public static let rolloverDefault = "rolloverDefault"
+    public static let defaultDuration = "defaultDuration"
+    public static let showDismissedEvents = "showDismissedEvents"
+    public static let notificationsEnabled = "notificationsEnabled"
     public static let remindAtDueTime = "remindAtDueTime"
     public static let remindAllDayTasks = "remindAllDayTasks"
     public static let allDayReminderMinute = "allDayReminderMinute"
-    // Device-local
+    public static let defaultReminderOffset = "defaultReminderOffset"
+    public static let appearance = "appearance"
+    public static let accentColorHex = "accentColorHex"
+    public static let compactRows = "compactRows"
+    public static let showListColorInRows = "showListColorInRows"
+    // Device state, not user preferences.
     public static let iCloudSyncEnabled = "iCloudSyncEnabled"
     public static let sidebarArchivedExpanded = "sidebarArchivedExpanded"
     public static let hiddenCalendarIDs = "hiddenCalendarIDs"
     /// `yyyy-MM-dd` of the last logical day this device checked for rollover (§5.6).
     public static let lastRolloverCheckDay = "lastRolloverCheckDay"
-    public static let notificationsEnabled = "notificationsEnabled"
+}
+
+/// Where each preference lives (PROJECT.md §5.12, D16). Synced ones follow the user through iCloud key-value storage;
+/// device-local ones describe this device (its calendars, its notification permission, its sync switch, what it
+/// opens to).
+public enum SettingsRegistry {
+    public enum Scope: Sendable { case synced, device }
+
+    public static let scopes: [String: Scope] = [
+        SettingsKey.defaultListID: .synced,
+        SettingsKey.weekStart: .synced,
+        SettingsKey.launchView: .device,
+        SettingsKey.defaultPriority: .synced,
+        SettingsKey.showCompleted: .synced,
+        SettingsKey.autoCompleteParent: .synced,
+        SettingsKey.resetSubtasksOnRepeat: .synced,
+        SettingsKey.dayEndsAtHour: .synced,
+        SettingsKey.rolloverEnabled: .synced,
+        SettingsKey.rolloverDefault: .synced,
+        SettingsKey.defaultDuration: .synced,
+        SettingsKey.showDismissedEvents: .synced,
+        SettingsKey.notificationsEnabled: .device,
+        SettingsKey.remindAtDueTime: .synced,
+        SettingsKey.remindAllDayTasks: .synced,
+        SettingsKey.allDayReminderMinute: .synced,
+        SettingsKey.defaultReminderOffset: .synced,
+        SettingsKey.appearance: .synced,
+        SettingsKey.accentColorHex: .synced,
+        SettingsKey.compactRows: .synced,
+        SettingsKey.showListColorInRows: .synced,
+        SettingsKey.iCloudSyncEnabled: .device,
+        SettingsKey.sidebarArchivedExpanded: .device,
+        SettingsKey.hiddenCalendarIDs: .device,
+        SettingsKey.lastRolloverCheckDay: .device,
+    ]
+
+    public static var syncedKeys: Set<String> { Set(scopes.filter { $0.value == .synced }.map(\.key)) }
 }
 
 /// A dictionary-backed store for tests and previews.

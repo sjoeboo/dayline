@@ -45,6 +45,9 @@ public struct NotificationSettings: Equatable, Sendable {
     public var remindAllDayTasks = false
     /// When all-day reminders fire, minutes after midnight (default 09:00).
     public var allDayReminderMinute = 9 * 60
+    /// The reminder used when a task has none of its own: minutes before the due time (all-day: before
+    /// `allDayReminderMinute`).
+    public var defaultOffset = 0
 
     public init() {}
 }
@@ -92,7 +95,9 @@ public enum NotificationPlanner {
             let isAllDay = task.dueMinute == nil
             var offsets = Array(Set(task.reminderOffsets.filter { $0 >= 0 })).sorted()
             if offsets.isEmpty {
-                if isAllDay ? settings.remindAllDayTasks : settings.remindAtDueTime { offsets = [0] }
+                if isAllDay ? settings.remindAllDayTasks : settings.remindAtDueTime {
+                    offsets = [settings.defaultOffset]
+                }
             }
             guard !offsets.isEmpty else { continue }
             let baseMinute = task.dueMinute ?? settings.allDayReminderMinute
