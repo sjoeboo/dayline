@@ -100,10 +100,12 @@ struct DaylineApp: App {
             do {
                 let container = try ModelContainerFactory.make(
                     storage, appGroupIdentifier: appGroup, cloudKitContainer: iCloudContainer)
-                logger.info("Using \(String(describing: storage)) store")
+                logger.info("Using \(String(describing: storage), privacy: .public) store")
                 return (container, storage)
             } catch {
-                logger.error("Could not open \(String(describing: storage)) store: \(error.localizedDescription)")
+                logger.error(
+                    "Could not open \(String(describing: storage), privacy: .public) store: \(error.localizedDescription, privacy: .public)"
+                )
             }
         }
         fatalError("No usable store, not even in memory")

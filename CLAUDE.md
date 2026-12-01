@@ -32,9 +32,12 @@ xcodebuild test -scheme Dayline -destination 'platform=iOS Simulator,name=iPhone
 UI tests (`UITests/`, iOS only) launch with `-DaylineInMemory`. Time strings contain U+202F before AM/PM; normalize
 before comparing.
 
-There is no paid team yet, so add `-xcconfig Config/NoSigning.xcconfig` to the `xcodebuild` commands. It switches to
-ad-hoc signing with no entitlements (no iCloud, push or app group), and CI uses it too. The result runs on the Mac
-and in the simulator. To launch a simulator build headlessly (no simulator panel needed):
+Signed builds use the team and identifiers in the git-ignored `Config/Local.xcconfig` (bundle ID
+`com.mattynick.dayline.app`, container `iCloud.com.mattynick.dayline`); add `-allowProvisioningUpdates`. CI and quick
+local runs use `-xcconfig Config/NoSigning.xcconfig` instead: ad-hoc signing, no entitlements, and
+`DAYLINE_CLOUDKIT_ENABLED = NO` so the app never touches CloudKit. Sync setup and the test script: `docs/SYNC.md`.
+Read app logs with `/usr/bin/log` (in zsh, `log` is a builtin). To launch a simulator build headlessly (no simulator
+panel needed; the bundle ID is whatever `DAYLINE_BUNDLE_ID` resolved to):
 
 ```bash
 xcrun simctl install booted <DerivedData>/Build/Products/Debug-iphonesimulator/Dayline.app

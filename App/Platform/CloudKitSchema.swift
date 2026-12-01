@@ -26,13 +26,15 @@
             let container = NSPersistentCloudKitContainer(name: "DaylineSchema", managedObjectModel: model)
             container.persistentStoreDescriptions = [description]
             container.loadPersistentStores { _, error in
-                if let error { logger.error("Schema store failed to load: \(error.localizedDescription)") }
+                if let error {
+                    logger.error("Schema store failed to load: \(error.localizedDescription, privacy: .public)")
+                }
             }
             do {
                 try container.initializeCloudKitSchema()
-                logger.info("CloudKit schema initialized in \(containerIdentifier)")
+                logger.info("CloudKit schema initialized in \(containerIdentifier, privacy: .public)")
             } catch {
-                logger.error("initializeCloudKitSchema failed: \(error.localizedDescription)")
+                logger.error("initializeCloudKitSchema failed: \(error.localizedDescription, privacy: .public)")
             }
             for store in container.persistentStoreCoordinator.persistentStores {
                 try? container.persistentStoreCoordinator.remove(store)

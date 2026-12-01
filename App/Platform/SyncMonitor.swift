@@ -61,7 +61,10 @@ final class SyncMonitor {
             return
         }
         status.ended(activity, at: endedAt, error: error)
-        if let error { logger.error("CloudKit \(String(describing: activity)) failed: \(error)") }
+        if let error {
+            logger.error(
+                "CloudKit \(String(describing: activity), privacy: .public) failed: \(error, privacy: .public)")
+        }
         if activity == .import, error == nil { onRemoteChanges() }
     }
 

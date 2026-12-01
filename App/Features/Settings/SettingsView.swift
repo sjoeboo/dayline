@@ -28,7 +28,11 @@ struct SyncSettingsSection: View {
 
     var body: some View {
         Section {
-            LabeledContent("Status") { SyncStatusLabel(showsDetail: true) }
+            HStack {
+                Text("Status")
+                Spacer()
+                SyncStatusLabel(showsDetail: true)
+            }
             if let error = monitor.status.lastError {
                 Text(error).font(.footnote).foregroundStyle(.secondary)
             }

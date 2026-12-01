@@ -28,7 +28,9 @@ final class AppServices {
 
     /// Runs a write and logs failures; a failed save shouldn't crash the UI.
     func perform(_ action: String, _ body: () throws -> Void) {
-        do { try body() } catch { logger.error("\(action) failed: \(error.localizedDescription)") }
+        do { try body() } catch {
+            logger.error("\(action, privacy: .public) failed: \(error.localizedDescription, privacy: .public)")
+        }
     }
 
     // MARK: - Creating
@@ -136,7 +138,7 @@ final class AppServices {
     func dedupe() {
         perform("Dedupe") {
             let report = try DedupeService(context: context, now: Date.init).run()
-            if report.total > 0 { logger.info("Merged \(report.total) duplicates") }
+            if report.total > 0 { logger.info("Merged \(report.total, privacy: .public) duplicates") }
         }
     }
 
