@@ -13,6 +13,7 @@ struct DaylineApp: App {
     @State private var settings: SettingsStore
     @State private var syncMonitor: SyncMonitor
     @State private var calendarService = CalendarService()
+    @State private var notifications: NotificationScheduler
 
     @AppStorage(SettingsKey.appearance) private var appearance: AppearancePreference = .system
     @AppStorage(SettingsKey.accentColorHex) private var accentColorHex = ""
@@ -35,6 +36,9 @@ struct DaylineApp: App {
         _settings = State(initialValue: settings)
         _services = State(initialValue: services)
         _syncMonitor = State(initialValue: syncMonitor)
+        let notifications = NotificationScheduler(services: services, settings: settings)
+        _notifications = State(initialValue: notifications)
+        settings.onChange = { notifications.scheduleReconcile() }
 
         // Duplicates can arrive from other devices at any time; merge on launch and after every import (D28).
         services.dedupe()
@@ -75,6 +79,7 @@ struct DaylineApp: App {
                 .environment(settings)
                 .environment(syncMonitor)
                 .environment(calendarService)
+                .environment(notifications)
                 .preferredColorScheme(appearance.colorScheme)
                 .tint(Color(hex: accentColorHex))
                 .onOpenURL { url in
@@ -92,6 +97,7 @@ struct DaylineApp: App {
                     .environment(settings)
                     .environment(syncMonitor)
                     .environment(calendarService)
+                    .environment(notifications)
                     .modelContainer(container)
             }
         #endif

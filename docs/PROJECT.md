@@ -48,6 +48,7 @@
 | D26 | Quick-add UI | Attributed `TextEditor` (iOS/macOS 26 rich text), highlighting applied in place after a 40 ms pause (writing attributes mid-keystroke drops input). Un-apply via the summary chips (tapping editable text has to place the caret). `#`/`@` suggestions are an inline strip under the field, not a popover (a popover takes keyboard focus); Tab takes the first. An unknown `#list` is created on add (chip reads "New list ‘X’"); unknown `@tags` too. Context defaults (list, tag, Today) show as dashed chips and can be removed; parsed values win. Return adds and keeps the field; ⌘/⇧Return adds and opens the task. Undo is registered with the window's `UndoManager` and offered in a 5 s receipt | `QuickAddCatalog`/`QuickAddDraft`/`QuickAddPlan` in `DaylineCore`, `QuickAddTests`, `DaylineUITests` |
 | D27 | Colors & names | `colorHex` stores a palette key (`"green"`) or a custom `#RRGGBB`; old palette hex values read as their key. `DaylinePalette` has 13 colors, each with light/dark variants at WCAG AA (4.5:1) on row backgrounds (`PaletteTests`). Names are stored `NameNormalization.clean` (trim, single spaces, NFC) and matched by `key` (also case/diacritic/width-folded, variation selectors dropped; emoji kept). A list named "🏠 Home" matches `#Home`, `#home`, `#🏠 Home` and `#"🏠 Home"`: the parser receives known list names so a `#` can span several words. A list with a symbol icon shows its full name; without one, a leading emoji is the icon | No schema change: one field, two forms |
 | D28 | Sync hardening | CloudKit container passed explicitly; unsigned builds (`DAYLINE_CLOUDKIT_ENABLED = NO`) never touch CloudKit. `SyncMonitor` shows status from mirroring events + account status. `DedupeService` merges same-named folders/tags, same-named lists in the same folder, and duplicate dismissed events on launch and after each import; survivor = oldest `createdAt`, ties (and tags) by smallest UUID, so every device agrees. Synced prefs: `SyncedSettingsStore` (iCloud KVS + `UserDefaults` copy). Device "iCloud Sync" switch applies on relaunch | docs/SYNC.md |
+| D29 | Reminders | Planner/diff/scheduler split; soonest 60 requests; snoozes are one-off requests outside the plan; permission asked on the first reminder-producing edit | §5.9 |
 | D24 | Notes Markdown | Own block reader (`MarkdownReader`: headings, lists, `[ ]` items, code, quotes, rules) + `AttributedString(markdown:)` for inline styles and links. No package | `swift-markdown-ui` is in maintenance mode; Apple `swift-markdown` brings cmark-gfm and still needs a renderer. Notes are short; a tested 150-line reader is the smaller risk |
 
 ## 3. Architecture
@@ -221,6 +222,13 @@ Examples that must parse:
 - Actions: Complete, Snooze 10 min / 1 hour, Tomorrow.
 - Rescheduler: on launch, on any task change, and on sync import, reconcile pending requests (max 64 on iOS → schedule the soonest 60).
 - Notifications are device-local. Every device schedules its own. Setting: notifications on/off per device.
+- Implementation (prompt 14, D29): `NotificationPlanner` (pure: offsets, all-day time, soonest 60, DST via wall-clock
+  dates, only the current occurrence of a repeat) → `NotificationDiff` against pending requests (stable
+  `task-<uuid>-<offset>` IDs; snoozes are `snooze-…`, removed when their task is done) → `NotificationScheduler`.
+  Reconciles on launch, user saves (debounced), sync imports, clock/time-zone changes and settings changes. Timed
+  tasks without reminders notify at the due time (setting); all-day ones only if "remind about all-day tasks" is on.
+  Permission is requested on the first user edit that needs a reminder, never at launch. Actions go through
+  `NotificationActionHandler` (Complete advances repeats; Tomorrow keeps the time).
 
 ### 5.10 Widgets & App Intents
 - Widgets: Today (small/medium/large), Upcoming (medium/large). Interactive checkbox via App Intent.

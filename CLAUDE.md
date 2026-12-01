@@ -135,4 +135,8 @@ xcrun simctl io booted screenshot shot.png
   `EventKitReadOnlyTests` scans the sources. Signed Mac builds need the sandbox calendars entitlement (present).
 - `-DaylineProbe` logs at `notice` level: `info` lines aren't reliably persisted, so `log show` can miss them.
 - Don't attach `.sheet` to a `Section` inside a `Form`; present from the form or above (it can dismiss the parent).
+- Notifications (prompt 14): `NotificationScheduler` (env object) reconciles; never schedule requests elsewhere.
+  Simulator gotcha: preferences survive `simctl uninstall` (cfprefsd caches them); UI tests override keys with launch
+  arguments (`-lastRolloverCheckDay ""`). Sheets driven by `AppState` use `$appState.…` projections, not hand-built
+  `Binding(get:)`, so Observation tracks them.
 - On iOS don't add a `primaryAction` to `contextMenu(forSelectionType:)`: it swallows the tap that selects a row.

@@ -17,6 +17,8 @@ final class SettingsStore {
     @ObservationIgnored private var isLoading = false
     /// Called after iCloud changed preferences on another device (the logical day may move).
     @ObservationIgnored var onExternalChange: () -> Void = {}
+    /// Called after any settings change (local or from iCloud).
+    @ObservationIgnored var onChange: () -> Void = {}
 
     /// Whether iCloud sync (data and preferences) is on for this device. Device-local; read at launch.
     static var isICloudSyncEnabled: Bool {
@@ -48,6 +50,7 @@ final class SettingsStore {
         guard !store.pullFromCloud(keys: keys).isEmpty else { return }
         load()
         onExternalChange()
+        onChange()
     }
 
     private func load() {
@@ -64,6 +67,15 @@ final class SettingsStore {
         if let value = store.object(forKey: SettingsKey.dayEndsAtHour) as? Int { settings.dayEndsAtHour = value }
         if let value = store.object(forKey: SettingsKey.rolloverEnabled) as? Bool { settings.rolloverEnabled = value }
         if let value = store.object(forKey: SettingsKey.defaultDuration) as? Int { settings.defaultDuration = value }
+        if let value = store.object(forKey: SettingsKey.remindAtDueTime) as? Bool {
+            settings.notifications.remindAtDueTime = value
+        }
+        if let value = store.object(forKey: SettingsKey.remindAllDayTasks) as? Bool {
+            settings.notifications.remindAllDayTasks = value
+        }
+        if let value = store.object(forKey: SettingsKey.allDayReminderMinute) as? Int {
+            settings.notifications.allDayReminderMinute = value
+        }
         if let raw = store.object(forKey: SettingsKey.rolloverDefault) as? String,
             let value = RolloverDefault(rawValue: raw)
         {
@@ -81,6 +93,10 @@ final class SettingsStore {
         store.set(settings.rolloverEnabled, forKey: SettingsKey.rolloverEnabled)
         store.set(settings.rolloverDefault.rawValue, forKey: SettingsKey.rolloverDefault)
         store.set(settings.defaultDuration, forKey: SettingsKey.defaultDuration)
+        store.set(settings.notifications.remindAtDueTime, forKey: SettingsKey.remindAtDueTime)
+        store.set(settings.notifications.remindAllDayTasks, forKey: SettingsKey.remindAllDayTasks)
+        store.set(settings.notifications.allDayReminderMinute, forKey: SettingsKey.allDayReminderMinute)
+        onChange()
     }
 }
 

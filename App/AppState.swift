@@ -55,6 +55,12 @@ final class AppState {
     }
     /// Overdue tasks offered in the rollover sheet; non-nil presents it (§5.6).
     var rolloverTaskIDs: [UUID]?
+    /// For `.sheet(isPresented: $appState.isRolloverPresented)`. A hand-built `Binding(get:)` would read
+    /// `rolloverTaskIDs` outside the view's body, so Observation wouldn't re-render the view when it changes.
+    var isRolloverPresented: Bool {
+        get { rolloverTaskIDs != nil }
+        set { if !newValue { rolloverTaskIDs = nil } }
+    }
 
     var calendar: Calendar { .autoupdatingCurrent }
 

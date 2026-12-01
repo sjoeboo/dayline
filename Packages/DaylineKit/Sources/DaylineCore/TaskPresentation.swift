@@ -18,6 +18,8 @@ public struct DaylineSettings: Equatable, Sendable {
     public var rolloverDefault = RolloverDefault.today
     /// Agenda length of a timed task without a duration (D13).
     public var defaultDuration = 30
+    /// Notifications (§5.9). `enabled` is device-local; the rest sync.
+    public var notifications = NotificationSettings()
 
     public init() {}
 }

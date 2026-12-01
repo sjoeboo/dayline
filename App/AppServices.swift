@@ -172,6 +172,9 @@ final class AppServices {
         let pending =
             (try? rollover.pendingRollover(
                 now: appState.now(), calendar: appState.calendar, settings: settings(), lastCheckDay: lastCheck)) ?? []
+        logger.notice(
+            "Rollover check: last=\(lastCheck?.string ?? "-", privacy: .public) today=\(self.appState.today.string, privacy: .public) pending=\(pending.count)"
+        )
         if !pending.isEmpty { appState.rolloverTaskIDs = pending.map(\.id) }
     }
 

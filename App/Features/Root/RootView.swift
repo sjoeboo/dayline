@@ -1,11 +1,16 @@
 import DaylineCore
 import SwiftUI
 
+#if canImport(UIKit)
+    import UIKit
+#else
+    import AppKit
+#endif
+
 /// Three columns on Mac and iPad (sidebar, task list, detail); collapses to a stack on iPhone.
 struct RootView: View {
     @Environment(AppState.self) private var appState
     @Environment(AppServices.self) private var services
-    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         @Bindable var appState = appState
@@ -38,19 +43,18 @@ struct RootView: View {
         .sheet(item: $appState.organizationEditor) { OrganizationEditor(request: $0) }
         .focusedSceneValue(\.appServices, services)
         .focusedSceneValue(\.appState, appState)
-        .onChange(of: scenePhase) { _, phase in
-            if phase == .active {
-                appState.refreshToday()
-                services.checkRollover()
-            }
+        .task { services.checkRollover() }
+        // The platform notification, not `scenePhase`: in this split-view hierarchy the phase can stay `inactive`.
+        .onReceive(NotificationCenter.default.publisher(for: Self.didBecomeActive)) { _ in
+            appState.refreshToday()
+            services.checkRollover()
         }
         // The logical day ticked over while the app was open.
-        .onChange(of: appState.today) {
-            if scenePhase == .active { services.checkRollover() }
-        }
-        .task { services.checkRollover() }
-        .sheet(isPresented: isRolloverPresented) {
-            if let ids = appState.rolloverTaskIDs { RolloverSheet(taskIDs: ids) }
+        .onChange(of: appState.today) { services.checkRollover() }
+        .sheet(isPresented: $appState.isRolloverPresented) {
+            if let ids = appState.rolloverTaskIDs {
+                RolloverSheet(taskIDs: ids)
+            }
         }
         .onChange(of: appState.selection) { appState.selectedTaskID = nil }
     }
@@ -59,10 +63,12 @@ struct RootView: View {
         Binding(get: { appState.selectedTaskID != nil }, set: { if !$0 { appState.selectedTaskIDs = [] } })
     }
 
-    /// Closed only by the sheet's own buttons (it disables swipe-to-dismiss).
-    private var isRolloverPresented: Binding<Bool> {
-        Binding(get: { appState.rolloverTaskIDs != nil }, set: { if !$0 { appState.rolloverTaskIDs = nil } })
-    }
+    #if canImport(UIKit)
+        private static let didBecomeActive = UIApplication.didBecomeActiveNotification
+    #else
+        private static let didBecomeActive = NSApplication.didBecomeActiveNotification
+    #endif
+
 }
 
 #Preview("Seeded") {

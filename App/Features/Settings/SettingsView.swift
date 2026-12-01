@@ -1,6 +1,12 @@
 import DaylineCore
 import SwiftUI
 
+#if canImport(UIKit)
+    import UIKit
+#else
+    import AppKit
+#endif
+
 /// Settings (PROJECT.md §5.12). Prompt 10 adds Sync & Privacy; prompt 15 adds the rest.
 struct SettingsView: View {
     var body: some View {
@@ -8,6 +14,10 @@ struct SettingsView: View {
             TabView {
                 Tab("Tasks", systemImage: "checklist") {
                     Form { RolloverSettingsSection() }
+                        .formStyle(.grouped)
+                }
+                Tab("Notifications", systemImage: "bell") {
+                    Form { NotificationSettingsSection() }
                         .formStyle(.grouped)
                 }
                 Tab("Calendars", systemImage: "calendar") {
@@ -23,6 +33,7 @@ struct SettingsView: View {
             NavigationStack {
                 Form {
                     RolloverSettingsSection()
+                    NotificationSettingsSection()
                     Section {
                         NavigationLink {
                             CalendarsSettingsView()
@@ -33,6 +44,72 @@ struct SettingsView: View {
                     SyncSettingsSection()
                 }
                 .navigationTitle("Settings")
+            }
+        #endif
+    }
+}
+
+/// Reminders (§5.9): on/off for this device, default reminders, the all-day time.
+struct NotificationSettingsSection: View {
+    @Environment(SettingsStore.self) private var store
+    @Environment(NotificationScheduler.self) private var scheduler
+    @AppStorage(SettingsKey.notificationsEnabled) private var enabledHere = true
+
+    var body: some View {
+        @Bindable var store = store
+        Section {
+            Toggle("Reminders on This Device", isOn: $enabledHere)
+                .onChange(of: enabledHere) { scheduler.scheduleReconcile(after: .zero) }
+            Toggle("Remind at the Due Time", isOn: $store.settings.notifications.remindAtDueTime)
+            Toggle("Remind About All-Day Tasks", isOn: $store.settings.notifications.remindAllDayTasks)
+            DatePicker("All-Day Reminder Time", selection: allDayTime, displayedComponents: .hourAndMinute)
+            NotificationPermissionHint()
+        } header: {
+            Text("Reminders")
+        } footer: {
+            Text(
+                "Timed tasks remind at their due time unless they have their own reminders. Each device schedules its own."
+            )
+        }
+    }
+
+    private var allDayTime: Binding<Date> {
+        Binding(
+            get: {
+                let minute = store.settings.notifications.allDayReminderMinute
+                return Calendar.current.date(from: DateComponents(hour: minute / 60, minute: minute % 60)) ?? .now
+            },
+            set: { date in
+                let parts = Calendar.current.dateComponents([.hour, .minute], from: date)
+                store.settings.notifications.allDayReminderMinute = (parts.hour ?? 9) * 60 + (parts.minute ?? 0)
+            })
+    }
+}
+
+/// Shown where reminders are set when the system has notifications turned off for Dayline.
+struct NotificationPermissionHint: View {
+    @Environment(NotificationScheduler.self) private var scheduler
+
+    var body: some View {
+        if scheduler.permission == .denied {
+            Label {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Notifications are off for Dayline, so reminders won't appear.")
+                    Button("Open Settings") { Self.openSettings() }.buttonStyle(.borderless)
+                }
+            } icon: {
+                Image(systemName: "bell.slash").foregroundStyle(.orange)
+            }
+            .font(.footnote)
+        }
+    }
+
+    static func openSettings() {
+        #if canImport(UIKit)
+            if let url = URL(string: UIApplication.openNotificationSettingsURLString) { UIApplication.shared.open(url) }
+        #else
+            if let url = URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension") {
+                NSWorkspace.shared.open(url)
             }
         #endif
     }

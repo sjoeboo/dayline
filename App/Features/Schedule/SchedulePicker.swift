@@ -103,6 +103,7 @@ struct SchedulePicker: View {
                     ForEach(ScheduleDraft.reminderChoices, id: \.self) { offset in
                         Toggle(ScheduleText.reminder(offset), isOn: reminderBinding(offset))
                     }
+                    NotificationPermissionHint()
                 } label: {
                     LabeledContent {
                         Text(ScheduleText.reminders(draft.reminderOffsets)).lineLimit(1)
