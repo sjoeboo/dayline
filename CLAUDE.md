@@ -89,3 +89,6 @@ xcrun simctl io booted screenshot shot.png
 - Recurrence: `RecurrenceEngine` (pure, `LocalDay` in/out) computes occurrences; `RecurrencePreset` builds explicit rules
   from a due day; `RecurrenceFormatter` writes the English summary. Always build rules with explicit
   weekdays/day-of-month/date so a series can't drift after month-end clamping.
+- Quick add: `QuickAddParser.parse(_:context:disabled:)` in `DaylineParsing`. Add a row to `QuickAddParserTests` for
+  every grammar change. Token IDs are UTF-16 ranges, so they map straight onto `NSRange` in the text field.
+  The semantics are recorded in PROJECT.md D23.

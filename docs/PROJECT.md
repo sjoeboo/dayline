@@ -42,6 +42,8 @@
 | D19 | Date value types | `LocalDay`, `TimeOfDay`, `LogicalDay` live in `DaylineRecurrence` | Parser and models need them without importing SwiftData. Floating days are always Gregorian |
 | D20 | Stored collections | Arrays are stored as app-encoded JSON `Data` (e.g. `reminderOffsetsData`), never implicit transformables | Stable, documented format for CloudKit and export |
 | D21 | Repeat anchoring | A series is anchored on the task's current due day: for "every N weeks" its week is an on-week, with weeks grouped by the device's first weekday. A repeating task with no date starts from today. Overdue completion walks the series forward, so rhythm is kept | `RecurrenceEngine`; Codable rule is versioned, readable JSON (weekday codes `mon`…`sun`) |
+| D22 | NL date fallback | No `NSDataDetector` fallback in v1. Own grammar only | It can't take an injected "now" (breaks determinism and table tests) and varies by OS/locale. Benchmarked on 215 chars, release: our full parse 0.08 ms, detector alone 0.15 ms |
+| D23 | Quick-add semantics | "today/tomorrow/tonight" use the logical day; "next <weekday>" is strictly after today, bare "<weekday>" may be today; "next week/month" = start of that period; a time alone = its next occurrence on the clock; a repeat with no date starts on the first matching day ≥ today, which anchors the interval; weekday abbreviations and morning/evening need a cue word; all-digit `#2` isn't a list | `DaylineParsing`, see `QuickAddParserTests` |
 
 ## 3. Architecture
 

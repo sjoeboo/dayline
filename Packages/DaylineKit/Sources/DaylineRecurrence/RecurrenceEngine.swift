@@ -41,6 +41,33 @@ public enum RecurrenceEngine {
         return day
     }
 
+    /// Whether `day` falls on the rule's pattern (weekday, day of month, date), ignoring interval phase.
+    public static func isOccurrence(_ day: LocalDay, of rule: RecurrenceRule) -> Bool {
+        let rule = rule.resolved(anchor: day)
+        switch rule.frequency {
+        case .daily:
+            return true
+        case .weekly:
+            return rule.weekdays?.contains(Weekday(day)) ?? true
+        case .monthly:
+            return occurrence(of: rule.monthly ?? .dayOfMonth(day.day), year: day.year, month: day.month) == day
+        case .yearly:
+            let date = rule.yearly ?? RecurrenceRule.YearlyDate(month: day.month, day: day.day)
+            return day.month == date.month
+                && day.day == min(date.day, LocalDay.daysInMonth(year: day.year, month: date.month))
+        }
+    }
+
+    /// The first day on or after `target` that matches the rule, with the series anchored on `anchor`. Unlike
+    /// `firstOccurrence`, `anchor` only counts if it matches the pattern itself.
+    public static func firstMatchingOccurrence(
+        onOrAfter target: LocalDay, anchor: LocalDay, rule: RecurrenceRule, calendar: Calendar
+    ) -> LocalDay {
+        let start =
+            isOccurrence(anchor, of: rule) ? anchor : nextOccurrence(after: anchor, rule: rule, calendar: calendar)
+        return firstOccurrence(onOrAfter: target, startingFrom: start, rule: rule, calendar: calendar)
+    }
+
     /// The new due day when a repeating task is completed (D9, "every" semantics).
     ///
     /// - Not overdue: the next occurrence after the current due day.
