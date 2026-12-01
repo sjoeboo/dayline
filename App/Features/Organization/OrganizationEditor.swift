@@ -50,6 +50,48 @@ struct OrganizationEditor: View {
     }
 
     private var leadingEmoji: String? { NameIcon.split(name).emoji }
+    /// The list shows its leading emoji as the icon (rather than a symbol).
+    private var usesEmojiIcon: Bool { leadingEmoji != nil && useEmojiAsIcon }
+
+    /// The emoji field edits the name's leading emoji; typing one makes it the icon, clearing it removes it.
+    private var emojiField: Binding<String> {
+        Binding(
+            get: { usesEmojiIcon ? leadingEmoji ?? "" : "" },
+            set: { typed in
+                let emoji = NameIcon.lastEmoji(in: typed)
+                if typed.isEmpty || emoji != nil {
+                    name = NameIcon.replacingEmoji(in: name, with: emoji)
+                    useEmojiAsIcon = emoji != nil
+                }
+            })
+    }
+
+    /// For a list using its emoji as the icon, the name field shows the rest of the name (the emoji has its own
+    /// field); otherwise the whole name.
+    private var nameField: Binding<String> {
+        Binding(
+            get: { kind == .list && usesEmojiIcon ? NameIcon.split(name).title : name },
+            set: { typed in
+                if kind == .list, usesEmojiIcon, let emoji = leadingEmoji, NameIcon.split(typed).emoji == nil {
+                    name = typed.isEmpty ? emoji : "\(emoji) \(typed)"
+                } else {
+                    name = typed
+                    if kind == .list, leadingEmoji != nil, NameIcon.split(typed).emoji != nil { useEmojiAsIcon = true }
+                }
+            })
+    }
+
+    /// Picking a symbol switches the icon to it.
+    private var symbolChoice: Binding<String?> {
+        Binding(
+            get: { symbolName },
+            set: {
+                // The emoji was the icon; a new icon replaces it rather than leaving it in the name.
+                if usesEmojiIcon { name = NameIcon.replacingEmoji(in: name, with: nil) }
+                symbolName = $0
+                useEmojiAsIcon = false
+            })
+    }
     private var trimmedName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
@@ -58,12 +100,9 @@ struct OrganizationEditor: View {
                 Section {
                     HStack(spacing: 10) {
                         preview
-                        TextField(kind == .tag ? "Tag name" : "Name", text: $name, prompt: Text(namePrompt))
+                        TextField(kind == .tag ? "Tag name" : "Name", text: nameField, prompt: Text(namePrompt))
                             .focused($nameFocused)
                             .onSubmit(save)
-                    }
-                    if kind == .list, let emoji = leadingEmoji {
-                        Toggle("Use \(emoji) as icon", isOn: $useEmojiAsIcon)
                     }
                     if kind == .list {
                         Picker("Folder", selection: $folderID) {
@@ -77,9 +116,22 @@ struct OrganizationEditor: View {
                 Section("Color") {
                     ColorChooser(colorHex: $colorHex)
                 }
-                if kind == .list, leadingEmoji == nil || !useEmojiAsIcon {
-                    Section("Icon") {
-                        SymbolPicker(symbolName: $symbolName, tint: Color(dayline: colorHex) ?? .accentColor)
+                if kind == .list {
+                    // Always available: an emoji (kept at the start of the name) or a symbol. Choosing one switches
+                    // away from the other.
+                    Section {
+                        LabeledContent("Emoji") {
+                            TextField("Emoji", text: emojiField, prompt: Text("Type one"))
+                                .multilineTextAlignment(.trailing)
+                                .frame(maxWidth: 120)
+                        }
+                        SymbolPicker(
+                            symbolName: symbolChoice, tint: Color(dayline: colorHex) ?? .accentColor,
+                            isActive: !usesEmojiIcon)
+                    } header: {
+                        Text("Icon")
+                    } footer: {
+                        Text("An emoji goes at the start of the name. Pick a symbol to use that instead.")
                     }
                 }
             }

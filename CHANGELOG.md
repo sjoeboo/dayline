@@ -13,6 +13,10 @@ follow [Semantic Versioning](https://semver.org/).
   "Complete a task in Dayline". "Add a task in Dayline" (voice) also answers to "Remind me in Dayline".
 
 ### Fixed
+- Long-pressing a list inside a folder showed the folder's menu, so Delete removed the folder. Each row now has its
+  own menu.
+- A list named with a leading emoji (e.g. "🧹 Chores") had no way to change its icon. The editor now always shows
+  an Emoji field and the symbol grid; picking either replaces the other.
 - On iPhone the agenda was stuck in Week view; tap the title to switch views. Previous, Today and Next are in the
   bottom bar.
 

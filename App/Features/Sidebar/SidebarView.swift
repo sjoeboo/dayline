@@ -159,8 +159,10 @@ struct SidebarView: View {
                 for id in ids { if let list = services.list(withID: id) { services.move(list, toFolder: folder) } }
                 return !ids.isEmpty
             }
+            // On the label only: on the DisclosureGroup it would also cover the list rows inside the folder, and
+            // their "Delete" would delete the folder.
+            .contextMenu { menu(for: .folder(folder)) }
         }
-        .contextMenu { menu(for: .folder(folder)) }
     }
 
     private func listRows(_ lists: [TaskList], in folder: Folder?) -> some View {

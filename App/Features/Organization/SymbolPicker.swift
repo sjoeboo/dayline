@@ -5,6 +5,8 @@ import SwiftUI
 struct SymbolPicker: View {
     @Binding var symbolName: String?
     let tint: Color
+    /// False while the list uses an emoji instead: nothing is shown selected.
+    var isActive = true
     @State private var search = ""
 
     static let symbols = [
@@ -33,9 +35,10 @@ struct SymbolPicker: View {
             .autocorrectionDisabled()
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 7), spacing: 8) {
             ForEach(filtered, id: \.self) { symbol in
-                let isSelected = symbol == (symbolName ?? "list.bullet")
+                let isSelected = isActive && symbol == (symbolName ?? "list.bullet")
                 Button {
-                    symbolName = symbol == "list.bullet" ? nil : symbol
+                    // Explicit even for the default, so it sticks on a list whose name starts with an emoji.
+                    symbolName = symbol
                 } label: {
                     Image(systemName: symbol)
                         .font(.body)

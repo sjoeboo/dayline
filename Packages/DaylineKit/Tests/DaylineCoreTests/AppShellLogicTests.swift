@@ -197,3 +197,21 @@ struct GroupingAndQueryTests {
         #expect(folder.visibleLists.map(\.name) == ["a", "b"])
     }
 }
+
+struct NameIconTests {
+    @Test(
+        arguments: [
+            ("🧹 Chores", "🧺", "🧺 Chores"), ("Chores", "🧺", "🧺 Chores"), ("🧹 Chores", nil, "Chores"),
+            ("Chores", nil, "Chores"), ("🧹", "🧺", "🧺"), ("🧹", nil, ""), ("  🧹 Chores ", "👨‍👩‍👧", "👨‍👩‍👧 Chores"),
+        ] as [(String, String?, String)])
+    func replacesTheLeadingEmoji(name: String, emoji: String?, expected: String) {
+        #expect(NameIcon.replacingEmoji(in: name, with: emoji) == expected)
+    }
+
+    @Test func lastEmojiIgnoresText() {
+        #expect(NameIcon.lastEmoji(in: "🧹🧺") == "🧺")
+        #expect(NameIcon.lastEmoji(in: "abc") == nil)
+        #expect(NameIcon.lastEmoji(in: "x🏠y") == "🏠")
+        #expect(NameIcon.lastEmoji(in: "") == nil)
+    }
+}
