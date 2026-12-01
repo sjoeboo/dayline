@@ -1,18 +1,42 @@
 import DaylineModels
+import DaylineRecurrence
 import Foundation
 
 /// Advances a repeating task to its next occurrence when it's completed (PROJECT.md D9, D10).
 ///
 /// Return `true` if the task was rescheduled (it then stays incomplete), `false` to complete it normally.
-/// The real implementation arrives with the recurrence engine (prompt 03).
 @MainActor
 public protocol RecurrenceAdvancing {
     func advance(_ task: TodoTask, completedAt: Date) -> Bool
 }
 
-/// Stub until prompt 03: repeating tasks complete like any other task.
-public struct NoRecurrenceAdvancer: RecurrenceAdvancing {
-    public init() {}
+/// The v1 advancer: next occurrence by schedule (`every`), skipping forward past an overdue backlog.
+///
+/// Keeps the due time and duration. Un-checks subtasks when `resetSubtasksOnRepeat` (a setting, default on).
+public struct ScheduleRecurrenceAdvancer: RecurrenceAdvancing {
+    public var calendar: Calendar
+    public var dayEndsAtHour: Int
+    public var resetSubtasksOnRepeat: Bool
 
-    public func advance(_ task: TodoTask, completedAt: Date) -> Bool { false }
+    public init(
+        calendar: Calendar, dayEndsAtHour: Int = LogicalDay.defaultDayEndsAtHour, resetSubtasksOnRepeat: Bool = true
+    ) {
+        self.calendar = calendar
+        self.dayEndsAtHour = dayEndsAtHour
+        self.resetSubtasksOnRepeat = resetSubtasksOnRepeat
+    }
+
+    public func advance(_ task: TodoTask, completedAt: Date) -> Bool {
+        // Unreadable rule data completes the task rather than guessing at a schedule.
+        guard let rule = task.recurrenceRule else { return false }
+        let today = LogicalDay.today(now: completedAt, calendar: calendar, dayEndsAtHour: dayEndsAtHour)
+        task.dueLocalDay = RecurrenceEngine.advance(
+            dueDay: task.dueLocalDay, rule: rule, today: today, calendar: calendar)
+        task.isCompleted = false
+        task.completedAt = nil
+        if resetSubtasksOnRepeat {
+            for subtask in task.subtasks ?? [] { subtask.isCompleted = false }
+        }
+        return true
+    }
 }

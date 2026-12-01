@@ -41,6 +41,7 @@
 | D18 | Google Calendar | Not v1. Users can add Google accounts to Apple Calendar, which EventKit then sees | |
 | D19 | Date value types | `LocalDay`, `TimeOfDay`, `LogicalDay` live in `DaylineRecurrence` | Parser and models need them without importing SwiftData. Floating days are always Gregorian |
 | D20 | Stored collections | Arrays are stored as app-encoded JSON `Data` (e.g. `reminderOffsetsData`), never implicit transformables | Stable, documented format for CloudKit and export |
+| D21 | Repeat anchoring | A series is anchored on the task's current due day: for "every N weeks" its week is an on-week, with weeks grouped by the device's first weekday. A repeating task with no date starts from today. Overdue completion walks the series forward, so rhythm is kept | `RecurrenceEngine`; Codable rule is versioned, readable JSON (weekday codes `mon`…`sun`) |
 
 ## 3. Architecture
 

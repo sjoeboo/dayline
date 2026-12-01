@@ -30,9 +30,9 @@ struct TodoTaskAccessorTests {
 
     @Test func recurrenceRuleRoundTrips() {
         #expect(!task.isRepeating)
-        task.recurrenceRule = RecurrenceRule()
+        task.recurrenceRule = RecurrenceRule.daily
         #expect(task.isRepeating)
-        #expect(task.recurrenceRule == RecurrenceRule())
+        #expect(task.recurrenceRule == RecurrenceRule.daily)
         task.recurrenceRule = nil
         #expect(task.recurrence == nil)
     }

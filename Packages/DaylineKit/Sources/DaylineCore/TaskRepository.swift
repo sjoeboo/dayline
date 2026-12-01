@@ -12,9 +12,11 @@ public final class TaskRepository {
     private let now: () -> Date
     private let recurrence: any RecurrenceAdvancing
 
-    /// - Parameter now: The clock. The app passes `Date.init`; tests pass a fixed or stepping clock.
+    /// - Parameters:
+    ///   - now: The clock. The app passes `Date.init`; tests pass a fixed or stepping clock.
+    ///   - recurrence: Handles completing repeating tasks, normally a `ScheduleRecurrenceAdvancer`.
     public init(
-        context: ModelContext, now: @escaping () -> Date, recurrence: any RecurrenceAdvancing = NoRecurrenceAdvancer()
+        context: ModelContext, now: @escaping () -> Date, recurrence: any RecurrenceAdvancing
     ) {
         self.context = context
         self.now = now
@@ -33,7 +35,8 @@ public final class TaskRepository {
         durationMinutes: Int? = nil,
         priority: Priority = .none,
         tags: [Tag] = [],
-        notesMarkdown: String = ""
+        notesMarkdown: String = "",
+        recurrence: RecurrenceRule? = nil
     ) throws -> TodoTask {
         let task = TodoTask(title: title, list: list, sortOrder: try endSortOrder(in: list), now: now())
         context.insert(task)
@@ -43,6 +46,7 @@ public final class TaskRepository {
         task.priorityLevel = priority
         task.tags = tags
         task.notesMarkdown = notesMarkdown
+        task.recurrenceRule = recurrence
         try context.save()
         return task
     }

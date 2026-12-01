@@ -81,7 +81,11 @@ xcrun simctl io booted screenshot shot.png
 - Model types are nested in `SchemaV1` with top-level typealiases (`TodoTask = SchemaV1.TodoTask`). A schema change
   means a new `SchemaV2` plus a stage in `DaylineMigrationPlan`, then repointing the typealiases.
 - `CloudKitCompatibilityTests` reflects over the schema and enforces the §4.1 rules. Keep it green.
-- Writes go through `TaskRepository` / `OrganizationRepository` (they stamp `updatedAt` and save). Smart-list
+- Writes go through `TaskRepository` / `OrganizationRepository` (they stamp `updatedAt` and save). `TaskRepository`
+  needs a `RecurrenceAdvancing` (the app passes `ScheduleRecurrenceAdvancer` with its calendar and settings). Smart-list
   fetches come from `TaskQueries`, which take a logical `LocalDay`, never the clock.
 - `#Predicate` can't use optional chaining inside closures. Use `flatMap` (see `TaskQueries.tasks(taggedWith:)`).
 - In test files `Tag` clashes with Swift Testing's `Tag`; write `DaylineModels.Tag`.
+- Recurrence: `RecurrenceEngine` (pure, `LocalDay` in/out) computes occurrences; `RecurrencePreset` builds explicit rules
+  from a due day; `RecurrenceFormatter` writes the English summary. Always build rules with explicit
+  weekdays/day-of-month/date so a series can't drift after month-end clamping.

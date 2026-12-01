@@ -109,7 +109,7 @@ struct TaskRepositoryTests {
         let advancer = SpyAdvancer(handles: true)
         let f = try Fixture(recurrence: advancer)
         let repeating = try f.tasks.create(title: "repeat")
-        repeating.recurrenceRule = RecurrenceRule()
+        repeating.recurrenceRule = RecurrenceRule.daily
         let plain = try f.tasks.create(title: "plain")
 
         try f.tasks.complete(repeating)
@@ -119,14 +119,6 @@ struct TaskRepositoryTests {
         #expect(!repeating.isCompleted, "an advanced task stays open")
         #expect(repeating.updatedAt == f.clock.now)
         #expect(plain.isCompleted)
-    }
-
-    @Test func stubAdvancerCompletesRepeatingTasks() throws {
-        let f = try Fixture()
-        let task = try f.tasks.create(title: "repeat")
-        task.recurrenceRule = RecurrenceRule()
-        try f.tasks.complete(task)
-        #expect(task.isCompleted)
     }
 
     @Test func subtasksAppendReorderAndStampTheParent() throws {

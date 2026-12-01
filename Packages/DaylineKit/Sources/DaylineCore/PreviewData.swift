@@ -16,7 +16,8 @@ public enum PreviewData {
 
     public static func seed(_ context: ModelContext, now: Date, calendar: Calendar) throws {
         let organization = OrganizationRepository(context: context, now: { now })
-        let tasks = TaskRepository(context: context, now: { now })
+        let tasks = TaskRepository(
+            context: context, now: { now }, recurrence: ScheduleRecurrenceAdvancer(calendar: calendar))
         let today = LogicalDay.today(now: now, calendar: calendar)
 
         let home = try organization.createFolder(name: "🏠 Home", colorHex: PaletteColor.orange.hex)
@@ -43,12 +44,14 @@ public enum PreviewData {
         try tasks.setSubtask(groceries.orderedSubtasks[0], completed: true)
         try tasks.create(
             title: "Standup", list: projects, dueDay: today.adding(days: 1), dueTime: TimeOfDay(hour: 9, minute: 30),
-            durationMinutes: 15, tags: [workTag])
+            durationMinutes: 15, tags: [workTag], recurrence: .everyWeekday)
         let launch = try tasks.create(
             title: "Ship v1 **beta**", list: projects, dueDay: today.adding(days: 5), priority: .high,
             tags: [workTag, urgent], notesMarkdown: "- [ ] TestFlight\n- [ ] Release notes")
         for step in ["Freeze features", "QA pass"] { try tasks.addSubtask(step, to: launch) }
-        try tasks.create(title: "Plan birthday party 🎂", dueDay: today.adding(days: 10), tags: [party])
+        try tasks.create(
+            title: "Plan birthday party 🎂", dueDay: today.adding(days: 10), tags: [party],
+            recurrence: .yearly(month: today.adding(days: 10).month, day: today.adding(days: 10).day))
         try tasks.create(title: "Finish the novel", list: reading, priority: .low)
         let done = try tasks.create(title: "Water plants", list: chores, dueDay: today.adding(days: -1))
         try tasks.complete(done)
