@@ -15,7 +15,9 @@ xcodegen generate          # after editing project.yml or adding/removing files
 ```
 
 Identifiers (`DAYLINE_BUNDLE_ID`, `DAYLINE_APP_GROUP`, `DAYLINE_ICLOUD_CONTAINER`) live in `Config/Base.xcconfig`.
-The signing team and any overrides go in the git-ignored `Config/Local.xcconfig`.
+The signing team and any overrides go in the git-ignored `Config/Local.xcconfig`. Entitlements paths are xcconfig
+variables (`DAYLINE_APP_ENTITLEMENTS_IOS`, `DAYLINE_APP_ENTITLEMENTS_MACOS`, `DAYLINE_WIDGET_ENTITLEMENTS`), not
+literals in `project.yml`, so they can be blanked out. Target-level settings in `project.yml` beat project xcconfigs.
 
 ## Build & test
 
@@ -26,8 +28,16 @@ xcodebuild -scheme Dayline -destination 'platform=iOS Simulator,name=iPhone 17' 
 swift format lint --strict --recursive App Widgets Packages/DaylineKit/Sources Packages/DaylineKit/Tests
 ```
 
-Without a `Local.xcconfig` team, add `CODE_SIGNING_ALLOWED=NO` to the `xcodebuild` commands. If no iOS simulator
-runtime is installed, use `-destination 'generic/platform=iOS Simulator'`.
+There is no paid team yet, so add `-xcconfig Config/NoSigning.xcconfig` to the `xcodebuild` commands. It switches to
+ad-hoc signing with no entitlements (no iCloud, push or app group), and CI uses it too. The result runs on the Mac
+and in the simulator. To launch a simulator build headlessly (no simulator panel needed):
+
+```bash
+xcrun simctl install booted <DerivedData>/Build/Products/Debug-iphonesimulator/Dayline.app
+xcrun simctl launch booted dev.dayline.Dayline
+xcrun simctl ui booted appearance dark   # or light
+xcrun simctl io booted screenshot shot.png
+```
 
 ## Layout
 

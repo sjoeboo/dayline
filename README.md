@@ -33,10 +33,14 @@ To run on a device, or to use iCloud, copy `Config/Local.xcconfig.example` to `C
 git-ignored) and set your `DEVELOPMENT_TEAM`. If you don't own the `dev.dayline.*` identifiers, override the
 bundle id, app group and iCloud container there too.
 
-Builds with no signing work as-is:
+With a free Apple ID (Personal Team), see the comments at the bottom of `Local.xcconfig.example`: it runs on your
+own devices without iCloud sync, push or the shared widget store.
+
+With no team at all, build with `Config/NoSigning.xcconfig` (ad-hoc signing, no entitlements). That runs on the Mac
+and in the simulator:
 
 ```bash
-xcodebuild -scheme Dayline -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO build
+xcodebuild -scheme Dayline -destination 'platform=macOS' -xcconfig Config/NoSigning.xcconfig build
 ```
 
 ### Tests

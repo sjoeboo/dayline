@@ -1,0 +1,16 @@
+// Build with no Apple Developer team: ad-hoc signing, no entitlements (so no iCloud, push or app group).
+// Use it for local Mac and simulator runs, and in CI:
+//
+//   xcodebuild -scheme Dayline -destination 'platform=macOS' -xcconfig Config/NoSigning.xcconfig build
+//
+// Pass it with -xcconfig: settings from the command line override everything, including Local.xcconfig.
+// SwiftData still works locally; CloudKit sync and the shared widget store don't.
+
+CODE_SIGN_STYLE = Manual
+CODE_SIGN_IDENTITY = -
+DEVELOPMENT_TEAM =
+PROVISIONING_PROFILE_SPECIFIER =
+
+DAYLINE_APP_ENTITLEMENTS_IOS =
+DAYLINE_APP_ENTITLEMENTS_MACOS =
+DAYLINE_WIDGET_ENTITLEMENTS =

@@ -5,3 +5,10 @@ DEVELOPMENT_TEAM = ABCDE12345
 // DAYLINE_BUNDLE_ID = com.example.Dayline
 // DAYLINE_APP_GROUP = group.com.example.dayline
 // DAYLINE_ICLOUD_CONTAINER = iCloud.com.example.Dayline
+
+// Free Apple ID ("Personal Team")? It can't sign iCloud, push or app-group entitlements.
+// Set DEVELOPMENT_TEAM to your Personal Team ID, use your own DAYLINE_BUNDLE_ID above, and
+// uncomment these to run on your own device without those capabilities:
+// DAYLINE_APP_ENTITLEMENTS_IOS =
+// DAYLINE_APP_ENTITLEMENTS_MACOS =
+// DAYLINE_WIDGET_ENTITLEMENTS =

@@ -6,5 +6,11 @@ DAYLINE_APP_GROUP = group.dev.dayline
 DAYLINE_ICLOUD_CONTAINER = iCloud.dev.dayline.Dayline
 DEVELOPMENT_TEAM =
 
+// Entitlements files (iCloud/CloudKit, push, app group). Referenced from project.yml through these
+// variables so Local.xcconfig or NoSigning.xcconfig can blank them out.
+DAYLINE_APP_ENTITLEMENTS_IOS = App/Dayline-iOS.entitlements
+DAYLINE_APP_ENTITLEMENTS_MACOS = App/Dayline-macOS.entitlements
+DAYLINE_WIDGET_ENTITLEMENTS = Widgets/DaylineWidgets.entitlements
+
 // Optional per-developer overrides (signing team, bundle id). See Local.xcconfig.example.
 #include? "Local.xcconfig"
