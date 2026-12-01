@@ -30,7 +30,7 @@ struct SettingsView: View {
 }
 
 enum SettingsPane: String, CaseIterable, Identifiable {
-    case general, tasks, rollover, agenda, notifications, appearance, sync, about
+    case general, tasks, rollover, agenda, notifications, appearance, sync, data, about
 
     var id: String { rawValue }
 
@@ -43,6 +43,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .notifications: String(localized: "Reminders")
         case .appearance: String(localized: "Appearance")
         case .sync: String(localized: "Sync & Privacy")
+        case .data: String(localized: "Import & Export")
         case .about: String(localized: "About")
         }
     }
@@ -56,6 +57,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .notifications: "bell"
         case .appearance: "paintbrush"
         case .sync: "icloud"
+        case .data: "arrow.up.arrow.down.circle"
         case .about: "info.circle"
         }
     }
@@ -71,6 +73,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
             case .notifications: Form { NotificationSettingsSection() }
             case .appearance: Form { AppearanceSettings() }
             case .sync: Form { SyncSettingsSection() }
+            case .data: DataSettings()
             case .about: Form { AboutSettings() }
             }
         }

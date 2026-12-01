@@ -51,6 +51,7 @@
 | D29 | Reminders | Planner/diff/scheduler split; soonest 60 requests; snoozes are one-off requests outside the plan; permission asked on the first reminder-producing edit | §5.9 |
 | D30 | Settings | `DaylineSettings` holds every preference; `SettingsRegistry` decides synced vs device; `SettingsStore` writes only changed keys. Default list applies where the view implies none (not Inbox). Reset Local Data is disabled while iCloud Sync is on (it would delete everywhere). Acknowledgements come from `scripts/acknowledgements.sh` (none today) | §5.12 |
 | D31 | Widgets | The widget opens the same SwiftData store in the app group, local-only (CloudKit stays in the app). Settings reach it through a copy of `DaylineSettings.values()` the app mirrors into the app-group defaults. Timelines refresh at the next logical-day boundary and on app saves (debounced 1 s). Widget/intent code shared by both targets lives in `Shared/` | §5.10 |
+| D32 | Import/export | Dayline JSON v1 (`docs/EXPORT_FORMAT.md`) is the full export and the future sync wire format: additive-only within a version, ms-rounded UTC timestamps so a round trip is byte-identical, synced settings only. Every import goes file → pure `ImportPlan` (export-shaped records + warnings) → preview → one-save `ImportApplier.apply`, whose `Result` lists exactly what was created for Undo Import. Dayline JSON merges by UUID (keep mine / replace); other apps land in an "Imported from …" folder; tags merge by normalized name. Todoist CSV priority is the p-number (1 = High) | §5.11 |
 | D24 | Notes Markdown | Own block reader (`MarkdownReader`: headings, lists, `[ ]` items, code, quotes, rules) + `AttributedString(markdown:)` for inline styles and links. No package | `swift-markdown-ui` is in maintenance mode; Apple `swift-markdown` brings cmark-gfm and still needs a renderer. Notes are short; a tested 150-line reader is the smaller risk |
 
 ## 3. Architecture
@@ -243,6 +244,8 @@ Examples that must parse:
 ### 5.11 Import / export
 - Export: full JSON (versioned schema, includes everything) via share sheet / save panel.
 - Import: Dayline JSON (round-trip), Todoist CSV/backup export, TickTick CSV backup. Show a preview with counts and warnings before writing anything.
+- Both live in Settings → Import & Export. The format and every importer's field mapping (and what's dropped) are in
+  `docs/EXPORT_FORMAT.md` (D32). After an import, **Undo Import** deletes exactly what it created.
 
 ### 5.12 Settings
 - **General:** default list for new tasks, start of week, default view on launch.

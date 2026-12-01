@@ -146,4 +146,10 @@ xcrun simctl io booted screenshot shot.png
 - Widgets/intents (prompt 16): code both targets compile is in `Shared/` (`SharedStore`, `Intents.swift`, colour and
   due-text helpers). The widget reads the app-group store and the settings copy in the app-group defaults (D31); pure
   shaping is `WidgetData` in `DaylineCore`. Only signed builds have the app group, so test widgets with a signed build.
+- Import/export (prompt 17): `DaylineImport` has the format (`DaylineExport`, documented in `docs/EXPORT_FORMAT.md`;
+  change both together, additively), `DaylineExporter`, the importers (`ImportDetector` picks one) and
+  `ImportApplier` (apply/undo). Importers are pure and return an `ImportPlan`; only the applier touches the store.
+  App side: `AppServices+Data.swift`, `DataSettings.swift`. Fixtures live in `Tests/DaylineImportTests/Fixtures`.
+  To try an import in the simulator, copy a file into the `group.com.apple.FileProvider.LocalStorage` app group's
+  `File Provider Storage` ("On My iPhone").
 - On iOS don't add a `primaryAction` to `contextMenu(forSelectionType:)`: it swallows the tap that selects a row.

@@ -1,0 +1,11 @@
+TYPE,CONTENT,DESCRIPTION,PRIORITY,INDENT,AUTHOR,RESPONSIBLE,DATE,DATE_LANG,TIMEZONE,DURATION,DURATION_UNIT,DEADLINE,DEADLINE_LANG
+meta,view_style=list,,,,,,,,,,,,
+task,Call the plumber @phone @urgent,Ask about the leak,1,1,Alex (100),,tomorrow at 9am,en,UTC,30,minute,,
+note,They're free on weekdays,,,,,,,,,,,,
+task,Buy paint,,4,1,Alex (100),,,en,UTC,,None,,
+task,White for the hall,,4,2,Alex (100),,,en,,,None,,
+task,Grey for the kitchen,,4,3,Alex (100),,,en,,,None,,
+
+section,Garden,,,,,,,,,,,,
+task,Water the plants @Home,,3,1,Alex (100),,every day,en,UTC,,None,,
+task,"Mow the lawn, front and back",,2,1,Alex (100),,someday maybe,en,UTC,,None,2026-12-20,en

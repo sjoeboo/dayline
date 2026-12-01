@@ -1,0 +1,17 @@
+"Date: 2026-11-30+0000"
+"Version: 7.1"
+"Status: 
+0 Normal
+1 Completed
+2 Archived"
+"Folder Name","List Name","Title","Kind","Tags","Content","Is Check list","Start Date","Due Date","Reminder","Repeat","Priority","Status","Created Time","Completed Time","Order","Timezone","Is All Day","Is Floating","Column Name","Column Order","View Mode","taskId","parentId"
+"Work","Projects","Ship the report","TEXT","work, q4","Final numbers","N","","2026-12-03T14:00:00+0000","TRIGGER:-PT15M","","5","0","2026-11-20T10:00:00+0000","","-100","Europe/London","false","false","","","list","1",""
+"","Inbox","Pack for trip","CHECKLIST","","▫Passport
+▪Charger
+Remember the adapter","Y","","2026-12-05T00:00:00+0000","","","1","0","2026-11-21T10:00:00+0000","","-50","UTC","true","false","","","list","2",""
+"Personal","Habits","Stretch","TEXT","health","","N","","2026-12-01T07:00:00+0000","","RRULE:FREQ=WEEKLY;INTERVAL=1;BYDAY=MO,WE,FR","3","0","2026-11-01T10:00:00+0000","","0","UTC","false","false","","","list","3",""
+"Personal","Habits","Pay rent","TEXT","","","N","","2026-12-01T00:00:00+0000","","RRULE:FREQ=MONTHLY;INTERVAL=1;BYMONTHDAY=1;COUNT=12","0","0","2026-11-01T10:00:00+0000","","1","UTC","true","false","","","list","4",""
+"Personal","Habits","Odd repeat","TEXT","","","N","","2026-12-02T00:00:00+0000","","RRULE:FREQ=HOURLY;INTERVAL=2","0","0","2026-11-01T10:00:00+0000","","2","UTC","true","false","","","list","5",""
+"Work","Projects","Old task","TEXT","work","","N","","","","","0","2","2026-10-01T10:00:00+0000","2026-10-05T09:30:00+0000","3","UTC","","false","","","list","6",""
+"Work","Projects","Draft outline","TEXT","","some notes","N","","","","","0","1","2026-11-20T10:00:00+0000","","4","UTC","","false","","","list","7","1"
+"Work","Projects","Meeting block","TEXT","","","N","2026-12-04T09:00:00+0000","2026-12-04T10:30:00+0000","","","0","0","2026-11-20T10:00:00+0000","","5","UTC","false","false","","","list","8",""
