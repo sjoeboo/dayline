@@ -25,7 +25,7 @@ jobs:
         run: brew install xcodegen
 
       - name: Lint (swift-format)
-        run: swift format lint --strict --recursive App Widgets Packages/DaylineKit/Sources Packages/DaylineKit/Tests
+        run: swift format lint --strict --recursive App Widgets UITests Packages/DaylineKit/Sources Packages/DaylineKit/Tests
 
       - name: Test DaylineKit
         run: swift test --package-path Packages/DaylineKit

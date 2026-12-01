@@ -49,12 +49,12 @@ struct TaskListView: View {
                 } else {
                     ToolbarItem(placement: .bottomBar) { Spacer() }
                     ToolbarItem(placement: .bottomBar) {
-                        Button("New Task", systemImage: "plus.circle.fill") { services.newTask() }
+                        Button("New Task", systemImage: "plus.circle.fill") { appState.isQuickAddPresented = true }
                     }
                 }
             #else
                 ToolbarItem(placement: .primaryAction) {
-                    Button("New Task", systemImage: "plus") { services.newTask() }
+                    Button("New Task", systemImage: "plus") { appState.isQuickAddPresented = true }
                         .help("New Task (⌘N)")
                 }
             #endif
@@ -236,7 +236,8 @@ private struct TaskListContent: View {
             }
         }
         if selection != .smart(.completed), !isSearching {
-            NewTaskInlineRow()
+            QuickAddField(placement: NewTaskPlacement.for(selection, today: today))
+                .selectionDisabled()
         }
         if selection != .smart(.completed) {
             section("Completed", parts.completed)
@@ -303,31 +304,6 @@ private struct TaskListContent: View {
                     "No Tasks with This Tag", systemImage: "tag", description: Text("Tag a task to see it here."))
             }
         }
-    }
-}
-
-/// "New Task" field at the end of a list; Return creates a task and keeps the field ready for the next one.
-private struct NewTaskInlineRow: View {
-    @Environment(AppServices.self) private var services
-    @State private var title = ""
-    @FocusState private var isFocused: Bool
-
-    var body: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "plus.circle")
-                .font(.title3)
-                .foregroundStyle(.secondary)
-                .accessibilityHidden(true)
-            TextField("New Task", text: $title)
-                .focused($isFocused)
-                .onSubmit {
-                    services.createTask(title: title)
-                    title = ""
-                    isFocused = true
-                }
-                .submitLabel(.done)
-        }
-        .selectionDisabled()
     }
 }
 

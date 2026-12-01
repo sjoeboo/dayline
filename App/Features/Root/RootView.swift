@@ -8,6 +8,7 @@ struct RootView: View {
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
+        @Bindable var appState = appState
         NavigationSplitView {
             SidebarView()
         } content: {
@@ -20,6 +21,7 @@ struct RootView: View {
         } detail: {
             TaskDetailColumn()
         }
+        .sheet(isPresented: $appState.isQuickAddPresented) { QuickAddSheet() }
         .focusedSceneValue(\.appServices, services)
         .focusedSceneValue(\.appState, appState)
         .onChange(of: scenePhase) { _, phase in

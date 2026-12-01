@@ -13,9 +13,9 @@ struct AppCommands: Commands {
 
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
-            Button("New Task") { services?.newTask() }
+            Button("New Task") { appState?.isQuickAddPresented = true }
                 .keyboardShortcut("n")
-                .disabled(services == nil)
+                .disabled(appState == nil)
         }
         CommandMenu("Task") {
             Button("Schedule…") {

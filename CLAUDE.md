@@ -25,8 +25,12 @@ literals in `project.yml`, so they can be blanked out. Target-level settings in 
 swift test --package-path Packages/DaylineKit
 xcodebuild -scheme Dayline -destination 'platform=macOS' build
 xcodebuild -scheme Dayline -destination 'platform=iOS Simulator,name=iPhone 17' build
-swift format lint --strict --recursive App Widgets Packages/DaylineKit/Sources Packages/DaylineKit/Tests
+swift format lint --strict --recursive App Widgets UITests Packages/DaylineKit/Sources Packages/DaylineKit/Tests
+xcodebuild test -scheme Dayline -destination 'platform=iOS Simulator,name=iPhone 17' -xcconfig Config/NoSigning.xcconfig
 ```
+
+UI tests (`UITests/`, iOS only) launch with `-DaylineInMemory`. Time strings contain U+202F before AM/PM; normalize
+before comparing.
 
 There is no paid team yet, so add `-xcconfig Config/NoSigning.xcconfig` to the `xcodebuild` commands. It switches to
 ad-hoc signing with no entitlements (no iCloud, push or app group), and CI uses it too. The result runs on the Mac
@@ -113,4 +117,9 @@ xcrun simctl io booted screenshot shot.png
   `.schedulePicker(isPresented:taskIDs:)` or by setting `AppState.scheduleRequest` ("Schedule…", ⇧⌘D, swipe).
   `DaylineCore` depends on `DaylineParsing` for typed dates. Inside a `Form`, use explicit `HStack` chip labels and
   `.fixedSize()`: a `Label` picks up the row's wide icon column.
+- Quick add (prompt 08): `QuickAddField(placement:)` is the inline row and the ⌘N / "+" `QuickAddSheet`
+  (`AppState.isQuickAddPresented`). The pure parts are `QuickAddCatalog` (cached list/tag lookup + fuzzy suggestions),
+  `QuickAddDraft` (text + un-applied tokens that follow edits) and `QuickAddPlan` (parse + context defaults → task) in
+  `DaylineCore`. Writes go through `AppServices.quickAdd`, which registers the undo. Keep the `@Query`s in the outer
+  view so keystrokes don't rebuild the catalog. Notes: D26.
 - On iOS don't add a `primaryAction` to `contextMenu(forSelectionType:)`: it swallows the tap that selects a row.

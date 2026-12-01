@@ -86,6 +86,20 @@ targets:
         SKIP_INSTALL: YES
         ENABLE_HARDENED_RUNTIME: YES
 
+  DaylineUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - UITests
+    dependencies:
+      - target: Dayline
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(DAYLINE_BUNDLE_ID).UITests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: Dayline
+        TARGETED_DEVICE_FAMILY: "1,2"
+
 schemes:
   Dayline:
     build:
@@ -94,5 +108,9 @@ schemes:
         DaylineWidgets: all
     run:
       config: Debug
+    test:
+      config: Debug
+      targets:
+        - DaylineUITests
     archive:
       config: Release

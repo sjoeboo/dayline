@@ -33,28 +33,30 @@ final class AppServices {
 
     // MARK: - Creating
 
-    /// ⌘N / "+": an untitled task where the selection suggests, selected with its title focused.
-    func newTask() {
-        guard let task = createTask(title: String(localized: "New Task")) else { return }
-        appState.selectedTaskID = task.id
-        appState.titleFocusRequest = task.id
+    /// Quick add (PROJECT.md §5.4): creates the planned task and registers an undo with `undoManager` (the window's,
+    /// so ⌘Z and the receipt's Undo both work).
+    @discardableResult
+    func quickAdd(_ plan: QuickAddPlan, undoManager: UndoManager?) -> (task: TodoTask, createdListID: UUID?)? {
+        guard plan.canAdd else { return nil }
+        var result: (task: TodoTask, createdList: TaskList?)?
+        perform("Quick add") { result = try plan.add(tasks: tasks, organization: organization) }
+        guard let result else { return nil }
+        let taskID = result.task.id
+        let listID = result.createdList?.id
+        if let undoManager {
+            undoManager.registerUndo(withTarget: self) { services in
+                MainActor.assumeIsolated { services.undoQuickAdd(taskID: taskID, createdListID: listID) }
+            }
+            undoManager.setActionName(String(localized: "Add Task"))
+        }
+        return (result.task, listID)
     }
 
-    /// Creates a task placed by the current selection (inline "new task" row).
-    @discardableResult
-    func createTask(title: String) -> TodoTask? {
-        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return nil }
-        let placement = NewTaskPlacement.for(appState.selection, today: appState.today)
-        var created: TodoTask?
-        perform("Create task") {
-            created = try tasks.create(
-                title: trimmed,
-                list: placement.listID.flatMap(list(withID:)),
-                dueDay: placement.dueDay,
-                tags: placement.tagID.flatMap(tag(withID:)).map { [$0] } ?? [])
-        }
-        return created
+    /// Deletes a quick-added task, and the list made for it if it's still empty.
+    func undoQuickAdd(taskID: UUID, createdListID: UUID?) {
+        delete([taskID])
+        guard let listID = createdListID, let list = list(withID: listID), (list.tasks ?? []).isEmpty else { return }
+        perform("Undo new list") { try organization.delete(list) }
     }
 
     // MARK: - Acting on selections

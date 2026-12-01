@@ -27,6 +27,8 @@ final class AppState {
         set { selectedTaskIDs = newValue.map { [$0] } ?? [] }
     }
     var searchText = ""
+    /// The quick-add sheet (⌘N, "+").
+    var isQuickAddPresented = false
     /// Set to open the schedule picker for these tasks ("Schedule…" in menus and swipe actions).
     var scheduleRequest: ScheduleRequest?
     /// View options sort for task lists.
