@@ -101,6 +101,7 @@ struct OrganizationEditor: View {
                     HStack(spacing: 10) {
                         preview
                         TextField(kind == .tag ? "Tag name" : "Name", text: nameField, prompt: Text(namePrompt))
+                            .labelsHidden()
                             .focused($nameFocused)
                             .onSubmit(save)
                     }
@@ -122,6 +123,7 @@ struct OrganizationEditor: View {
                     Section {
                         LabeledContent("Emoji") {
                             TextField("Emoji", text: emojiField, prompt: Text("Type one"))
+                                .labelsHidden()
                                 .multilineTextAlignment(.trailing)
                                 .frame(maxWidth: 120)
                         }

@@ -32,7 +32,8 @@ struct TagTokenField: View {
                     .accessibilityLabel("Remove tag \(tag.name)")
                 }
             }
-            TextField("Add tag", text: $query)
+            TextField("Add tag", text: $query, prompt: Text("Add tag"))
+                .labelsHidden()
                 .focused(focus, equals: .tag)
                 .onSubmit(commit)
                 #if os(iOS)

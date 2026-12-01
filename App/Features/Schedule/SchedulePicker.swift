@@ -129,6 +129,7 @@ struct SchedulePicker: View {
     private var typedDateField: some View {
         TextField("Type a date…", text: $typed, prompt: Text("Type a date, e.g. “every other fri 3pm”"))
             .labelsHidden()
+            .labelsHidden()
             .autocorrectionDisabled()
             #if os(iOS)
                 .textInputAutocapitalization(.never)

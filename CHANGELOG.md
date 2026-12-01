@@ -13,6 +13,8 @@ follow [Semantic Versioning](https://semver.org/).
   "Complete a task in Dayline". "Add a task in Dayline" (voice) also answers to "Remind me in Dayline".
 
 ### Fixed
+- On the Mac, task titles and subtasks showed a "Title"/"Subtask" label with the text pushed to the right edge.
+  Text fields in forms now sit next to their checkbox, left-aligned. Subtask circles use Dayline's accent colour.
 - Long-pressing a list inside a folder showed the folder's menu, so Delete removed the folder. Each row now has its
   own menu.
 - A list named with a leading emoji (e.g. "🧹 Chores") had no way to change its icon. The editor now always shows

@@ -20,11 +20,13 @@ struct SubtaskEditor: View {
                         }
                     } label: {
                         Image(systemName: subtask.isCompleted ? "checkmark.circle.fill" : "circle")
-                            .foregroundStyle(subtask.isCompleted ? Color.secondary : Color.accentColor)
+                            // The app tint, not `Color.accentColor` (the system accent on macOS).
+                            .foregroundStyle(subtask.isCompleted ? AnyShapeStyle(.secondary) : AnyShapeStyle(.tint))
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(subtask.isCompleted ? "Mark Incomplete" : "Complete")
-                    TextField("Subtask", text: title(of: subtask))
+                    TextField("Subtask", text: title(of: subtask), prompt: Text("Subtask"))
+                        .labelsHidden()
                         .strikethrough(subtask.isCompleted)
                         .foregroundStyle(subtask.isCompleted ? .secondary : .primary)
                         .focused(focus, equals: .subtask(subtask.id))
@@ -48,7 +50,8 @@ struct SubtaskEditor: View {
             }
             HStack(spacing: 10) {
                 Image(systemName: "plus.circle").foregroundStyle(.secondary).accessibilityHidden(true)
-                TextField("Add Subtask", text: $newTitle)
+                TextField("Add Subtask", text: $newTitle, prompt: Text("Add Subtask"))
+                    .labelsHidden()
                     .focused(focus, equals: .newSubtask)
                     .onSubmit(addAtEnd)
             }

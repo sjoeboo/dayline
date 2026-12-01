@@ -31,7 +31,8 @@ struct SymbolPicker: View {
     }
 
     var body: some View {
-        TextField("Search symbols", text: $search)
+        TextField("Search symbols", text: $search, prompt: Text("Search symbols"))
+            .labelsHidden()
             .autocorrectionDisabled()
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 7), spacing: 8) {
             ForEach(filtered, id: \.self) { symbol in

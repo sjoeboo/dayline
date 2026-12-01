@@ -25,7 +25,8 @@ struct TaskDetailView: View {
                     CompletionCheckbox(isCompleted: task.isCompleted, priority: task.priorityLevel) {
                         services.toggleCompletion([task.id])
                     }
-                    TextField("Title", text: binding(\.title), axis: .vertical)
+                    TextField("Title", text: binding(\.title), prompt: Text("Title"), axis: .vertical)
+                        .labelsHidden()
                         .font(.title3.weight(.semibold))
                         .focused($focus, equals: .title)
                 }
