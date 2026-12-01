@@ -3,52 +3,143 @@ import DaylineModels
 import DaylineRecurrence
 import SwiftUI
 
-/// A compact, read-only row. The full row (completion, swipe actions, metadata) arrives in prompt 06.
+/// A task row (PROJECT.md §5.2): priority-tinted checkbox, title, and a compact metadata line.
 struct TaskRowView: View {
     let task: TodoTask
     let today: LocalDay
+    /// The list being shown, so the row doesn't repeat its own list name.
+    let contextListID: UUID?
+
     @Environment(AppState.self) private var appState
+    @Environment(AppServices.self) private var services
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Shows the completed look briefly before the write, since completed tasks then leave the list.
+    @State private var isCompleting = false
+
+    private var metadata: TaskRowMetadata { TaskRowMetadata(task: task, today: today, contextListID: contextListID) }
+    private var looksCompleted: Bool { task.isCompleted || isCompleting }
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Image(systemName: task.isCompleted ? "checkmark.circle.fill" : "circle")
-                .foregroundStyle(priorityColor)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
+            CompletionCheckbox(isCompleted: looksCompleted, priority: task.priorityLevel, action: toggle)
+            VStack(alignment: .leading, spacing: 3) {
                 Text(task.title)
-                    .strikethrough(task.isCompleted)
-                    .foregroundStyle(task.isCompleted ? .secondary : .primary)
-                if let metadata {
-                    Text(metadata)
-                        .font(.caption)
-                        .foregroundStyle(isOverdue ? Color.red : .secondary)
+                    .strikethrough(looksCompleted)
+                    .foregroundStyle(looksCompleted ? .secondary : .primary)
+                if !metadata.isEmpty {
+                    MetadataLine(metadata: metadata, today: today, calendar: appState.calendar)
                 }
             }
+            .opacity(isCompleting ? 0.5 : 1)
         }
-        .accessibilityElement(children: .combine)
+        .padding(.vertical, 2)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(accessibilityLabel)
+        .accessibilityAddTraits(task.isCompleted ? .isSelected : [])
+        .accessibilityAction(named: task.isCompleted ? "Mark Incomplete" : "Complete", toggle)
+        .accessibilityAction(named: "Delete") { services.delete([task.id]) }
     }
 
-    private var metadata: String? {
-        var parts: [String] = []
-        if let due = DueText.summary(for: task, today: today, calendar: appState.calendar) { parts.append(due) }
-        if task.isRepeating { parts.append("↻") }
-        if let list = task.list { parts.append(NameIcon.split(list.name).title) }
-        let subtasks = task.subtasks ?? []
-        if !subtasks.isEmpty { parts.append("\(subtasks.count { $0.isCompleted })/\(subtasks.count)") }
-        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    private func toggle() {
+        guard !task.isCompleted, !reduceMotion else {
+            services.toggleCompletion([task.id])
+            return
+        }
+        withAnimation(.easeOut(duration: 0.25)) { isCompleting = true }
+        let id = task.id
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(350))
+            services.toggleCompletion([id])
+            isCompleting = false
+        }
     }
 
-    private var isOverdue: Bool {
-        guard !task.isCompleted, let day = task.dueLocalDay else { return false }
-        return LogicalDay.isOverdue(day, today: today)
+    private var accessibilityLabel: String {
+        var parts = [task.title]
+        if task.isCompleted { parts.append(String(localized: "completed")) }
+        if task.priorityLevel != .none { parts.append(String(localized: "\(task.priorityLevel.label) priority")) }
+        if let day = metadata.dueDay {
+            var due = DueText.day(day, today: today, calendar: appState.calendar)
+            if let time = metadata.dueTime { due += ", " + DueText.time(time, on: day, calendar: appState.calendar) }
+            parts.append(metadata.dueState == .overdue ? String(localized: "overdue, \(due)") : due)
+        }
+        if metadata.isRepeating { parts.append(String(localized: "repeats")) }
+        if let list = metadata.listName { parts.append(String(localized: "in \(list)")) }
+        if !metadata.tagNames.isEmpty { parts.append(metadata.tagNames.map { "@\($0)" }.joined(separator: " ")) }
+        if let progress = metadata.subtasks {
+            parts.append(String(localized: "\(progress.done) of \(progress.total) subtasks"))
+        }
+        if metadata.hasNotes { parts.append(String(localized: "has notes")) }
+        return parts.joined(separator: ", ")
+    }
+}
+
+/// Circular checkbox; the ring takes the priority color.
+struct CompletionCheckbox: View {
+    let isCompleted: Bool
+    let priority: Priority
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: isCompleted ? "checkmark.circle.fill" : "circle")
+                .font(.title3)
+                .foregroundStyle(isCompleted ? Color.secondary : priority.color)
+                .contentTransition(.symbolEffect(.replace))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(isCompleted ? "Mark Incomplete" : "Complete")
+    }
+}
+
+private struct MetadataLine: View {
+    let metadata: TaskRowMetadata
+    let today: LocalDay
+    let calendar: Calendar
+
+    var body: some View {
+        HStack(spacing: 6) {
+            if let day = metadata.dueDay {
+                Text(dueText(day))
+                    .foregroundStyle(dueColor)
+            }
+            if metadata.isRepeating {
+                Image(systemName: "repeat").accessibilityHidden(true)
+            }
+            if let list = metadata.listName {
+                HStack(spacing: 3) {
+                    Circle().fill(Color(hex: metadata.listColorHex) ?? .secondary).frame(width: 6, height: 6)
+                    Text(list)
+                }
+            }
+            ForEach(metadata.tagNames, id: \.self) { TagChip(name: $0) }
+            if let progress = metadata.subtasks {
+                HStack(spacing: 2) {
+                    Image(systemName: "checklist").accessibilityHidden(true)
+                    Text(progress.text)
+                }
+            }
+            if metadata.hasNotes {
+                Image(systemName: "note.text").accessibilityHidden(true)
+            }
+        }
+        .font(.caption)
+        .foregroundStyle(.secondary)
+        .lineLimit(1)
     }
 
-    private var priorityColor: Color {
-        switch task.priorityLevel {
-        case .high: .red
-        case .medium: .orange
-        case .low: .blue
-        case .none: .secondary
+    private func dueText(_ day: LocalDay) -> String {
+        let text = DueText.day(day, today: today, calendar: calendar)
+        guard let time = metadata.dueTime else { return text }
+        return "\(text), \(DueText.time(time, on: day, calendar: calendar))"
+    }
+
+    private var dueColor: Color {
+        switch metadata.dueState {
+        case .overdue: .red
+        case .today: .accentColor
+        default: .secondary
         }
     }
 }

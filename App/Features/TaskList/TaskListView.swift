@@ -9,35 +9,60 @@ struct TaskListView: View {
     let selection: SidebarSelection
     @Environment(AppState.self) private var appState
     @Environment(AppServices.self) private var services
+    @Environment(SettingsStore.self) private var settings
+    #if os(iOS)
+        @State private var editMode: EditMode = .inactive
+    #endif
 
     var body: some View {
         @Bindable var appState = appState
-        TaskListContent(selection: selection, today: appState.today, search: appState.searchText, sort: appState.sort)
-            .navigationTitle(title)
-            .searchable(text: $appState.searchText, isPresented: $appState.isSearchPresented, prompt: "Search")
-            .toolbar {
-                ToolbarItem(placement: .secondaryAction) {
-                    Menu("View Options", systemImage: "line.3.horizontal.decrease.circle") {
-                        Picker("Sort By", selection: $appState.sort) {
-                            ForEach(TaskSort.allCases) { Text($0.title).tag($0) }
-                        }
+        TaskListContent(
+            selection: selection, today: appState.today, search: appState.searchText, sort: appState.sort,
+            showCompleted: settings.settings.showCompleted
+        )
+        .navigationTitle(title)
+        .searchable(text: $appState.searchText, isPresented: $appState.isSearchPresented, prompt: "Search")
+        #if os(iOS)
+            .environment(\.editMode, $editMode)
+        #endif
+        .toolbar {
+            ToolbarItem(placement: .secondaryAction) {
+                Menu("View Options", systemImage: "line.3.horizontal.decrease.circle") {
+                    Picker("Sort By", selection: $appState.sort) {
+                        ForEach(TaskSort.allCases) { Text($0.title).tag($0) }
                     }
+                    Toggle("Show Completed", isOn: showCompleted)
                 }
-                #if os(iOS)
+            }
+            #if os(iOS)
+                ToolbarItem(placement: .topBarTrailing) { EditButton() }
+                if editMode.isEditing {
                     ToolbarItem(placement: .bottomBar) {
-                        Spacer()
+                        Menu("Actions", systemImage: "ellipsis.circle") {
+                            TaskActionsMenu(ids: appState.selectedTaskIDs)
+                        }
+                        .disabled(appState.selectedTaskIDs.isEmpty)
                     }
+                    ToolbarItem(placement: .status) {
+                        Text("\(appState.selectedTaskIDs.count) Selected").font(.footnote)
+                    }
+                } else {
+                    ToolbarItem(placement: .bottomBar) { Spacer() }
                     ToolbarItem(placement: .bottomBar) {
                         Button("New Task", systemImage: "plus.circle.fill") { services.newTask() }
-                            .labelStyle(.titleAndIcon)
                     }
-                #else
-                    ToolbarItem(placement: .primaryAction) {
-                        Button("New Task", systemImage: "plus") { services.newTask() }
-                            .help("New Task (⌘N)")
-                    }
-                #endif
-            }
+                }
+            #else
+                ToolbarItem(placement: .primaryAction) {
+                    Button("New Task", systemImage: "plus") { services.newTask() }
+                        .help("New Task (⌘N)")
+                }
+            #endif
+        }
+    }
+
+    private var showCompleted: Binding<Bool> {
+        Binding(get: { settings.settings.showCompleted }, set: { settings.settings.showCompleted = $0 })
     }
 
     private var title: String {
@@ -49,46 +74,135 @@ struct TaskListView: View {
     }
 }
 
-/// Owns the `@Query`; re-created when the selection, day, search or sort changes.
+/// Owns the `@Query`; re-created when the selection, day, search, sort or completed-visibility changes.
 private struct TaskListContent: View {
     let selection: SidebarSelection
     let today: LocalDay
     let search: String
     let sort: TaskSort
+    let showCompleted: Bool
     @Query private var tasks: [TodoTask]
     @Environment(AppState.self) private var appState
+    @Environment(AppServices.self) private var services
+    @State private var scheduleTarget: UUID?
+    #if os(iOS)
+        @Environment(\.editMode) private var editMode
+    #endif
 
-    init(selection: SidebarSelection, today: LocalDay, search: String, sort: TaskSort) {
+    init(selection: SidebarSelection, today: LocalDay, search: String, sort: TaskSort, showCompleted: Bool) {
         self.selection = selection
         self.today = today
         self.search = search
         self.sort = sort
-        _tasks = Query(TaskQueries.descriptor(for: selection, today: today))
+        self.showCompleted = showCompleted
+        _tasks = Query(TaskQueries.descriptor(for: selection, today: today, includeCompleted: showCompleted))
+    }
+
+    private var contextListID: UUID? {
+        if case .list(let id) = selection { return id }
+        return nil
+    }
+
+    private var isSearching: Bool { !search.trimmingCharacters(in: .whitespaces).isEmpty }
+
+    /// Drag-to-reorder only where manual order is what you see.
+    private var canReorder: Bool {
+        guard sort == .manual, !isSearching else { return false }
+        switch selection {
+        case .smart(.inbox), .list, .tag: return true
+        default: return false
+        }
     }
 
     var body: some View {
-        @Bindable var appState = appState
         let visible = TaskSearch.filter(tasks, query: search)
-        if visible.isEmpty {
-            emptyState
-        } else {
-            List(selection: $appState.selectedTaskID) {
-                switch selection {
-                case .smart(.today):
-                    let split = TaskGrouping.splitToday(visible, today: today)
-                    section("Overdue", sort.sorted(split.overdue))
-                    section("Today", sort.sorted(split.today))
-                case .smart(.upcoming):
-                    ForEach(TaskGrouping.byDay(visible)) { group in
-                        section(
-                            DueText.day(group.day, today: today, calendar: appState.calendar), sort.sorted(group.tasks))
-                    }
-                case .smart(.completed):
-                    rows(visible)
-                default:
-                    rows(sort.sorted(visible))
+        let parts = TaskGrouping.partitionCompleted(visible)
+        selectableList {
+            listRows(visible: visible, parts: parts)
+        }
+        .overlay {
+            if visible.isEmpty { emptyState.allowsHitTesting(false) }
+        }
+        #if os(macOS)
+            .contextMenu(forSelectionType: UUID.self) { ids in
+                TaskActionsMenu(ids: ids)
+            } primaryAction: { ids in
+                // Double-click / Return: open the task and edit its title.
+                appState.selectedTaskIDs = ids
+                if ids.count == 1 { appState.titleFocusRequest = ids.first }
+            }
+        #else
+            // No primary action on iOS: it would swallow the tap that selects (and pushes) the row.
+            .contextMenu(forSelectionType: UUID.self) { ids in
+                TaskActionsMenu(ids: ids)
+            }
+        #endif
+        #if os(macOS)
+            .onKeyPress(.space) {
+                guard !appState.selectedTaskIDs.isEmpty else { return .ignored }
+                services.toggleCompletion(appState.selectedTaskIDs)
+                return .handled
+            }
+            .onKeyPress(keys: [.delete], phases: .down) { press in
+                guard press.modifiers.contains(.command), !appState.selectedTaskIDs.isEmpty else { return .ignored }
+                services.deleteSelection()
+                return .handled
+            }
+            .onDeleteCommand { services.deleteSelection() }
+        #endif
+        .confirmationDialog(
+            "Schedule", isPresented: Binding(get: { scheduleTarget != nil }, set: { if !$0 { scheduleTarget = nil } })
+        ) {
+            ForEach(QuickSchedule.allCases) { choice in
+                Button(choice.title) {
+                    if let id = scheduleTarget { services.schedule([id], choice) }
                 }
             }
+        }
+    }
+
+    /// Mac, iPad and iPhone edit mode: multi-select. iPhone otherwise: single selection, which the split view turns
+    /// into a push (a `Set` selection only selects in edit mode there).
+    @ViewBuilder
+    private func selectableList<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        @Bindable var appState = appState
+        #if os(iOS)
+            if editMode?.wrappedValue.isEditing == true {
+                List(selection: $appState.selectedTaskIDs, content: content)
+            } else {
+                List(selection: $appState.selectedTaskID, content: content)
+            }
+        #else
+            List(selection: $appState.selectedTaskIDs, content: content)
+        #endif
+    }
+
+    @ViewBuilder
+    private func listRows(visible: [TodoTask], parts: (open: [TodoTask], completed: [TodoTask])) -> some View {
+        switch selection {
+        case .smart(.today):
+            let split = TaskGrouping.splitToday(parts.open, today: today)
+            section("Overdue", sort.sorted(split.overdue))
+            section("Today", sort.sorted(split.today))
+        case .smart(.upcoming):
+            ForEach(TaskGrouping.byDay(parts.open)) { group in
+                section(DueText.day(group.day, today: today, calendar: appState.calendar), sort.sorted(group.tasks))
+            }
+        case .smart(.completed):
+            rows(visible)
+        default:
+            let open = sort.sorted(parts.open)
+            if canReorder {
+                rows(open).onMove { services.move($0, to: $1, in: open) }
+            } else {
+                rows(open)
+            }
+        }
+        if selection != .smart(.completed), !isSearching {
+            NewTaskInlineRow()
+        }
+        if selection != .smart(.completed) {
+            section("Completed", parts.completed)
         }
     }
 
@@ -99,22 +213,35 @@ private struct TaskListContent: View {
         }
     }
 
-    private func rows(_ tasks: [TodoTask]) -> some View {
+    private func rows(_ tasks: [TodoTask]) -> some DynamicViewContent {
         ForEach(tasks) { task in
-            TaskRowView(task: task, today: today).tag(task.id)
+            TaskRowView(task: task, today: today, contextListID: contextListID)
+                .tag(task.id)
+                #if os(iOS)
+                    .swipeActions(edge: .leading) {
+                        Button(task.isCompleted ? "Reopen" : "Complete", systemImage: "checkmark") {
+                            services.toggleCompletion([task.id])
+                        }
+                        .tint(.green)
+                    }
+                    .swipeActions(edge: .trailing) {
+                        Button("Delete", systemImage: "trash", role: .destructive) { services.delete([task.id]) }
+                        Button("Schedule", systemImage: "calendar") { scheduleTarget = task.id }
+                        .tint(.orange)
+                    }
+                #endif
         }
     }
 
     @ViewBuilder
     private var emptyState: some View {
-        if !search.trimmingCharacters(in: .whitespaces).isEmpty {
+        if isSearching {
             ContentUnavailableView.search(text: search)
         } else {
             switch selection {
             case .smart(.inbox):
                 ContentUnavailableView(
-                    "Inbox Is Empty", systemImage: "tray",
-                    description: Text("New tasks without a list land here."))
+                    "Inbox Is Empty", systemImage: "tray", description: Text("New tasks without a list land here."))
             case .smart(.today):
                 ContentUnavailableView(
                     "Nothing Due Today", systemImage: "sun.max", description: Text("Enjoy the calm."))
@@ -123,21 +250,44 @@ private struct TaskListContent: View {
                     "Nothing Upcoming", systemImage: "calendar",
                     description: Text("Tasks due in the next two weeks appear here."))
             case .smart(.all):
-                ContentUnavailableView(
-                    "No Tasks", systemImage: "checklist", description: Text("Press ⌘N or + to add one."))
+                ContentUnavailableView("No Tasks", systemImage: "checklist", description: Text("Add one below."))
             case .smart(.completed):
                 ContentUnavailableView(
                     "No Completed Tasks", systemImage: "checkmark.circle",
                     description: Text("Completed tasks are kept here."))
             case .list:
                 ContentUnavailableView(
-                    "No Tasks in This List", systemImage: "list.bullet", description: Text("Add one with ⌘N or +."))
+                    "No Tasks in This List", systemImage: "list.bullet", description: Text("Add one below."))
             case .tag:
                 ContentUnavailableView(
-                    "No Tasks with This Tag", systemImage: "tag",
-                    description: Text("Tag a task to see it here."))
+                    "No Tasks with This Tag", systemImage: "tag", description: Text("Tag a task to see it here."))
             }
         }
+    }
+}
+
+/// "New Task" field at the end of a list; Return creates a task and keeps the field ready for the next one.
+private struct NewTaskInlineRow: View {
+    @Environment(AppServices.self) private var services
+    @State private var title = ""
+    @FocusState private var isFocused: Bool
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "plus.circle")
+                .font(.title3)
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+            TextField("New Task", text: $title)
+                .focused($isFocused)
+                .onSubmit {
+                    services.createTask(title: title)
+                    title = ""
+                    isFocused = true
+                }
+                .submitLabel(.done)
+        }
+        .selectionDisabled()
     }
 }
 

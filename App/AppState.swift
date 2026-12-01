@@ -15,7 +15,16 @@ import Observation
 @Observable
 final class AppState {
     var selection: SidebarSelection? = .smart(.today)
-    var selectedTaskID: UUID?
+    /// Selected task rows. Several on Mac and iPad (and in edit mode on iPhone).
+    var selectedTaskIDs: Set<UUID> = []
+    /// Set to the task whose title the detail view should focus (Return on a row, new tasks).
+    var titleFocusRequest: UUID?
+
+    /// The single selected task, if exactly one is selected. Setting it replaces the selection.
+    var selectedTaskID: UUID? {
+        get { selectedTaskIDs.count == 1 ? selectedTaskIDs.first : nil }
+        set { selectedTaskIDs = newValue.map { [$0] } ?? [] }
+    }
     var searchText = ""
     /// View options sort for task lists.
     var sort: TaskSort = .manual

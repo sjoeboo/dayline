@@ -9,6 +9,7 @@ struct DaylineApp: App {
     private let container: ModelContainer
     @State private var appState: AppState
     @State private var services: AppServices
+    @State private var settings: SettingsStore
 
     @AppStorage(AppSettingsKey.appearance) private var appearance: AppearancePreference = .system
     @AppStorage(AppSettingsKey.accentColorHex) private var accentColorHex = ""
@@ -16,9 +17,12 @@ struct DaylineApp: App {
     init() {
         let container = Self.makeContainer()
         let appState = AppState()
+        let settings = SettingsStore()
         self.container = container
         _appState = State(initialValue: appState)
-        _services = State(initialValue: AppServices(context: container.mainContext, appState: appState))
+        _settings = State(initialValue: settings)
+        _services = State(
+            initialValue: AppServices(context: container.mainContext, appState: appState, settings: settings))
         #if DEBUG
             // `-DaylineSeedSampleData`: fill an empty store with PreviewData (handy with `-DaylineInMemory`).
             if ProcessInfo.processInfo.arguments.contains("-DaylineSeedSampleData"),
@@ -34,6 +38,7 @@ struct DaylineApp: App {
             RootView()
                 .environment(appState)
                 .environment(services)
+                .environment(settings)
                 .preferredColorScheme(appearance.colorScheme)
                 .tint(Color(hex: accentColorHex))
                 .onOpenURL { url in

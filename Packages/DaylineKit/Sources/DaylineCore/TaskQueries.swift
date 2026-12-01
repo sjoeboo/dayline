@@ -92,15 +92,40 @@ extension TaskQueries {
     }
 
     /// The query behind a sidebar selection.
-    public static func descriptor(for selection: SidebarSelection, today: LocalDay) -> FetchDescriptor<TodoTask> {
+    ///
+    /// With `includeCompleted`, the Inbox, lists, tags and All also return completed tasks (open ones first is up
+    /// to the caller, see `TaskGrouping.partitionCompleted`). Today, Upcoming and Completed are unaffected.
+    public static func descriptor(
+        for selection: SidebarSelection, today: LocalDay, includeCompleted: Bool = false
+    ) -> FetchDescriptor<TodoTask> {
         switch selection {
-        case .smart(.inbox): inbox()
+        case .smart(.inbox):
+            includeCompleted
+                ? FetchDescriptor(predicate: #Predicate { $0.list == nil }, sortBy: manualOrder) : inbox()
         case .smart(.today): self.today(today)
         case .smart(.upcoming): upcoming(from: today)
-        case .smart(.all): allOpen()
+        case .smart(.all):
+            includeCompleted ? FetchDescriptor(sortBy: dueOrder) : allOpen()
         case .smart(.completed): completed()
-        case .list(let id): tasks(inListWithID: id)
-        case .tag(let id): tasks(taggedWithID: id)
+        case .list(let id):
+            includeCompleted ? anyTasks(inListWithID: id) : tasks(inListWithID: id)
+        case .tag(let id):
+            includeCompleted ? anyTasks(taggedWithID: id) : tasks(taggedWithID: id)
         }
+    }
+
+    /// Open and completed tasks in a list.
+    public static func anyTasks(inListWithID id: UUID) -> FetchDescriptor<TodoTask> {
+        let listID: UUID? = id
+        return FetchDescriptor(predicate: #Predicate { $0.list?.id == listID }, sortBy: manualOrder)
+    }
+
+    /// Open and completed tasks with a tag.
+    public static func anyTasks(taggedWithID tagID: UUID) -> FetchDescriptor<TodoTask> {
+        FetchDescriptor(
+            predicate: #Predicate { task in
+                task.tags.flatMap { tags in tags.contains(where: { $0.id == tagID }) } ?? false
+            },
+            sortBy: manualOrder)
     }
 }

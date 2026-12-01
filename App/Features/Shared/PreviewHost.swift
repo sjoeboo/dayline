@@ -7,6 +7,7 @@ struct PreviewHost<Content: View>: View {
     @State private var container: ModelContainer
     @State private var appState: AppState
     @State private var services: AppServices
+    @State private var settings: SettingsStore
     private let content: Content
 
     init(seeded: Bool = true, @ViewBuilder content: () -> Content) {
@@ -15,9 +16,12 @@ struct PreviewHost<Content: View>: View {
             ? try! PreviewData.container(now: Date(), calendar: .autoupdatingCurrent)
             : try! ModelContainerFactory.inMemory()
         let appState = AppState()
+        let settings = SettingsStore(defaults: UserDefaults(suiteName: "preview") ?? .standard)
         _container = State(initialValue: container)
         _appState = State(initialValue: appState)
-        _services = State(initialValue: AppServices(context: container.mainContext, appState: appState))
+        _settings = State(initialValue: settings)
+        _services = State(
+            initialValue: AppServices(context: container.mainContext, appState: appState, settings: settings))
         self.content = content()
     }
 
@@ -25,6 +29,7 @@ struct PreviewHost<Content: View>: View {
         content
             .environment(appState)
             .environment(services)
+            .environment(settings)
             .modelContainer(container)
     }
 }

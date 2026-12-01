@@ -18,7 +18,7 @@ struct RootView: View {
                     "No List Selected", systemImage: "sidebar.left", description: Text("Choose a list in the sidebar."))
             }
         } detail: {
-            TaskDetailPlaceholder(taskID: appState.selectedTaskID)
+            TaskDetailColumn()
         }
         .focusedSceneValue(\.appServices, services)
         .focusedSceneValue(\.appState, appState)

@@ -160,3 +160,14 @@ public enum TaskSort: String, CaseIterable, Sendable, Identifiable {
         }
     }
 }
+
+extension TaskGrouping {
+    /// Open tasks, then completed ones (most recently completed first), for "show completed".
+    public static func partitionCompleted(_ tasks: [TodoTask]) -> (open: [TodoTask], completed: [TodoTask]) {
+        let open = tasks.filter { !$0.isCompleted }
+        let completed = tasks.filter(\.isCompleted).sorted {
+            ($0.completedAt ?? .distantPast) > ($1.completedAt ?? .distantPast)
+        }
+        return (open, completed)
+    }
+}

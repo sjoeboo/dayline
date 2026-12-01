@@ -1,0 +1,144 @@
+import DaylineCore
+import DaylineModels
+import DaylineRecurrence
+import SwiftData
+import SwiftUI
+
+/// Edits one task (PROJECT.md §5.2). Every change goes through `TaskRepository`, which stamps `updatedAt`.
+struct TaskDetailView: View {
+    let task: TodoTask
+
+    @Environment(AppState.self) private var appState
+    @Environment(AppServices.self) private var services
+    @Query(sort: \Folder.sortOrder) private var folders: [Folder]
+    @Query(filter: #Predicate<TaskList> { $0.folder == nil && !$0.isArchived }, sort: \TaskList.sortOrder)
+    private var looseLists: [TaskList]
+
+    @FocusState private var focus: DetailField?
+    @State private var isPickingDate = false
+    @State private var isConfirmingDelete = false
+
+    var body: some View {
+        Form {
+            Section {
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    CompletionCheckbox(isCompleted: task.isCompleted, priority: task.priorityLevel) {
+                        services.toggleCompletion([task.id])
+                    }
+                    TextField("Title", text: binding(\.title), axis: .vertical)
+                        .font(.title3.weight(.semibold))
+                        .focused($focus, equals: .title)
+                }
+            }
+
+            Section {
+                Picker("List", selection: listBinding) {
+                    Label("Inbox", systemImage: "tray").tag(UUID?.none)
+                    ForEach(folders) { folder in
+                        Section(NameIcon.split(folder.name).title) {
+                            ForEach(folder.visibleLists) { list in
+                                Text(list.name).tag(UUID?.some(list.id))
+                            }
+                        }
+                    }
+                    ForEach(looseLists) { list in
+                        Text(list.name).tag(UUID?.some(list.id))
+                    }
+                }
+                LabeledContent("Priority") {
+                    Picker("Priority", selection: binding(\.priorityLevel)) {
+                        ForEach(Priority.allCases, id: \.self) { priority in
+                            Label(priority.label, systemImage: priority.symbolName)
+                                .labelStyle(.iconOnly)
+                                .foregroundStyle(priority.color)
+                                .accessibilityLabel(priority.label)
+                                .tag(priority)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .frame(maxWidth: 220)
+                }
+                Button {
+                    isPickingDate = true
+                } label: {
+                    LabeledContent {
+                        Text(dateSummary).foregroundStyle(task.dueDay == nil ? .secondary : .primary)
+                    } label: {
+                        Label("Date", systemImage: "calendar")
+                    }
+                }
+                .buttonStyle(.plain)
+                .popover(isPresented: $isPickingDate) {
+                    DueDatePickerStub(task: task)
+                }
+                TagTokenField(task: task, focus: $focus)
+            }
+
+            SubtaskEditor(task: task, focus: $focus)
+
+            NotesEditor(task: task, focus: $focus)
+
+            Section {
+                Group {
+                    LabeledContent("Created", value: task.createdAt.formatted(date: .abbreviated, time: .shortened))
+                    LabeledContent("Updated", value: task.updatedAt.formatted(date: .abbreviated, time: .shortened))
+                }
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                Button("Delete Task", systemImage: "trash", role: .destructive) { isConfirmingDelete = true }
+                    .foregroundStyle(.red)
+            }
+        }
+        .formStyle(.grouped)
+        .navigationTitle(task.title)
+        #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+        #endif
+        .confirmationDialog("Delete “\(task.title)”?", isPresented: $isConfirmingDelete) {
+            Button("Delete Task", role: .destructive) { services.delete([task.id]) }
+        }
+        .onAppear(perform: consumeFocusRequest)
+        .onChange(of: appState.titleFocusRequest) { consumeFocusRequest() }
+    }
+
+    private func consumeFocusRequest() {
+        guard appState.titleFocusRequest == task.id else { return }
+        appState.titleFocusRequest = nil
+        focus = .title
+    }
+
+    private var dateSummary: String {
+        guard let summary = DueText.summary(for: task, today: appState.today, calendar: appState.calendar) else {
+            return String(localized: "None")
+        }
+        guard let rule = task.recurrenceRule else { return summary }
+        return summary + " · "
+            + RecurrenceFormatter.summary(for: rule, anchor: task.dueLocalDay, calendar: appState.calendar)
+    }
+
+    /// A binding that writes through the repository.
+    private func binding<Value>(_ keyPath: ReferenceWritableKeyPath<TodoTask, Value>) -> Binding<Value> {
+        Binding(
+            get: { task[keyPath: keyPath] },
+            set: { value in
+                services.perform("Edit task") { try services.tasks.update(task) { $0[keyPath: keyPath] = value } }
+            }
+        )
+    }
+
+    private var listBinding: Binding<UUID?> {
+        Binding(
+            get: { task.list?.id },
+            set: { id in services.move([task.id], toListWithID: id) })
+    }
+}
+
+/// Focusable fields in the editor.
+enum DetailField: Hashable {
+    case title
+    case subtask(UUID)
+    case newSubtask
+    case tag
+    case notes
+}

@@ -23,11 +23,13 @@ struct Fixture {
 
     init(
         clock: TestClock = TestClock(),
-        recurrence: any RecurrenceAdvancing = ScheduleRecurrenceAdvancer(calendar: calendar("America/New_York"))
+        recurrence: any RecurrenceAdvancing = ScheduleRecurrenceAdvancer(calendar: calendar("America/New_York")),
+        settings: DaylineSettings = DaylineSettings()
     ) throws {
         container = try ModelContainerFactory.inMemory()
         self.clock = clock
-        tasks = TaskRepository(context: container.mainContext, now: { clock.now }, recurrence: recurrence)
+        tasks = TaskRepository(
+            context: container.mainContext, now: { clock.now }, recurrence: recurrence, settings: { settings })
         organization = OrganizationRepository(context: container.mainContext, now: { clock.now })
     }
 

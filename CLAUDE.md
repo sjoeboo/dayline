@@ -104,3 +104,8 @@ xcrun simctl io booted screenshot shot.png
 - Deep links: `dayline://today`, `dayline://list/<uuid>`, `dayline://task/<uuid>` (`DeepLink` in `DaylineCore`).
 - Theme (`appearance`) and accent (`accentColorHex`) are in `@AppStorage` for now; prompt 15 moves synced prefs to
   `NSUbiquitousKeyValueStore` per D16 (needs the iCloud key-value entitlement).
+- Task rows/detail (prompt 06): selection is `AppState.selectedTaskIDs` (multi on Mac/iPad and iPhone edit mode; on
+  iPhone otherwise the list binds the single `selectedTaskID`, because a `Set` selection only selects in edit mode).
+  Actions for one or many tasks live in `AppServices` (`schedule`, `setPriority`, `move`, `toggleTag`, `duplicate`,
+  `delete`) and `TaskActionsMenu`. Behaviour settings come from `SettingsStore` → `DaylineSettings`.
+- On iOS don't add a `primaryAction` to `contextMenu(forSelectionType:)`: it swallows the tap that selects a row.

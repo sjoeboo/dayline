@@ -124,14 +124,14 @@ public final class OrganizationRepository {
     }
 
     /// Trims whitespace and a leading `@`.
-    public static func normalizedTagName(_ raw: String) -> String {
+    public nonisolated static func normalizedTagName(_ raw: String) -> String {
         var name = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         while name.hasPrefix("@") { name.removeFirst() }
         return name.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     /// Case- and diacritic-insensitive key, so `Work` and `work` are the same tag.
-    static func matchKey(_ name: String) -> String {
+    nonisolated static func matchKey(_ name: String) -> String {
         name.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil)
     }
 

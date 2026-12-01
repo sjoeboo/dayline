@@ -11,16 +11,20 @@ public final class TaskRepository {
     public let context: ModelContext
     private let now: () -> Date
     private let recurrence: any RecurrenceAdvancing
+    private let settings: () -> DaylineSettings
 
     /// - Parameters:
     ///   - now: The clock. The app passes `Date.init`; tests pass a fixed or stepping clock.
     ///   - recurrence: Handles completing repeating tasks, normally a `ScheduleRecurrenceAdvancer`.
+    ///   - settings: Read on each write, so changes apply without rebuilding the repository.
     public init(
-        context: ModelContext, now: @escaping () -> Date, recurrence: any RecurrenceAdvancing
+        context: ModelContext, now: @escaping () -> Date, recurrence: any RecurrenceAdvancing,
+        settings: @escaping () -> DaylineSettings = { DaylineSettings() }
     ) {
         self.context = context
         self.now = now
         self.recurrence = recurrence
+        self.settings = settings
     }
 
     // MARK: - Tasks
@@ -123,8 +127,15 @@ public final class TaskRepository {
         try context.save()
     }
 
+    /// Checks or unchecks a subtask. With `autoCompleteParentWhenSubtasksDone` on, checking the last open subtask
+    /// completes the parent (which advances it if it repeats). Off by default (PROJECT.md §5.2).
     public func setSubtask(_ subtask: Subtask, completed: Bool) throws {
         try updateSubtask(subtask) { $0.isCompleted = completed }
+        if completed, settings().autoCompleteParentWhenSubtasksDone, let parent = subtask.task, !parent.isCompleted,
+            (parent.subtasks ?? []).allSatisfy(\.isCompleted)
+        {
+            try complete(parent)
+        }
     }
 
     public func reorderSubtask(_ subtask: Subtask, to index: Int, in siblings: [Subtask]) throws {
@@ -150,5 +161,145 @@ public final class TaskRepository {
             predicate: #Predicate { $0.list == nil }, sortBy: [SortDescriptor(\.sortOrder, order: .reverse)])
         descriptor.fetchLimit = 1
         return SortOrder.after(try context.fetch(descriptor).map(\.sortOrder))
+    }
+}
+
+// MARK: - Row and bulk actions
+
+extension TaskRepository {
+    /// Completes an open task or reopens a completed one.
+    public func toggleCompletion(_ task: TodoTask) throws {
+        if task.isCompleted { try uncomplete(task) } else { try complete(task) }
+    }
+
+    public func complete(_ tasks: [TodoTask]) throws {
+        for task in tasks { try complete(task) }
+    }
+
+    public func delete(_ tasks: [TodoTask]) throws {
+        for task in tasks { context.delete(task) }
+        try context.save()
+    }
+
+    /// Sets the due day. Clearing it also clears the time and duration, which only mean something with a day.
+    public func schedule(_ tasks: [TodoTask], on day: LocalDay?) throws {
+        let stamp = now()
+        for task in tasks {
+            task.dueLocalDay = day
+            if day == nil {
+                task.dueMinute = nil
+                task.durationMinutes = nil
+            }
+            task.updatedAt = stamp
+        }
+        try context.save()
+    }
+
+    public func setPriority(_ tasks: [TodoTask], to priority: Priority) throws {
+        let stamp = now()
+        for task in tasks {
+            task.priorityLevel = priority
+            task.updatedAt = stamp
+        }
+        try context.save()
+    }
+
+    public func move(_ tasks: [TodoTask], to list: TaskList?) throws {
+        for task in tasks { try move(task, to: list) }
+    }
+
+    /// Adds `tag` to every task, or removes it from every task if they all have it already.
+    public func toggleTag(_ tag: Tag, on tasks: [TodoTask]) throws {
+        let allHaveIt = tasks.allSatisfy { $0.hasTag(tag) }
+        let stamp = now()
+        for task in tasks {
+            if allHaveIt {
+                task.tags?.removeAll { $0.persistentModelID == tag.persistentModelID }
+            } else if !task.hasTag(tag) {
+                task.tags = (task.tags ?? []) + [tag]
+            }
+            task.updatedAt = stamp
+        }
+        try context.save()
+    }
+
+    /// Replaces a task's tags.
+    public func setTags(_ tags: [Tag], on task: TodoTask) throws {
+        task.tags = tags
+        task.updatedAt = now()
+        try context.save()
+    }
+
+    /// Copies a task with its tags and subtasks, placed right after the original.
+    @discardableResult
+    public func duplicate(_ task: TodoTask) throws -> TodoTask {
+        let stamp = now()
+        let siblings = try self.siblings(of: task)
+        let next = siblings.first { $0.sortOrder > task.sortOrder }?.sortOrder
+        let copy = TodoTask(
+            title: task.title, list: task.list,
+            sortOrder: SortOrder.between(task.sortOrder, next) ?? task.sortOrder + SortOrder.step / 2, now: stamp)
+        context.insert(copy)
+        copy.notesMarkdown = task.notesMarkdown
+        copy.priority = task.priority
+        copy.dueDay = task.dueDay
+        copy.dueMinute = task.dueMinute
+        copy.durationMinutes = task.durationMinutes
+        copy.reminderOffsetsData = task.reminderOffsetsData
+        copy.recurrence = task.recurrence
+        copy.tags = task.tags ?? []
+        for subtask in task.orderedSubtasks {
+            let subtaskCopy = Subtask(title: subtask.title, sortOrder: subtask.sortOrder)
+            context.insert(subtaskCopy)
+            subtaskCopy.isCompleted = subtask.isCompleted
+            subtaskCopy.task = copy
+        }
+        try context.save()
+        return copy
+    }
+
+    /// Inserts a subtask right after `previous` (or at the end), as Return does in the editor.
+    @discardableResult
+    public func addSubtask(_ title: String, to task: TodoTask, after previous: Subtask?) throws -> Subtask {
+        guard let previous else { return try addSubtask(title, to: task) }
+        let next = task.orderedSubtasks.first { $0.sortOrder > previous.sortOrder }?.sortOrder
+        let subtask = Subtask(
+            title: title, sortOrder: SortOrder.between(previous.sortOrder, next) ?? previous.sortOrder)
+        context.insert(subtask)
+        subtask.task = task
+        if SortOrder.between(previous.sortOrder, next) == nil {
+            // Gap exhausted: renumber, then place after `previous`.
+            let ordered = task.orderedSubtasks.filter { $0 !== subtask }
+            let index = (ordered.firstIndex { $0 === previous } ?? ordered.count - 1) + 1
+            SortOrder.move(subtask, to: index, in: ordered)
+        }
+        task.updatedAt = now()
+        try context.save()
+        return subtask
+    }
+
+    /// Checks every subtask. Doesn't complete the parent unless the auto-complete setting is on.
+    public func completeAllSubtasks(of task: TodoTask) throws {
+        for subtask in task.subtasks ?? [] { subtask.isCompleted = true }
+        task.updatedAt = now()
+        try context.save()
+        if settings().autoCompleteParentWhenSubtasksDone, !task.isCompleted, !(task.subtasks ?? []).isEmpty {
+            try complete(task)
+        }
+    }
+
+    /// Open and completed tasks sharing `task`'s list (or the Inbox), in manual order.
+    private func siblings(of task: TodoTask) throws -> [TodoTask] {
+        if let list = task.list {
+            return (list.tasks ?? []).sorted { $0.sortOrder < $1.sortOrder }
+        }
+        return try context.fetch(
+            FetchDescriptor<TodoTask>(predicate: #Predicate { $0.list == nil }, sortBy: [SortDescriptor(\.sortOrder)]))
+    }
+}
+
+extension TodoTask {
+    public func hasTag(_ tag: Tag) -> Bool {
+        (tags ?? []).contains { $0.persistentModelID == tag.persistentModelID }
     }
 }
