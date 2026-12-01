@@ -6,6 +6,8 @@ follow [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Task rows show their list's colour as a bar on the left edge in Today, Upcoming, Inbox, All, tags and search
+  (not in the list's own view). Turn it off with Settings → Appearance → Show list color in rows.
 - Agenda **Timeline** view: your day as one vertical line, with free time between items (tap it to add a task
   there) and a marker for now.
 

@@ -20,6 +20,12 @@ struct TaskRowView: View {
     private var metadata: TaskRowMetadata { TaskRowMetadata(task: task, today: today, contextListID: contextListID) }
     private var looksCompleted: Bool { task.isCompleted || isCompleting }
 
+    /// The list's colour as a bar on the row's leading edge (setting "Show list color in rows"). None in the list's
+    /// own view (`metadata` leaves the list out there), for tasks without a list, or for uncoloured lists; the space
+    /// is kept so rows line up either way.
+    private var showsColorEdge: Bool { settings.settings.showListColorInRows }
+    private var edgeColor: Color? { Color(dayline: metadata.listColorHex) }
+
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             CompletionCheckbox(isCompleted: looksCompleted, priority: task.priorityLevel, action: toggle)
@@ -37,6 +43,16 @@ struct TaskRowView: View {
         }
         .font(settings.settings.compactRows ? .callout : .body)
         .padding(.vertical, settings.settings.compactRows ? 0 : 2)
+        .padding(.leading, showsColorEdge ? 12 : 0)
+        .background(alignment: .leading) {
+            if showsColorEdge, let edgeColor {
+                Capsule()
+                    .fill(edgeColor.opacity(looksCompleted ? 0.35 : 1))
+                    .frame(width: 4)
+                    .padding(.vertical, 2)
+                    .accessibilityHidden(true)
+            }
+        }
         .environment(\.defaultMinListRowHeight, settings.settings.compactRows ? 30 : 44)
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
