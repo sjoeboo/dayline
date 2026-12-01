@@ -37,6 +37,10 @@ struct AppCommands: Commands {
                     .disabled(services == nil)
                 Button("Erase All Data", role: .destructive) { services?.eraseAllData() }
                     .disabled(services == nil)
+                Divider()
+                Button("Advance Logical Day") { services?.debugAdvanceLogicalDay() }
+                    .keyboardShortcut("d", modifiers: [.command, .option])
+                    .disabled(services == nil)
             }
         #endif
     }

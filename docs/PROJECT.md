@@ -183,7 +183,11 @@ Examples that must parse:
 - Rescheduling sets the new `dueDay`, keeps time, and **clears subtask completion**.
 - Repeating overdue tasks: default "Today" moves the *current* occurrence; it doesn't skip the series.
 - `lastRolloverCheckDay` is per-device (UserDefaults), so each device can prompt. Once tasks are rescheduled on one device, the others see nothing overdue and won't prompt.
-- Settings: enable/disable, day-end hour, default action.
+- Settings: enable/disable, day-end hour, default action (Today / Tomorrow / Leave), all synced.
+- Implementation: `RolloverService` (DaylineCore) + `RolloverSheet`. Checked on launch, on becoming active, when the
+  logical day ticks over while open, and after sync imports; an open sheet drops tasks another device rescheduled and
+  closes when none are left. "No Date" clears the whole schedule (D25); "Leave as is" is the only choice that keeps
+  subtask checks. Debug builds: Debug → Advance Logical Day (⌥⌘D) shifts the app clock (`AppClock`) a day.
 
 ### 5.7 Agenda (D12, D13)
 - Views: **List** (chronological, grouped by day), **Day**, **3-Day**, **Week**, **Month**. Persist last-used view.

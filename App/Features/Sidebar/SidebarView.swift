@@ -124,6 +124,7 @@ struct SidebarView: View {
                         Menu("Debug", systemImage: "ladybug") {
                             Button("Seed Sample Data") { services.seedSampleData() }
                             Button("Erase All Data", role: .destructive) { services.eraseAllData() }
+                            Button("Advance Logical Day") { services.debugAdvanceLogicalDay() }
                         }
                     }
                 #endif

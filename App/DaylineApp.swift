@@ -40,6 +40,8 @@ struct DaylineApp: App {
         syncMonitor.onRemoteChanges = {
             services.dedupe()
             appState.refreshToday()
+            // Another device may have rescheduled the overdue tasks, or new ones arrived.
+            services.checkRollover()
             WidgetCenter.shared.reloadAllTimelines()
             NotificationCenter.default.post(name: .daylineRemoteChangesMerged, object: nil)
         }

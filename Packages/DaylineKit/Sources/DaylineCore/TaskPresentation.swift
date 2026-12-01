@@ -12,6 +12,10 @@ public struct DaylineSettings: Equatable, Sendable {
     public var resetSubtasksOnRepeat = true
     /// When the logical day ends (D11).
     public var dayEndsAtHour = LogicalDay.defaultDayEndsAtHour
+    /// Offer to reschedule overdue tasks on the first open of a new logical day (§5.6).
+    public var rolloverEnabled = true
+    /// The rollover sheet's default choice for each task.
+    public var rolloverDefault = RolloverDefault.today
 
     public init() {}
 }

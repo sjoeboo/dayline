@@ -16,7 +16,8 @@ public final class SyncedSettingsStore {
     public static let syncedKeys: Set<String> = [
         SettingsKey.appearance, SettingsKey.accentColorHex, SettingsKey.dayEndsAtHour, SettingsKey.showCompleted,
         SettingsKey.autoCompleteParent, SettingsKey.resetSubtasksOnRepeat, SettingsKey.weekStart,
-        SettingsKey.defaultReminderOffsets, SettingsKey.defaultDuration,
+        SettingsKey.defaultReminderOffsets, SettingsKey.defaultDuration, SettingsKey.rolloverEnabled,
+        SettingsKey.rolloverDefault,
     ]
 
     public let local: KeyValueStoring
@@ -78,10 +79,14 @@ public enum SettingsKey {
     public static let weekStart = "weekStart"
     public static let defaultReminderOffsets = "defaultReminderOffsets"
     public static let defaultDuration = "defaultDuration"
+    public static let rolloverEnabled = "rolloverEnabled"
+    public static let rolloverDefault = "rolloverDefault"
     // Device-local
     public static let iCloudSyncEnabled = "iCloudSyncEnabled"
     public static let sidebarArchivedExpanded = "sidebarArchivedExpanded"
     public static let hiddenCalendarIDs = "hiddenCalendarIDs"
+    /// `yyyy-MM-dd` of the last logical day this device checked for rollover (§5.6).
+    public static let lastRolloverCheckDay = "lastRolloverCheckDay"
 }
 
 /// A dictionary-backed store for tests and previews.

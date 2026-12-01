@@ -26,9 +26,25 @@ struct RootView: View {
         .focusedSceneValue(\.appServices, services)
         .focusedSceneValue(\.appState, appState)
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { appState.refreshToday() }
+            if phase == .active {
+                appState.refreshToday()
+                services.checkRollover()
+            }
+        }
+        // The logical day ticked over while the app was open.
+        .onChange(of: appState.today) {
+            if scenePhase == .active { services.checkRollover() }
+        }
+        .task { services.checkRollover() }
+        .sheet(isPresented: isRolloverPresented) {
+            if let ids = appState.rolloverTaskIDs { RolloverSheet(taskIDs: ids) }
         }
         .onChange(of: appState.selection) { appState.selectedTaskID = nil }
+    }
+
+    /// Closed only by the sheet's own buttons (it disables swipe-to-dismiss).
+    private var isRolloverPresented: Binding<Bool> {
+        Binding(get: { appState.rolloverTaskIDs != nil }, set: { if !$0 { appState.rolloverTaskIDs = nil } })
     }
 }
 

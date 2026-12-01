@@ -62,6 +62,12 @@ final class SettingsStore {
             settings.resetSubtasksOnRepeat = value
         }
         if let value = store.object(forKey: SettingsKey.dayEndsAtHour) as? Int { settings.dayEndsAtHour = value }
+        if let value = store.object(forKey: SettingsKey.rolloverEnabled) as? Bool { settings.rolloverEnabled = value }
+        if let raw = store.object(forKey: SettingsKey.rolloverDefault) as? String,
+            let value = RolloverDefault(rawValue: raw)
+        {
+            settings.rolloverDefault = value
+        }
         self.settings = settings
     }
 
@@ -71,6 +77,8 @@ final class SettingsStore {
         store.set(settings.autoCompleteParentWhenSubtasksDone, forKey: SettingsKey.autoCompleteParent)
         store.set(settings.resetSubtasksOnRepeat, forKey: SettingsKey.resetSubtasksOnRepeat)
         store.set(settings.dayEndsAtHour, forKey: SettingsKey.dayEndsAtHour)
+        store.set(settings.rolloverEnabled, forKey: SettingsKey.rolloverEnabled)
+        store.set(settings.rolloverDefault.rawValue, forKey: SettingsKey.rolloverDefault)
     }
 }
 

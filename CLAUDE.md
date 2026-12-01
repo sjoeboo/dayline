@@ -128,4 +128,7 @@ xcrun simctl io booted screenshot shot.png
 - Organization (prompt 09): colors go through `Color(dayline:)` (palette key or `#RRGGBB`, light/dark aware); never
   `Color(hex:)` for folder/list/tag colors. Names: `NameNormalization` in `DaylineParsing` (D27). Management actions
   live in `AppServices+Organization.swift`; the editor sheet is `OrganizationEditor` via `AppState.organizationEditor`.
+- Clock: app-layer code reads `AppClock.now()` (via `AppState.now()`), never `Date()`, so DEBUG "Advance Logical Day"
+  moves everything. Rollover (prompt 11): `RolloverService` + `AppServices.checkRollover()`; the last check day is
+  device-local (`SettingsKey.lastRolloverCheckDay`).
 - On iOS don't add a `primaryAction` to `contextMenu(forSelectionType:)`: it swallows the tap that selects a row.

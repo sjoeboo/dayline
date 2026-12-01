@@ -48,16 +48,22 @@ final class AppState {
     var isSearchPresented = false
 
     private(set) var today: LocalDay
+    /// Overdue tasks offered in the rollover sheet; non-nil presents it (§5.6).
+    var rolloverTaskIDs: [UUID]?
 
     var calendar: Calendar { .autoupdatingCurrent }
+
+    /// The app's clock (`AppClock`). Everything in the app layer that needs "now" reads this.
+    func now() -> Date { AppClock.now() }
 
     var dayEndsAtHour: Int {
         UserDefaults.standard.object(forKey: SettingsKey.dayEndsAtHour) as? Int ?? LogicalDay.defaultDayEndsAtHour
     }
 
     /// What the parser needs from the clock and preferences, read now (typed dates in the schedule picker).
-    func parserContext(now: Date = Date()) -> ParserContext {
-        ParserContext(now: now, calendar: calendar, locale: .autoupdatingCurrent, dayEndsAtHour: dayEndsAtHour)
+    func parserContext(now: Date? = nil) -> ParserContext {
+        ParserContext(
+            now: now ?? self.now(), calendar: calendar, locale: .autoupdatingCurrent, dayEndsAtHour: dayEndsAtHour)
     }
 
     @ObservationIgnored private var ticker: Task<Void, Never>?
@@ -65,7 +71,7 @@ final class AppState {
 
     init() {
         today = LogicalDay.today(
-            now: Date(), calendar: .autoupdatingCurrent,
+            now: AppClock.now(), calendar: .autoupdatingCurrent,
             dayEndsAtHour: UserDefaults.standard.object(forKey: SettingsKey.dayEndsAtHour) as? Int
                 ?? LogicalDay.defaultDayEndsAtHour)
         observeTimeChanges()
@@ -74,17 +80,18 @@ final class AppState {
 
     /// Recomputes `today` and re-arms the rollover timer.
     func refreshToday() {
-        let current = LogicalDay.today(now: Date(), calendar: calendar, dayEndsAtHour: dayEndsAtHour)
+        let current = LogicalDay.today(now: now(), calendar: calendar, dayEndsAtHour: dayEndsAtHour)
         if current != today { today = current }
         scheduleTicker()
     }
 
     private func scheduleTicker() {
         ticker?.cancel()
-        let boundary = RolloverClock.nextBoundary(after: Date(), calendar: calendar, dayEndsAtHour: dayEndsAtHour)
+        let now = now()
+        let boundary = RolloverClock.nextBoundary(after: now, calendar: calendar, dayEndsAtHour: dayEndsAtHour)
         ticker = Task { [weak self] in
             // Sleep can overshoot while the device is asleep; the notifications below catch that case.
-            try? await Task.sleep(for: .seconds(max(1, boundary.timeIntervalSinceNow + 1)))
+            try? await Task.sleep(for: .seconds(max(1, boundary.timeIntervalSince(now) + 1)))
             guard !Task.isCancelled else { return }
             self?.refreshToday()
         }
@@ -119,4 +126,20 @@ enum OrganizationEditRequest: Identifiable, Hashable {
     case tag(UUID)
 
     var id: Self { self }
+}
+
+/// The app's clock: `Date()`, shifted in DEBUG by "Advance Logical Day" so rollover can be tested on demand.
+/// Nonisolated so repositories' `now` closures can read it.
+enum AppClock {
+    #if DEBUG
+        nonisolated(unsafe) static var offset: TimeInterval = 0
+    #endif
+
+    static func now() -> Date {
+        #if DEBUG
+            Date().addingTimeInterval(offset)
+        #else
+            Date()
+        #endif
+    }
 }

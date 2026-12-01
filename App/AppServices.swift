@@ -17,13 +17,16 @@ final class AppServices {
     @ObservationIgnored let appState: AppState
     @ObservationIgnored private let logger = Logger(subsystem: "dev.dayline.Dayline", category: "Actions")
 
+    @ObservationIgnored let settings: () -> DaylineSettings
+
     init(context: ModelContext, appState: AppState, settings: SettingsStore) {
         self.context = context
         self.appState = appState
+        self.settings = { settings.settings }
         tasks = TaskRepository(
-            context: context, now: Date.init, recurrence: SettingsAwareRecurrenceAdvancer(settings: settings),
+            context: context, now: AppClock.now, recurrence: SettingsAwareRecurrenceAdvancer(settings: settings),
             settings: { settings.settings })
-        organization = OrganizationRepository(context: context, now: Date.init)
+        organization = OrganizationRepository(context: context, now: AppClock.now)
     }
 
     /// Runs a write and logs failures; a failed save shouldn't crash the UI.
@@ -134,10 +137,44 @@ final class AppServices {
         perform("Reorder") { try tasks.reorder(task, to: index, in: visible) }
     }
 
+    // MARK: - Rollover (§5.6, D11)
+
+    /// Presents the rollover sheet if this device hasn't checked today and tasks are overdue. Called when the app
+    /// becomes active, when the logical day changes, and after sync imports.
+    func checkRollover() {
+        let rollover = RolloverService(context: context, now: appState.now)
+        if let shown = appState.rolloverTaskIDs {
+            // Already open: drop tasks another device dealt with; close if none are left.
+            let still = Set(((try? rollover.overdue(today: appState.today)) ?? []).map(\.id))
+            let remaining = shown.filter(still.contains)
+            appState.rolloverTaskIDs = remaining.isEmpty ? nil : remaining
+            return
+        }
+        let lastCheck = (UserDefaults.standard.string(forKey: SettingsKey.lastRolloverCheckDay)).flatMap(LocalDay.init)
+        let pending =
+            (try? rollover.pendingRollover(
+                now: appState.now(), calendar: appState.calendar, settings: settings(), lastCheckDay: lastCheck)) ?? []
+        if !pending.isEmpty { appState.rolloverTaskIDs = pending.map(\.id) }
+    }
+
+    /// "Reschedule": applies the choices and records today's check.
+    func applyRollover(_ decisions: [UUID: RolloverAction]) {
+        perform("Rollover") {
+            try RolloverService(context: context, now: appState.now).apply(decisions, today: appState.today)
+        }
+        finishRollover()
+    }
+
+    /// "Not now" (or after applying): don't ask again until the next logical day.
+    func finishRollover() {
+        UserDefaults.standard.set(appState.today.string, forKey: SettingsKey.lastRolloverCheckDay)
+        appState.rolloverTaskIDs = nil
+    }
+
     /// Merges duplicate folders, lists, tags and dismissed events (D28).
     func dedupe() {
         perform("Dedupe") {
-            let report = try DedupeService(context: context, now: Date.init).run()
+            let report = try DedupeService(context: context, now: AppClock.now).run()
             if report.total > 0 { logger.info("Merged \(report.total, privacy: .public) duplicates") }
         }
     }
@@ -175,6 +212,13 @@ final class AppServices {
     #if DEBUG
         func seedSampleData() {
             perform("Seed") { try PreviewData.seed(context, now: Date(), calendar: .autoupdatingCurrent) }
+        }
+
+        /// Moves the app clock a day forward and checks for rollover, as if the day just ended.
+        func debugAdvanceLogicalDay() {
+            AppClock.offset += 24 * 60 * 60
+            appState.refreshToday()
+            checkRollover()
         }
 
         func eraseAllData() {

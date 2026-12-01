@@ -6,6 +6,10 @@ struct SettingsView: View {
     var body: some View {
         #if os(macOS)
             TabView {
+                Tab("Tasks", systemImage: "checklist") {
+                    Form { RolloverSettingsSection() }
+                        .formStyle(.grouped)
+                }
                 Tab("Sync & Privacy", systemImage: "icloud") {
                     Form { SyncSettingsSection() }
                         .formStyle(.grouped)
@@ -14,10 +18,54 @@ struct SettingsView: View {
             .frame(width: 520, height: 460)
         #else
             NavigationStack {
-                Form { SyncSettingsSection() }
-                    .navigationTitle("Settings")
+                Form {
+                    RolloverSettingsSection()
+                    SyncSettingsSection()
+                }
+                .navigationTitle("Settings")
             }
         #endif
+    }
+}
+
+/// End-of-day rollover (§5.6): on/off, when the day ends, and the sheet's default choice.
+struct RolloverSettingsSection: View {
+    @Environment(SettingsStore.self) private var store
+    @Environment(AppState.self) private var appState
+
+    var body: some View {
+        @Bindable var store = store
+        Section {
+            Toggle("Offer to Reschedule Overdue Tasks", isOn: $store.settings.rolloverEnabled)
+            Stepper(value: dayEndsAtHour, in: 0...12) {
+                LabeledContent("Day Ends At", value: hourText(store.settings.dayEndsAtHour))
+            }
+            Picker("Default Choice", selection: $store.settings.rolloverDefault) {
+                Text("Today").tag(RolloverDefault.today)
+                Text("Tomorrow").tag(RolloverDefault.tomorrow)
+                Text("Leave As Is").tag(RolloverDefault.leave)
+            }
+            .disabled(!store.settings.rolloverEnabled)
+        } header: {
+            Text("End of Day")
+        } footer: {
+            Text("After the day ends, the first time you open Dayline it lists unfinished tasks so you can move them.")
+        }
+    }
+
+    /// Writes through the store and moves the logical day at once.
+    private var dayEndsAtHour: Binding<Int> {
+        Binding(
+            get: { store.settings.dayEndsAtHour },
+            set: {
+                store.settings.dayEndsAtHour = $0
+                appState.refreshToday()
+            })
+    }
+
+    private func hourText(_ hour: Int) -> String {
+        let date = Calendar.current.date(from: DateComponents(hour: hour)) ?? .now
+        return date.formatted(date: .omitted, time: .shortened)
     }
 }
 
