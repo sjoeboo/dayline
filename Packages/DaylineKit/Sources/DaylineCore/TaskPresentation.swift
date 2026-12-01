@@ -16,6 +16,8 @@ public struct DaylineSettings: Equatable, Sendable {
     public var rolloverEnabled = true
     /// The rollover sheet's default choice for each task.
     public var rolloverDefault = RolloverDefault.today
+    /// Agenda length of a timed task without a duration (D13).
+    public var defaultDuration = 30
 
     public init() {}
 }

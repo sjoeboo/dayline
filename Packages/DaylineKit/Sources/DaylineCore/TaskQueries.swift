@@ -111,6 +111,9 @@ extension TaskQueries {
             includeCompleted ? anyTasks(inListWithID: id) : tasks(inListWithID: id)
         case .tag(let id):
             includeCompleted ? anyTasks(taggedWithID: id) : tasks(taggedWithID: id)
+        case .agenda:
+            // The agenda fetches by date range (`agenda(from:to:)`); as a plain list it's Today.
+            self.today(today)
         }
     }
 

@@ -63,6 +63,7 @@ final class SettingsStore {
         }
         if let value = store.object(forKey: SettingsKey.dayEndsAtHour) as? Int { settings.dayEndsAtHour = value }
         if let value = store.object(forKey: SettingsKey.rolloverEnabled) as? Bool { settings.rolloverEnabled = value }
+        if let value = store.object(forKey: SettingsKey.defaultDuration) as? Int { settings.defaultDuration = value }
         if let raw = store.object(forKey: SettingsKey.rolloverDefault) as? String,
             let value = RolloverDefault(rawValue: raw)
         {
@@ -79,6 +80,7 @@ final class SettingsStore {
         store.set(settings.dayEndsAtHour, forKey: SettingsKey.dayEndsAtHour)
         store.set(settings.rolloverEnabled, forKey: SettingsKey.rolloverEnabled)
         store.set(settings.rolloverDefault.rawValue, forKey: SettingsKey.rolloverDefault)
+        store.set(settings.defaultDuration, forKey: SettingsKey.defaultDuration)
     }
 }
 

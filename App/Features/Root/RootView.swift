@@ -9,17 +9,30 @@ struct RootView: View {
 
     var body: some View {
         @Bindable var appState = appState
-        NavigationSplitView {
-            SidebarView()
-        } content: {
-            if let selection = appState.selection {
-                TaskListView(selection: selection)
+        Group {
+            if appState.selection == .agenda {
+                // The agenda needs the width: sidebar + agenda, with task details in an inspector.
+                NavigationSplitView {
+                    SidebarView()
+                } detail: {
+                    NavigationStack { AgendaView() }
+                        .inspector(isPresented: isInspectingTask) { TaskDetailColumn() }
+                }
             } else {
-                ContentUnavailableView(
-                    "No List Selected", systemImage: "sidebar.left", description: Text("Choose a list in the sidebar."))
+                NavigationSplitView {
+                    SidebarView()
+                } content: {
+                    if let selection = appState.selection {
+                        TaskListView(selection: selection)
+                    } else {
+                        ContentUnavailableView(
+                            "No List Selected", systemImage: "sidebar.left",
+                            description: Text("Choose a list in the sidebar."))
+                    }
+                } detail: {
+                    TaskDetailColumn()
+                }
             }
-        } detail: {
-            TaskDetailColumn()
         }
         .sheet(isPresented: $appState.isQuickAddPresented) { QuickAddSheet() }
         .sheet(item: $appState.organizationEditor) { OrganizationEditor(request: $0) }
@@ -40,6 +53,10 @@ struct RootView: View {
             if let ids = appState.rolloverTaskIDs { RolloverSheet(taskIDs: ids) }
         }
         .onChange(of: appState.selection) { appState.selectedTaskID = nil }
+    }
+
+    private var isInspectingTask: Binding<Bool> {
+        Binding(get: { appState.selectedTaskID != nil }, set: { if !$0 { appState.selectedTaskIDs = [] } })
     }
 
     /// Closed only by the sheet's own buttons (it disables swipe-to-dismiss).

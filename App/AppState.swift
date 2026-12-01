@@ -48,6 +48,11 @@ final class AppState {
     var isSearchPresented = false
 
     private(set) var today: LocalDay
+    /// The agenda's view mode, remembered on this device (§5.7).
+    var agendaMode: AgendaMode = AgendaMode(rawValue: UserDefaults.standard.string(forKey: "agendaMode") ?? "") ?? .week
+    {
+        didSet { UserDefaults.standard.set(agendaMode.rawValue, forKey: "agendaMode") }
+    }
     /// Overdue tasks offered in the rollover sheet; non-nil presents it (§5.6).
     var rolloverTaskIDs: [UUID]?
 

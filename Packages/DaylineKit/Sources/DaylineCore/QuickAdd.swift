@@ -281,6 +281,8 @@ public struct QuickAddPlan: Equatable, Sendable {
         } else if !ignored.contains(.day), let day = placement.dueDay {
             dueDay = day
             dayFromContext = true
+            // A clicked agenda slot brings its time, unless the text names one.
+            if dueTime == nil, let minute = placement.dueMinute { dueTime = TimeOfDay(minutes: minute) }
         } else {
             dueDay = nil
             dayFromContext = false

@@ -70,6 +70,7 @@ struct TaskListView: View {
         case .smart(let smart): smart.title
         case .list(let id): services.list(withID: id).map { NameIcon.split($0.name).title } ?? "List"
         case .tag(let id): services.tag(withID: id).map { "@\($0.name)" } ?? "Tag"
+        case .agenda: "Agenda"
         }
     }
 }
@@ -302,6 +303,8 @@ private struct TaskListContent: View {
             case .tag:
                 ContentUnavailableView(
                     "No Tasks with This Tag", systemImage: "tag", description: Text("Tag a task to see it here."))
+            case .agenda:
+                EmptyView()
             }
         }
     }

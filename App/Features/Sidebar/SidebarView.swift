@@ -33,6 +33,8 @@ struct SidebarView: View {
                     SmartListRow(smart: smart, today: appState.today)
                         .tag(SidebarSelection.smart(smart))
                 }
+                Label("Agenda", systemImage: "calendar.day.timeline.left")
+                    .tag(SidebarSelection.agenda)
             }
             if !folders.isEmpty {
                 Section("Folders") {

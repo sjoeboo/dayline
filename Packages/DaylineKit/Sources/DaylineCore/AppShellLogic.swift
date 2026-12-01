@@ -7,17 +7,20 @@ public struct NewTaskPlacement: Equatable, Sendable {
     public var listID: UUID?
     public var tagID: UUID?
     public var dueDay: LocalDay?
+    /// A time to go with `dueDay` (an empty agenda slot was clicked).
+    public var dueMinute: Int?
 
-    public init(listID: UUID? = nil, tagID: UUID? = nil, dueDay: LocalDay? = nil) {
+    public init(listID: UUID? = nil, tagID: UUID? = nil, dueDay: LocalDay? = nil, dueMinute: Int? = nil) {
         self.listID = listID
         self.tagID = tagID
         self.dueDay = dueDay
+        self.dueMinute = dueMinute
     }
 
     /// Today → due today; Upcoming → due tomorrow; a list or tag → in it; everything else → the Inbox.
     public static func `for`(_ selection: SidebarSelection?, today: LocalDay) -> NewTaskPlacement {
         switch selection {
-        case .smart(.today): NewTaskPlacement(dueDay: today)
+        case .smart(.today), .agenda: NewTaskPlacement(dueDay: today)
         case .smart(.upcoming): NewTaskPlacement(dueDay: today.adding(days: 1))
         case .list(let id): NewTaskPlacement(listID: id)
         case .tag(let id): NewTaskPlacement(tagID: id)

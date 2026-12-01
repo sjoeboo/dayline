@@ -137,6 +137,14 @@ final class AppServices {
         perform("Reorder") { try tasks.reorder(task, to: index, in: visible) }
     }
 
+    /// Agenda drag, resize and drop (§5.7). A nil minute makes the task all-day.
+    func place(_ task: TodoTask, on day: LocalDay, minute: Int?, durationMinutes: Int?) {
+        perform("Place task") {
+            try tasks.place(
+                task, on: day, at: minute.flatMap { TimeOfDay(minutes: $0) }, durationMinutes: durationMinutes)
+        }
+    }
+
     // MARK: - Calendar events (D12)
 
     func dismiss(_ event: AgendaEvent) {

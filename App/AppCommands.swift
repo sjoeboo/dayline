@@ -1,3 +1,4 @@
+import DaylineCore
 import SwiftUI
 
 /// The focused window's state and services, for the menu bar (and the iPad keyboard shortcut overlay).
@@ -16,6 +17,17 @@ struct AppCommands: Commands {
             Button("New Task") { appState?.isQuickAddPresented = true }
                 .keyboardShortcut("n")
                 .disabled(appState == nil)
+        }
+        CommandGroup(before: .toolbar) {
+            ForEach(Array(AgendaMode.allCases.enumerated()), id: \.element) { index, mode in
+                Button("Agenda: \(mode.title)") {
+                    appState?.selection = .agenda
+                    appState?.agendaMode = mode
+                }
+                .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")), modifiers: .command)
+                .disabled(appState == nil)
+            }
+            Divider()
         }
         CommandMenu("Task") {
             Button("Schedule…") {

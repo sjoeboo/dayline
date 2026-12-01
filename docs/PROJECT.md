@@ -196,6 +196,10 @@ Examples that must parse:
 - Complete a task in place (checkbox on the block/row). Dismiss an event in place (dims it, then hides it if "hide dismissed" is on) → `DismissedEvent`.
 - Drag a timed task to reschedule; drag the bottom edge to change duration (day/3-day/week). Snap to 15 min.
 - Calendar selection in Settings → Calendars: grouped by source (iCloud, Google, Exchange…), per-calendar toggle with that calendar's color. Selection is stored per device.
+- Implementation (prompt 13): sidebar → Agenda; mode remembered per device; ⌘1–⌘5. Merge, column-packing layout,
+  ranges and drag math are pure (`Agenda.swift`, 30+ tests) and run off the main actor. The agenda gets the full width
+  (sidebar + agenda), with the task editor in an inspector. Clicking an empty slot opens Quick Add with that day and
+  half-hour. Not built yet: the Unscheduled drawer and dragging between weeks (a drag moves within the visible days).
 - Implementation (prompt 12): `CalendarService` wraps `EKEventStore` behind `EventSource` (tests use a fake). Full read
   access is requested the first time Agenda or Settings → Calendars opens. The device stores *hidden* calendar IDs, so
   new calendars show by default. Dismissals are `DismissedEvent(externalID, occurrenceDay)`: `eventIdentifier`

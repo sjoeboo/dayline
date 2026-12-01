@@ -36,6 +36,8 @@ public enum SidebarSelection: Hashable, Codable, Sendable {
     case smart(SmartList)
     case list(UUID)
     case tag(UUID)
+    /// The agenda (§5.7): tasks and calendar events by day.
+    case agenda
 }
 
 /// `dayline://` URLs, used by widgets, notifications and Shortcuts.

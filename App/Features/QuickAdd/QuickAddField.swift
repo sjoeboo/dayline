@@ -266,8 +266,15 @@ private struct QuickAddEditor: View {
                 ParseChip(title: "@\(name)", symbol: "tag", tint: .secondary, isDefault: true) { ignored.insert(.tag) }
             }
             if plan.dayFromContext, let day = plan.dueDay {
+                let dayText = DueText.day(day, today: appState.today, calendar: appState.calendar)
+                let timeText =
+                    placement.dueMinute == nil
+                    ? nil
+                    : plan.dueTime.map {
+                        DueText.time($0, on: day, calendar: appState.calendar)
+                    }
                 ParseChip(
-                    title: DueText.day(day, today: appState.today, calendar: appState.calendar), symbol: "calendar",
+                    title: [dayText, timeText].compactMap { $0 }.joined(separator: ", "), symbol: "calendar",
                     tint: .secondary, isDefault: true
                 ) { ignored.insert(.day) }
             }
