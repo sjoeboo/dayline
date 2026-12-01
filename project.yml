@@ -31,6 +31,7 @@ targets:
     supportedDestinations: [iOS, macOS]
     sources:
       - App
+      - Shared
       - path: LICENSE
         buildPhase: resources
     dependencies:
@@ -71,6 +72,7 @@ targets:
     supportedDestinations: [iOS, macOS]
     sources:
       - Widgets
+      - Shared
     dependencies:
       - package: DaylineKit
         product: DaylineKit
@@ -80,6 +82,7 @@ targets:
       path: Widgets/Info.plist
       properties:
         CFBundleDisplayName: Dayline Widgets
+        DaylineAppGroup: $(DAYLINE_APP_GROUP)
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     settings:

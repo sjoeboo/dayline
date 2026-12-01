@@ -143,4 +143,7 @@ xcrun simctl io booted screenshot shot.png
   Simulator gotcha: preferences survive `simctl uninstall` (cfprefsd caches them); UI tests override keys with launch
   arguments (`-lastRolloverCheckDay ""`). Sheets driven by `AppState` use `$appState.…` projections, not hand-built
   `Binding(get:)`, so Observation tracks them.
+- Widgets/intents (prompt 16): code both targets compile is in `Shared/` (`SharedStore`, `Intents.swift`, colour and
+  due-text helpers). The widget reads the app-group store and the settings copy in the app-group defaults (D31); pure
+  shaping is `WidgetData` in `DaylineCore`. Only signed builds have the app group, so test widgets with a signed build.
 - On iOS don't add a `primaryAction` to `contextMenu(forSelectionType:)`: it swallows the tap that selects a row.

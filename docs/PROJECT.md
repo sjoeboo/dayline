@@ -50,6 +50,7 @@
 | D28 | Sync hardening | CloudKit container passed explicitly; unsigned builds (`DAYLINE_CLOUDKIT_ENABLED = NO`) never touch CloudKit. `SyncMonitor` shows status from mirroring events + account status. `DedupeService` merges same-named folders/tags, same-named lists in the same folder, and duplicate dismissed events on launch and after each import; survivor = oldest `createdAt`, ties (and tags) by smallest UUID, so every device agrees. Synced prefs: `SyncedSettingsStore` (iCloud KVS + `UserDefaults` copy). Device "iCloud Sync" switch applies on relaunch | docs/SYNC.md |
 | D29 | Reminders | Planner/diff/scheduler split; soonest 60 requests; snoozes are one-off requests outside the plan; permission asked on the first reminder-producing edit | §5.9 |
 | D30 | Settings | `DaylineSettings` holds every preference; `SettingsRegistry` decides synced vs device; `SettingsStore` writes only changed keys. Default list applies where the view implies none (not Inbox). Reset Local Data is disabled while iCloud Sync is on (it would delete everywhere). Acknowledgements come from `scripts/acknowledgements.sh` (none today) | §5.12 |
+| D31 | Widgets | The widget opens the same SwiftData store in the app group, local-only (CloudKit stays in the app). Settings reach it through a copy of `DaylineSettings.values()` the app mirrors into the app-group defaults. Timelines refresh at the next logical-day boundary and on app saves (debounced 1 s). Widget/intent code shared by both targets lives in `Shared/` | §5.10 |
 | D24 | Notes Markdown | Own block reader (`MarkdownReader`: headings, lists, `[ ]` items, code, quotes, rules) + `AttributedString(markdown:)` for inline styles and links. No package | `swift-markdown-ui` is in maintenance mode; Apple `swift-markdown` brings cmark-gfm and still needs a renderer. Notes are short; a tested 150-line reader is the smaller risk |
 
 ## 3. Architecture
@@ -234,6 +235,10 @@ Examples that must parse:
 ### 5.10 Widgets & App Intents
 - Widgets: Today (small/medium/large), Upcoming (medium/large). Interactive checkbox via App Intent.
 - App Intents: Add Task (with NL string), Complete Task, Open List, Get Today's Tasks. Exposed as App Shortcuts ("Add a task in Dayline").
+- Both widgets are configurable (`TaskWidgetConfiguration`): all tasks, one list or one tag. Today also offers the
+  accessory families on iOS (Lock Screen). Rows show priority-coloured checkboxes, overdue dates in red, times, and the
+  list colour dot when that setting is on; the accent comes from settings. Entries come from `WidgetData` (package,
+  tested); completion runs `CompleteTaskIntent` in the widget process, so repeats advance as in the app (D31).
 
 ### 5.11 Import / export
 - Export: full JSON (versioned schema, includes everything) via share sheet / save panel.

@@ -57,6 +57,13 @@ final class SettingsStore {
         isLoading = true
         defer { isLoading = false }
         settings = DaylineSettings(values: store.object(forKey:))
+        mirrorToAppGroup()
+    }
+
+    /// The widget extension can't read the app's defaults; it reads this copy in the app group (D31).
+    private func mirrorToAppGroup() {
+        guard let group = SharedStore.groupDefaults else { return }
+        for (key, value) in settings.values() { group.set(value, forKey: key) }
     }
 
     /// Writes only what changed, so an iCloud update for one key doesn't echo every key back.
@@ -66,6 +73,7 @@ final class SettingsStore {
         for (key, value) in settings.values() where !Self.equal(old[key], value) {
             store.set(value, forKey: key)
         }
+        mirrorToAppGroup()
         onChange()
     }
 

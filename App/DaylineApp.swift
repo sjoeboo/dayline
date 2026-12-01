@@ -14,6 +14,7 @@ struct DaylineApp: App {
     @State private var syncMonitor: SyncMonitor
     @State private var calendarService = CalendarService()
     @State private var notifications: NotificationScheduler
+    private let widgetReloader: WidgetReloader
 
     init() {
         // nil when the build has no iCloud entitlements (NoSigning.xcconfig): never touch CloudKit then.
@@ -29,6 +30,8 @@ struct DaylineApp: App {
         let services = AppServices(context: container.mainContext, appState: appState, settings: settings)
         let syncMonitor = SyncMonitor(isCloudBacked: storage == .cloudKit, containerIdentifier: iCloudContainer)
         self.container = container
+        SharedStore.register(container)
+        widgetReloader = WidgetReloader(context: container.mainContext)
         _appState = State(initialValue: appState)
         _settings = State(initialValue: settings)
         _services = State(initialValue: services)
