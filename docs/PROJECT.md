@@ -196,6 +196,12 @@ Examples that must parse:
 - Complete a task in place (checkbox on the block/row). Dismiss an event in place (dims it, then hides it if "hide dismissed" is on) → `DismissedEvent`.
 - Drag a timed task to reschedule; drag the bottom edge to change duration (day/3-day/week). Snap to 15 min.
 - Calendar selection in Settings → Calendars: grouped by source (iCloud, Google, Exchange…), per-calendar toggle with that calendar's color. Selection is stored per device.
+- Implementation (prompt 12): `CalendarService` wraps `EKEventStore` behind `EventSource` (tests use a fake). Full read
+  access is requested the first time Agenda or Settings → Calendars opens. The device stores *hidden* calendar IDs, so
+  new calendars show by default. Dismissals are `DismissedEvent(externalID, occurrenceDay)`: `eventIdentifier`
+  differs per device and repeating events share IDs, so the server's `calendarItemExternalIdentifier` plus the
+  occurrence day identifies one occurrence everywhere. `EventKitReadOnlyTests` fails the build on any EventKit write
+  API. Verified: a dismissal on the iPhone reached the Mac within a second of the import.
 
 ### 5.8 Organization & appearance
 - Create/edit sheets for folders, lists (icon: leading emoji or an SF Symbol; folder) and tags; palette or custom color (D27).

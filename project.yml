@@ -47,6 +47,7 @@ targets:
         DaylineAppGroup: $(DAYLINE_APP_GROUP)
         DaylineICloudContainer: $(DAYLINE_ICLOUD_CONTAINER)
         DaylineCloudKitEnabled: $(DAYLINE_CLOUDKIT_ENABLED)
+        NSCalendarsFullAccessUsageDescription: "Dayline shows your calendar events next to your tasks. It only reads them and never changes your calendars." 
         CFBundleURLTypes:
           - CFBundleURLName: $(DAYLINE_BUNDLE_ID)
             CFBundleURLSchemes: [dayline]

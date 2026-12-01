@@ -22,5 +22,7 @@
 	<array>
 		<string>$(DAYLINE_APP_GROUP)</string>
 	</array>
+	<key>com.apple.security.personal-information.calendars</key>
+	<true/>
 </dict>
 </plist>

@@ -137,6 +137,16 @@ final class AppServices {
         perform("Reorder") { try tasks.reorder(task, to: index, in: visible) }
     }
 
+    // MARK: - Calendar events (D12)
+
+    func dismiss(_ event: AgendaEvent) {
+        perform("Dismiss event") { try DismissService(context: context, now: AppClock.now).dismiss(event.id) }
+    }
+
+    func undismiss(_ event: AgendaEvent) {
+        perform("Restore event") { try DismissService(context: context, now: AppClock.now).undismiss(event.id) }
+    }
+
     // MARK: - Rollover (§5.6, D11)
 
     /// Presents the rollover sheet if this device hasn't checked today and tasks are overdue. Called when the app

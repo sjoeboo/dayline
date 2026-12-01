@@ -12,6 +12,7 @@ struct DaylineApp: App {
     @State private var services: AppServices
     @State private var settings: SettingsStore
     @State private var syncMonitor: SyncMonitor
+    @State private var calendarService = CalendarService()
 
     @AppStorage(SettingsKey.appearance) private var appearance: AppearancePreference = .system
     @AppStorage(SettingsKey.accentColorHex) private var accentColorHex = ""
@@ -73,6 +74,7 @@ struct DaylineApp: App {
                 .environment(services)
                 .environment(settings)
                 .environment(syncMonitor)
+                .environment(calendarService)
                 .preferredColorScheme(appearance.colorScheme)
                 .tint(Color(hex: accentColorHex))
                 .onOpenURL { url in
@@ -89,6 +91,7 @@ struct DaylineApp: App {
                     .environment(services)
                     .environment(settings)
                     .environment(syncMonitor)
+                    .environment(calendarService)
                     .modelContainer(container)
             }
         #endif

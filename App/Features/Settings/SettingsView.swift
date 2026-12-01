@@ -10,6 +10,9 @@ struct SettingsView: View {
                     Form { RolloverSettingsSection() }
                         .formStyle(.grouped)
                 }
+                Tab("Calendars", systemImage: "calendar") {
+                    CalendarsSettingsView()
+                }
                 Tab("Sync & Privacy", systemImage: "icloud") {
                     Form { SyncSettingsSection() }
                         .formStyle(.grouped)
@@ -20,6 +23,13 @@ struct SettingsView: View {
             NavigationStack {
                 Form {
                     RolloverSettingsSection()
+                    Section {
+                        NavigationLink {
+                            CalendarsSettingsView()
+                        } label: {
+                            Label("Calendars", systemImage: "calendar")
+                        }
+                    }
                     SyncSettingsSection()
                 }
                 .navigationTitle("Settings")

@@ -131,4 +131,8 @@ xcrun simctl io booted screenshot shot.png
 - Clock: app-layer code reads `AppClock.now()` (via `AppState.now()`), never `Date()`, so DEBUG "Advance Logical Day"
   moves everything. Rollover (prompt 11): `RolloverService` + `AppServices.checkRollover()`; the last check day is
   device-local (`SettingsKey.lastRolloverCheckDay`).
+- Calendars (prompt 12): read-only EventKit through `CalendarService` (env object). Never call EventKit write APIs;
+  `EventKitReadOnlyTests` scans the sources. Signed Mac builds need the sandbox calendars entitlement (present).
+- `-DaylineProbe` logs at `notice` level: `info` lines aren't reliably persisted, so `log show` can miss them.
+- Don't attach `.sheet` to a `Section` inside a `Form`; present from the form or above (it can dismiss the parent).
 - On iOS don't add a `primaryAction` to `contextMenu(forSelectionType:)`: it swallows the tap that selects a row.

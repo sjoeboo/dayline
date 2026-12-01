@@ -31,6 +31,7 @@ struct PreviewHost<Content: View>: View {
             .environment(services)
             .environment(settings)
             .environment(SyncMonitor(isCloudBacked: false, containerIdentifier: nil))
+            .environment(CalendarService())
             .modelContainer(container)
     }
 }

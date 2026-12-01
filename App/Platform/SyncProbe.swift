@@ -54,7 +54,7 @@
                     logger.error("Unknown probe command \(command, privacy: .public)")
                 }
             }
-            logger.info("Ran \(command, privacy: .public)")
+            logger.notice("Ran \(command, privacy: .public)")
         }
 
         private static func task(titled title: String, _ services: AppServices) -> TodoTask? {
@@ -66,15 +66,18 @@
             let tasks = (try? context.fetch(FetchDescriptor<TodoTask>(sortBy: [SortDescriptor(\.title)]))) ?? []
             let tags = (try? context.fetch(FetchDescriptor<Tag>())) ?? []
             let lists = (try? context.fetch(FetchDescriptor<TaskList>())) ?? []
+            let dismissed = ((try? context.fetch(FetchDescriptor<DismissedEvent>())) ?? [])
+                .map { "\($0.eventExternalID.prefix(12))…@\($0.occurrenceDay)" }.sorted()
             let lines = tasks.map { task in
                 let tagNames = task.orderedTags.map(\.name).joined(separator: ",")
                 return
                     "\(task.title) | list=\(task.list?.name ?? "Inbox") | tags=\(tagNames) | notes=\(task.notesMarkdown)"
             }
-            logger.info(
+            logger.notice(
                 """
                 DUMP(\(reason, privacy: .public)) tasks=\(tasks.count) lists=\(lists.map(\.name).sorted().joined(separator: ","), privacy: .public) \
-                tags=\(tags.map(\.name).sorted().joined(separator: ","), privacy: .public)
+                tags=\(tags.map(\.name).sorted().joined(separator: ","), privacy: .public) \
+                dismissed=\(dismissed.joined(separator: ","), privacy: .public)
                 \(lines.joined(separator: "\n"), privacy: .public)
                 """)
         }
