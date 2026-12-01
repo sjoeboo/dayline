@@ -13,6 +13,12 @@ struct AgendaChip: View {
     @Environment(AppState.self) private var appState
     @Environment(CalendarService.self) private var calendars
     @State private var showsEvent = false
+    /// Measured: overlapping items share a day column, so a chip can be a few dozen points wide.
+    @State private var width: CGFloat = 200
+
+    /// Below this the checkbox would leave the title no room; the chip shows only the title (complete from the
+    /// context menu or the accessibility action instead).
+    private static let checkboxMinWidth: CGFloat = 60
 
     var body: some View {
         switch item.kind {
@@ -24,28 +30,35 @@ struct AgendaChip: View {
     private func taskChip(_ task: AgendaTask) -> some View {
         let tint = Color(dayline: task.listColorHex) ?? .accentColor
         return HStack(alignment: .top, spacing: 4) {
-            Button {
-                services.toggleCompletion([task.id])
-            } label: {
-                Image(systemName: task.isCompleted ? "checkmark.circle.fill" : "circle")
-                    .foregroundStyle(task.isCompleted ? Color.secondary : task.priority.color)
-                    .contentTransition(.symbolEffect(.replace))
+            if width >= Self.checkboxMinWidth {
+                Button {
+                    services.toggleCompletion([task.id])
+                } label: {
+                    Image(systemName: task.isCompleted ? "checkmark.circle.fill" : "circle")
+                        .foregroundStyle(task.isCompleted ? Color.secondary : task.priority.color)
+                        .contentTransition(.symbolEffect(.replace))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(task.isCompleted ? "Mark Incomplete" : "Complete")
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel(task.isCompleted ? "Mark Incomplete" : "Complete")
             VStack(alignment: .leading, spacing: 0) {
                 Text(task.title).lineLimit(compact ? 1 : 3).strikethrough(task.isCompleted)
                 if !compact, let start = item.startMinute {
-                    Text(timeText(start)).font(.caption2).foregroundStyle(.secondary)
+                    // The repeat glyph rides on the time line rather than taking a column from the title.
+                    HStack(spacing: 2) {
+                        Text(timeText(start))
+                        if task.isRepeating { Image(systemName: "repeat").accessibilityHidden(true) }
+                    }
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
                 }
             }
-            if task.isRepeating, !compact {
-                Image(systemName: "repeat").font(.caption2).foregroundStyle(.secondary)
-            }
+            .layoutPriority(1)
             Spacer(minLength: 0)
         }
         .font(.caption)
-        .padding(.horizontal, 4)
+        .padding(.horizontal, width >= Self.checkboxMinWidth ? 4 : 3)
         .padding(.vertical, 2)
         .background(tint.opacity(0.08), in: RoundedRectangle(cornerRadius: 5))
         .overlay(alignment: .leading) { Rectangle().fill(tint).frame(width: 3) }
@@ -53,6 +66,12 @@ struct AgendaChip: View {
         .opacity(task.isCompleted ? 0.55 : 1)
         .contentShape(Rectangle())
         .onTapGesture { appState.selectedTaskID = task.id }
+        .contextMenu { TaskActionsMenu(ids: [task.id]) }
+        .onGeometryChange(for: CGFloat.self) {
+            $0.size.width
+        } action: {
+            width = $0
+        }
         .draggable(TaskDrag.payload(task.id))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(taskLabel(task))

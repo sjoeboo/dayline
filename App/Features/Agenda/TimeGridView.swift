@@ -196,6 +196,19 @@ private struct TimedBlock: View {
     @Environment(AppServices.self) private var services
     @State private var dragOffset: CGSize = .zero
     @State private var resizeDelta: Double = 0
+    @State private var isHovering = false
+
+    /// The handle is always draggable but only drawn where it won't sit on the text: on hover (Mac) or on blocks
+    /// tall enough to have room (touch), and while resizing.
+    private var showsHandle: Bool {
+        if resizeDelta != 0 || isHovering { return true }
+        #if os(iOS)
+            guard let start = item.startMinute, let end = item.endMinute else { return false }
+            return end - start >= 45
+        #else
+            return false
+        #endif
+    }
 
     var body: some View {
         AgendaChip(item: item, compact: false)
@@ -207,6 +220,7 @@ private struct TimedBlock: View {
             .offset(dragOffset)
             .zIndex(dragOffset == .zero && resizeDelta == 0 ? 0 : 1)
             .gesture(moveGesture, isEnabled: isTask)
+            .onHover { isHovering = $0 }
     }
 
     private var isTask: Bool {
@@ -237,7 +251,7 @@ private struct TimedBlock: View {
 
     private var resizeHandle: some View {
         Capsule()
-            .fill(.secondary.opacity(0.6))
+            .fill(.secondary.opacity(showsHandle ? 0.6 : 0))
             .frame(width: 18, height: 4)
             .padding(.vertical, 3)
             .frame(maxWidth: .infinity)

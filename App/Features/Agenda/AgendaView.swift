@@ -83,22 +83,25 @@ struct AgendaView: View {
         return Toggle("Show Dismissed Events", isOn: $settings.settings.showDismissedEvents)
     }
 
-    /// Mac and iPad: segmented views in the middle (a menu if it doesn't fit), paging on the right.
+    /// Mac and iPad: a View menu (showing the current view) plus paging, all on the trailing side. Not a segmented
+    /// control in the middle: that slot is the first thing macOS drops when the window narrows, and then there was
+    /// no way to switch views. Trailing items fold into the » overflow menu instead.
     @ToolbarContentBuilder
     private var regularToolbar: some ToolbarContent {
-        ToolbarItem(placement: .principal) {
-            ViewThatFits {
-                modePicker.pickerStyle(.segmented).labelStyle(.titleOnly).fixedSize()
-                modePicker.pickerStyle(.menu)
-            }
-        }
         ToolbarItemGroup(placement: .primaryAction) {
+            Menu {
+                modePicker.pickerStyle(.inline)
+                Divider()
+                dismissedToggle
+            } label: {
+                Label(mode.title, systemImage: mode.symbolName).labelStyle(.titleAndIcon)
+            }
+            .help("Change view (⌘1–⌘6)")
             Button("Previous", systemImage: "chevron.left") { move(-1) }
             todayButton
             Button("Next", systemImage: "chevron.right") { move(1) }
             jumpButton
         }
-        ToolbarItem(placement: .secondaryAction) { dismissedToggle }
     }
 
     #if os(iOS)

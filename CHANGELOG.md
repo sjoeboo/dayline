@@ -13,6 +13,11 @@ follow [Semantic Versioning](https://semver.org/).
   "Complete a task in Dayline". "Add a task in Dayline" (voice) also answers to "Remind me in Dayline".
 
 ### Fixed
+- Mac and iPad: the agenda's view switcher disappeared when the window was narrow. It's now a View menu next to
+  the paging buttons (it folds into the toolbar's overflow menu instead of vanishing); ⌘1–⌘6 still work.
+- Agenda grid: short tasks sharing a column with another item showed no title. The title now takes priority, the
+  repeat icon moved onto the time line, narrow blocks drop the checkbox (complete from the context menu), and the
+  resize handle only shows on hover (Mac) or on blocks tall enough for it.
 - On the Mac, task titles and subtasks showed a "Title"/"Subtask" label with the text pushed to the right edge.
   Text fields in forms now sit next to their checkbox, left-aligned. Subtask circles use Dayline's accent colour.
 - Long-pressing a list inside a folder showed the folder's menu, so Delete removed the folder. Each row now has its
