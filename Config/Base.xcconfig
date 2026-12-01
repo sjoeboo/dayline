@@ -6,6 +6,10 @@ DAYLINE_APP_GROUP = group.dev.dayline
 DAYLINE_ICLOUD_CONTAINER = iCloud.dev.dayline.Dayline
 DEVELOPMENT_TEAM =
 
+// Whether the build carries the iCloud entitlements. NoSigning.xcconfig sets NO, so unsigned builds never touch
+// CloudKit (creating a CKContainer without the entitlement traps).
+DAYLINE_CLOUDKIT_ENABLED = YES
+
 // Entitlements files (iCloud/CloudKit, push, app group). Referenced from project.yml through these
 // variables so Local.xcconfig or NoSigning.xcconfig can blank them out.
 DAYLINE_APP_ENTITLEMENTS_IOS = App/Dayline-iOS.entitlements

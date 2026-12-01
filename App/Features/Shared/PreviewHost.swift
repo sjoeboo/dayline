@@ -16,7 +16,7 @@ struct PreviewHost<Content: View>: View {
             ? try! PreviewData.container(now: Date(), calendar: .autoupdatingCurrent)
             : try! ModelContainerFactory.inMemory()
         let appState = AppState()
-        let settings = SettingsStore(defaults: UserDefaults(suiteName: "preview") ?? .standard)
+        let settings = SettingsStore(defaults: UserDefaults(suiteName: "preview") ?? .standard, useICloud: false)
         _container = State(initialValue: container)
         _appState = State(initialValue: appState)
         _settings = State(initialValue: settings)
@@ -30,6 +30,7 @@ struct PreviewHost<Content: View>: View {
             .environment(appState)
             .environment(services)
             .environment(settings)
+            .environment(SyncMonitor(isCloudBacked: false, containerIdentifier: nil))
             .modelContainer(container)
     }
 }

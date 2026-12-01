@@ -2,6 +2,7 @@ import DaylineCore
 import DaylineModels
 import SwiftData
 import SwiftUI
+import WidgetKit
 import os
 
 @main
@@ -10,19 +11,39 @@ struct DaylineApp: App {
     @State private var appState: AppState
     @State private var services: AppServices
     @State private var settings: SettingsStore
+    @State private var syncMonitor: SyncMonitor
 
-    @AppStorage(AppSettingsKey.appearance) private var appearance: AppearancePreference = .system
-    @AppStorage(AppSettingsKey.accentColorHex) private var accentColorHex = ""
+    @AppStorage(SettingsKey.appearance) private var appearance: AppearancePreference = .system
+    @AppStorage(SettingsKey.accentColorHex) private var accentColorHex = ""
 
     init() {
-        let container = Self.makeContainer()
+        // nil when the build has no iCloud entitlements (NoSigning.xcconfig): never touch CloudKit then.
+        let iCloudContainer =
+            (Bundle.main.object(forInfoDictionaryKey: "DaylineCloudKitEnabled") as? String) == "YES"
+            ? Bundle.main.object(forInfoDictionaryKey: "DaylineICloudContainer") as? String : nil
+        #if DEBUG
+            CloudKitSchema.initializeIfRequested(containerIdentifier: iCloudContainer)
+        #endif
+        let (container, storage) = Self.makeContainer(iCloudContainer: iCloudContainer)
         let appState = AppState()
-        let settings = SettingsStore()
+        let settings = SettingsStore(useICloud: SettingsStore.isICloudSyncEnabled && iCloudContainer != nil)
+        let services = AppServices(context: container.mainContext, appState: appState, settings: settings)
+        let syncMonitor = SyncMonitor(isCloudBacked: storage == .cloudKit, containerIdentifier: iCloudContainer)
         self.container = container
         _appState = State(initialValue: appState)
         _settings = State(initialValue: settings)
-        _services = State(
-            initialValue: AppServices(context: container.mainContext, appState: appState, settings: settings))
+        _services = State(initialValue: services)
+        _syncMonitor = State(initialValue: syncMonitor)
+
+        // Duplicates can arrive from other devices at any time; merge on launch and after every import (D28).
+        services.dedupe()
+        syncMonitor.onRemoteChanges = {
+            services.dedupe()
+            appState.refreshToday()
+            WidgetCenter.shared.reloadAllTimelines()
+            NotificationCenter.default.post(name: .daylineRemoteChangesMerged, object: nil)
+        }
+        settings.onExternalChange = { appState.refreshToday() }
         #if DEBUG
             // `-DaylineSeedSampleData`: fill an empty store with PreviewData (handy with `-DaylineInMemory`).
             if ProcessInfo.processInfo.arguments.contains("-DaylineSeedSampleData"),
@@ -39,6 +60,7 @@ struct DaylineApp: App {
                 .environment(appState)
                 .environment(services)
                 .environment(settings)
+                .environment(syncMonitor)
                 .preferredColorScheme(appearance.colorScheme)
                 .tint(Color(hex: accentColorHex))
                 .onOpenURL { url in
@@ -47,36 +69,45 @@ struct DaylineApp: App {
         }
         .modelContainer(container)
         .commands { AppCommands() }
+
+        #if os(macOS)
+            Settings {
+                SettingsView()
+                    .environment(appState)
+                    .environment(services)
+                    .environment(settings)
+                    .environment(syncMonitor)
+                    .modelContainer(container)
+            }
+        #endif
     }
 
     /// CloudKit-backed store in the app group; falls back to local-only, then in-memory, so the app always launches.
-    /// Launch arguments: `-DaylineLocalOnly` (no sync) and `-DaylineInMemory` (throwaway store, for UI tests).
-    private static func makeContainer() -> ModelContainer {
+    /// Launch arguments: `-DaylineLocalOnly` (no sync) and `-DaylineInMemory` (throwaway store, for UI tests). The
+    /// "iCloud sync" setting (device-local, read at launch) turns CloudKit off.
+    private static func makeContainer(iCloudContainer: String?) -> (ModelContainer, ModelContainerFactory.Storage) {
         let logger = Logger(subsystem: "dev.dayline.Dayline", category: "Storage")
         let arguments = ProcessInfo.processInfo.arguments
         let appGroup = Bundle.main.object(forInfoDictionaryKey: "DaylineAppGroup") as? String
 
         var attempts: [ModelContainerFactory.Storage] = [.cloudKit, .localOnly, .inMemory]
-        if arguments.contains("-DaylineLocalOnly") { attempts = [.localOnly, .inMemory] }
+        if arguments.contains("-DaylineLocalOnly") || !SettingsStore.isICloudSyncEnabled || iCloudContainer == nil {
+            attempts = [.localOnly, .inMemory]
+        }
         if arguments.contains("-DaylineInMemory") { attempts = [.inMemory] }
 
         for storage in attempts {
             do {
-                let container = try ModelContainerFactory.make(storage, appGroupIdentifier: appGroup)
+                let container = try ModelContainerFactory.make(
+                    storage, appGroupIdentifier: appGroup, cloudKitContainer: iCloudContainer)
                 logger.info("Using \(String(describing: storage)) store")
-                return container
+                return (container, storage)
             } catch {
                 logger.error("Could not open \(String(describing: storage)) store: \(error.localizedDescription)")
             }
         }
         fatalError("No usable store, not even in memory")
     }
-}
-
-enum AppSettingsKey {
-    static let appearance = "appearance"
-    static let accentColorHex = "accentColorHex"
-    static let dayEndsAtHour = "dayEndsAtHour"
 }
 
 extension AppearancePreference {

@@ -132,6 +132,14 @@ final class AppServices {
         perform("Reorder") { try tasks.reorder(task, to: index, in: visible) }
     }
 
+    /// Merges duplicate folders, lists, tags and dismissed events (D28).
+    func dedupe() {
+        perform("Dedupe") {
+            let report = try DedupeService(context: context, now: Date.init).run()
+            if report.total > 0 { logger.info("Merged \(report.total) duplicates") }
+        }
+    }
+
     // MARK: - Lookup and navigation
 
     func open(_ link: DeepLink) {

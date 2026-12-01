@@ -45,6 +45,8 @@ targets:
         UILaunchScreen: {}
         UIBackgroundModes: [remote-notification]
         DaylineAppGroup: $(DAYLINE_APP_GROUP)
+        DaylineICloudContainer: $(DAYLINE_ICLOUD_CONTAINER)
+        DaylineCloudKitEnabled: $(DAYLINE_CLOUDKIT_ENABLED)
         CFBundleURLTypes:
           - CFBundleURLName: $(DAYLINE_BUNDLE_ID)
             CFBundleURLSchemes: [dayline]

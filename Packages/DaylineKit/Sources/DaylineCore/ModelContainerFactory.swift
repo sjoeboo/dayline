@@ -17,9 +17,14 @@ public enum ModelContainerFactory {
 
     public static var schema: Schema { Schema(versionedSchema: SchemaV1.self) }
 
-    /// - Parameter appGroupIdentifier: The shared app group, so the widget reads the same store. If the group
-    ///   container isn't available (for example an unsigned build), the store falls back to the app's own container.
-    public static func make(_ storage: Storage, appGroupIdentifier: String? = nil) throws -> ModelContainer {
+    /// - Parameters:
+    ///   - appGroupIdentifier: The shared app group, so the widget reads the same store. If the group container isn't
+    ///     available (for example an unsigned build), the store falls back to the app's own container.
+    ///   - cloudKitContainer: The iCloud container to mirror to (`DAYLINE_ICLOUD_CONTAINER`). Named explicitly so the
+    ///     store never depends on which container happens to be first in the entitlements.
+    public static func make(
+        _ storage: Storage, appGroupIdentifier: String? = nil, cloudKitContainer: String? = nil
+    ) throws -> ModelContainer {
         let configuration: ModelConfiguration
         switch storage {
         case .inMemory:
@@ -34,7 +39,7 @@ public enum ModelContainerFactory {
         case .cloudKit:
             configuration = ModelConfiguration(
                 storeName, schema: schema, groupContainer: groupContainer(appGroupIdentifier),
-                cloudKitDatabase: .automatic)
+                cloudKitDatabase: cloudKitContainer.map { .private($0) } ?? .automatic)
         }
         return try ModelContainer(for: schema, migrationPlan: DaylineMigrationPlan.self, configurations: configuration)
     }

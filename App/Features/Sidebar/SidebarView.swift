@@ -21,8 +21,9 @@ struct SidebarView: View {
     @Query(filter: #Predicate<TaskList> { $0.isArchived }, sort: \TaskList.name) private var archivedLists: [TaskList]
     @Query(sort: \Tag.sortOrder) private var tags: [Tag]
 
-    @AppStorage("sidebarArchivedExpanded") private var showsArchived = false
+    @AppStorage(SettingsKey.sidebarArchivedExpanded) private var showsArchived = false
     @State private var pendingDeletion: OrganizationItem?
+    @State private var showsSettings = false
 
     var body: some View {
         @Bindable var appState = appState
@@ -79,6 +80,9 @@ struct SidebarView: View {
             }
         }
         .navigationTitle("Dayline")
+        #if os(iOS)
+            .sheet(isPresented: $showsSettings) { SettingsView() }
+        #endif
         .confirmationDialog(
             deletionTitle, isPresented: isConfirmingDeletion, titleVisibility: .visible, presenting: pendingDeletion
         ) { item in
@@ -88,6 +92,9 @@ struct SidebarView: View {
         }
         #if os(macOS)
             .navigationSplitViewColumnWidth(min: 200, ideal: 230)
+            .safeAreaInset(edge: .bottom, alignment: .leading) {
+                SyncStatusLabel().padding(.horizontal, 12).padding(.vertical, 8)
+            }
             .toolbar {
                 ToolbarItem { addMenu }
             }
@@ -96,6 +103,14 @@ struct SidebarView: View {
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) { addMenu }
                 ToolbarItem(placement: .topBarTrailing) { EditButton() }
+                ToolbarItem(placement: .bottomBar) {
+                    Button {
+                        showsSettings = true
+                    } label: {
+                        SyncStatusLabel()
+                    }
+                    .accessibilityHint("Opens Settings")
+                }
                 // Same spot as the task list's "+", so adding a task is one tap from anywhere.
                 ToolbarItem(placement: .bottomBar) { Spacer() }
                 ToolbarItem(placement: .bottomBar) {

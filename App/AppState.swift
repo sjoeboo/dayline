@@ -52,7 +52,7 @@ final class AppState {
     var calendar: Calendar { .autoupdatingCurrent }
 
     var dayEndsAtHour: Int {
-        UserDefaults.standard.object(forKey: AppSettingsKey.dayEndsAtHour) as? Int ?? LogicalDay.defaultDayEndsAtHour
+        UserDefaults.standard.object(forKey: SettingsKey.dayEndsAtHour) as? Int ?? LogicalDay.defaultDayEndsAtHour
     }
 
     /// What the parser needs from the clock and preferences, read now (typed dates in the schedule picker).
@@ -66,7 +66,7 @@ final class AppState {
     init() {
         today = LogicalDay.today(
             now: Date(), calendar: .autoupdatingCurrent,
-            dayEndsAtHour: UserDefaults.standard.object(forKey: AppSettingsKey.dayEndsAtHour) as? Int
+            dayEndsAtHour: UserDefaults.standard.object(forKey: SettingsKey.dayEndsAtHour) as? Int
                 ?? LogicalDay.defaultDayEndsAtHour)
         observeTimeChanges()
         scheduleTicker()
