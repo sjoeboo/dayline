@@ -237,7 +237,10 @@ Examples that must parse:
 
 ### 5.10 Widgets & App Intents
 - Widgets: Today (small/medium/large), Upcoming (medium/large). Interactive checkbox via App Intent.
-- App Intents: Add Task (with NL string), Complete Task, Open List, Get Today's Tasks. Exposed as App Shortcuts ("Add a task in Dayline").
+- App Intents: Add Task (with NL string), Complete Task, Open List, Get Today's Tasks, New Task (opens Quick Add via
+  `dayline://new`). Exposed as App Shortcuts ("Add a task in Dayline", "New task in Dayline", "Complete a task in
+  Dayline"), so they're available to Siri, Spotlight and the Action button. Add Task asks "What's the task?" and runs
+  the answer through the quick-add parser: the voice path.
 - Both widgets are configurable (`TaskWidgetConfiguration`): all tasks, one list or one tag. Today also offers the
   accessory families on iOS (Lock Screen). Rows show priority-coloured checkboxes, overdue dates in red, times, and the
   list colour dot when that setting is on; the accent comes from settings. Entries come from `WidgetData` (package,

@@ -9,6 +9,9 @@ follow [Semantic Versioning](https://semver.org/).
 - Agenda **Timeline** view: your day as one vertical line, with free time between items (tap it to add a task
   there) and a marker for now.
 
+- **New Task** shortcut that opens Quick Add, for the Action button; Siri phrases "New task in Dayline" and
+  "Complete a task in Dayline". "Add a task in Dayline" (voice) also answers to "Remind me in Dayline".
+
 ### Fixed
 - On iPhone the agenda was stuck in Week view; tap the title to switch views. Previous, Today and Next are in the
   bottom bar.

@@ -12,6 +12,7 @@ struct DeepLinkTests {
     @Test(arguments: [
         ("dayline://today", DeepLink.today),
         ("DAYLINE://TODAY", DeepLink.today),
+        ("dayline://new", DeepLink.newTask),
         ("dayline://list/6F9619FF-8B86-D011-B42D-00C04FC964FF", DeepLink.list(id)),
         ("dayline://task/6f9619ff-8b86-d011-b42d-00c04fc964ff", DeepLink.task(id)),
         ("dayline://task/6F9619FF-8B86-D011-B42D-00C04FC964FF/", DeepLink.task(id)),
@@ -22,13 +23,13 @@ struct DeepLinkTests {
 
     @Test(arguments: [
         "https://today", "dayline://", "dayline://list", "dayline://list/not-a-uuid", "dayline://tomorrow",
-        "dayline://task/6F9619FF-8B86-D011-B42D-00C04FC964FF/extra", "dayline://today/now",
+        "dayline://task/6F9619FF-8B86-D011-B42D-00C04FC964FF/extra", "dayline://today/now", "dayline://new/task",
     ])
     func rejects(_ raw: String) {
         #expect(DeepLink(url: URL(string: raw)!) == nil)
     }
 
-    @Test(arguments: [DeepLink.today, .list(id), .task(id)])
+    @Test(arguments: [DeepLink.today, .list(id), .task(id), .newTask])
     func roundTrips(_ link: DeepLink) {
         #expect(DeepLink(url: link.url) == link)
     }

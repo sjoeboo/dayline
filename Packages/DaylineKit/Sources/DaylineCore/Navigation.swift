@@ -49,6 +49,8 @@ public enum DeepLink: Hashable, Sendable {
     case today
     case list(UUID)
     case task(UUID)
+    /// Opens Quick Add (the "New Task" shortcut, e.g. on the Action button).
+    case newTask
 
     public static let scheme = "dayline"
 
@@ -58,6 +60,8 @@ public enum DeepLink: Hashable, Sendable {
         switch (host, path.count) {
         case ("today", 0):
             self = .today
+        case ("new", 0):
+            self = .newTask
         case ("list", 1):
             guard let id = UUID(uuidString: path[0]) else { return nil }
             self = .list(id)
@@ -74,6 +78,7 @@ public enum DeepLink: Hashable, Sendable {
         case .today: URL(string: "\(Self.scheme)://today")!
         case .list(let id): URL(string: "\(Self.scheme)://list/\(id.uuidString)")!
         case .task(let id): URL(string: "\(Self.scheme)://task/\(id.uuidString)")!
+        case .newTask: URL(string: "\(Self.scheme)://new")!
         }
     }
 }

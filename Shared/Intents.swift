@@ -132,7 +132,9 @@ struct CompleteTaskIntent: AppIntent {
     static let title: LocalizedStringResource = "Complete Task"
     static let description = IntentDescription("Marks a Dayline task as done. A repeating task moves to its next date.")
 
-    @Parameter(title: "Task") var task: TaskEntity
+    @Parameter(title: "Task", requestValueDialog: "Which task?") var task: TaskEntity
+
+    static var parameterSummary: some ParameterSummary { Summary("Complete \(\.$task)") }
 
     init() {}
     init(task: TaskEntity) { self.task = task }
@@ -181,6 +183,17 @@ struct AddTaskIntent: AppIntent {
         let entity = TaskEntity(task)
         let summary = entity.detail.isEmpty ? "" : " (\(entity.detail))"
         return .result(value: entity, dialog: "Added “\(task.title)”\(summary).")
+    }
+}
+
+/// Opens Dayline straight into Quick Add, to type a task. (For speaking one, use Add Task.)
+struct NewTaskIntent: AppIntent {
+    static let title: LocalizedStringResource = "New Task"
+    static let description = IntentDescription(
+        "Opens Dayline's quick add, ready to type. Good for the Action button or a Control Center control.")
+
+    func perform() async throws -> some IntentResult & OpensIntent {
+        .result(opensIntent: OpenURLIntent(DeepLink.newTask.url))
     }
 }
 
