@@ -22,14 +22,23 @@ public enum TaskQueries {
 
     /// Open tasks in `list`.
     public static func tasks(in list: TaskList) -> FetchDescriptor<TodoTask> {
-        let listID: UUID? = list.id
+        tasks(inListWithID: list.id)
+    }
+
+    /// Open tasks in the list with this `id`.
+    public static func tasks(inListWithID id: UUID) -> FetchDescriptor<TodoTask> {
+        let listID: UUID? = id
         return FetchDescriptor(
             predicate: #Predicate { !$0.isCompleted && $0.list?.id == listID }, sortBy: manualOrder)
     }
 
     /// Open tasks tagged with `tag`.
     public static func tasks(taggedWith tag: Tag) -> FetchDescriptor<TodoTask> {
-        let tagID = tag.id
+        tasks(taggedWithID: tag.id)
+    }
+
+    /// Open tasks tagged with the tag whose `id` this is.
+    public static func tasks(taggedWithID tagID: UUID) -> FetchDescriptor<TodoTask> {
         return FetchDescriptor(
             predicate: #Predicate { task in
                 !task.isCompleted
@@ -73,5 +82,25 @@ public enum TaskQueries {
     public static func completed() -> FetchDescriptor<TodoTask> {
         FetchDescriptor(
             predicate: #Predicate { $0.isCompleted }, sortBy: [SortDescriptor(\.completedAt, order: .reverse)])
+    }
+}
+
+extension TaskQueries {
+    /// All open tasks, by date then manual order (undated last).
+    public static func allOpen() -> FetchDescriptor<TodoTask> {
+        FetchDescriptor(predicate: #Predicate { !$0.isCompleted }, sortBy: dueOrder)
+    }
+
+    /// The query behind a sidebar selection.
+    public static func descriptor(for selection: SidebarSelection, today: LocalDay) -> FetchDescriptor<TodoTask> {
+        switch selection {
+        case .smart(.inbox): inbox()
+        case .smart(.today): self.today(today)
+        case .smart(.upcoming): upcoming(from: today)
+        case .smart(.all): allOpen()
+        case .smart(.completed): completed()
+        case .list(let id): tasks(inListWithID: id)
+        case .tag(let id): tasks(taggedWithID: id)
+        }
     }
 }

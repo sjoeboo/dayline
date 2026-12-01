@@ -44,6 +44,10 @@ targets:
         LSApplicationCategoryType: public.app-category.productivity
         UILaunchScreen: {}
         UIBackgroundModes: [remote-notification]
+        DaylineAppGroup: $(DAYLINE_APP_GROUP)
+        CFBundleURLTypes:
+          - CFBundleURLName: $(DAYLINE_BUNDLE_ID)
+            CFBundleURLSchemes: [dayline]
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: true
     settings:

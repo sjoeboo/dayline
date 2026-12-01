@@ -92,3 +92,15 @@ xcrun simctl io booted screenshot shot.png
 - Quick add: `QuickAddParser.parse(_:context:disabled:)` in `DaylineParsing`. Add a row to `QuickAddParserTests` for
   every grammar change. Token IDs are UTF-16 ranges, so they map straight onto `NSRange` in the text field.
   The semantics are recorded in PROJECT.md D23.
+
+## App layer
+
+- `DaylineApp` builds the store via `ModelContainerFactory` (CloudKit → local-only → in-memory fallback) and injects
+  `AppState` (selection, search, sort, logical `today` ticker) and `AppServices` (repositories + actions) with
+  `.environment`. Views read with `@Query` built from `TaskQueries.descriptor(for:today:)`; they never write directly.
+- Menu commands reach the focused window through `FocusedValues.appServices` / `.appState` (objects, not closures).
+- Launch arguments: `-DaylineInMemory`, `-DaylineLocalOnly`, and (DEBUG) `-DaylineSeedSampleData`. For a seeded
+  simulator run: `xcrun simctl launch booted dev.dayline.Dayline -DaylineInMemory -DaylineSeedSampleData`.
+- Deep links: `dayline://today`, `dayline://list/<uuid>`, `dayline://task/<uuid>` (`DeepLink` in `DaylineCore`).
+- Theme (`appearance`) and accent (`accentColorHex`) are in `@AppStorage` for now; prompt 15 moves synced prefs to
+  `NSUbiquitousKeyValueStore` per D16 (needs the iCloud key-value entitlement).

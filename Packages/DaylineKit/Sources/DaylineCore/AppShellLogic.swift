@@ -1,0 +1,162 @@
+import DaylineModels
+import DaylineRecurrence
+import Foundation
+
+/// Where a task created with ⌘N / "+" goes, given what's selected.
+public struct NewTaskPlacement: Equatable, Sendable {
+    public var listID: UUID?
+    public var tagID: UUID?
+    public var dueDay: LocalDay?
+
+    public init(listID: UUID? = nil, tagID: UUID? = nil, dueDay: LocalDay? = nil) {
+        self.listID = listID
+        self.tagID = tagID
+        self.dueDay = dueDay
+    }
+
+    /// Today → due today; Upcoming → due tomorrow; a list or tag → in it; everything else → the Inbox.
+    public static func `for`(_ selection: SidebarSelection?, today: LocalDay) -> NewTaskPlacement {
+        switch selection {
+        case .smart(.today): NewTaskPlacement(dueDay: today)
+        case .smart(.upcoming): NewTaskPlacement(dueDay: today.adding(days: 1))
+        case .list(let id): NewTaskPlacement(listID: id)
+        case .tag(let id): NewTaskPlacement(tagID: id)
+        case .smart(.inbox), .smart(.all), .smart(.completed), nil: NewTaskPlacement()
+        }
+    }
+}
+
+/// Tasks grouped under a day heading.
+public struct DaySection: Identifiable {
+    public let day: LocalDay
+    public let tasks: [TodoTask]
+    public var id: String { day.string }
+}
+
+/// Splits query results into the sections the smart lists show.
+public enum TaskGrouping {
+    /// Today's view: overdue first, then due today (PROJECT.md §5.1).
+    public static func splitToday(_ tasks: [TodoTask], today: LocalDay) -> (overdue: [TodoTask], today: [TodoTask]) {
+        var overdue: [TodoTask] = []
+        var dueToday: [TodoTask] = []
+        for task in tasks {
+            guard let day = task.dueLocalDay else { continue }
+            if LogicalDay.isOverdue(day, today: today) {
+                overdue.append(task)
+            } else if day == today {
+                dueToday.append(task)
+            }
+        }
+        return (overdue, dueToday)
+    }
+
+    /// One section per due day, in day order, keeping each day's task order. Undated tasks are left out.
+    public static func byDay(_ tasks: [TodoTask]) -> [DaySection] {
+        var order: [LocalDay] = []
+        var groups: [LocalDay: [TodoTask]] = [:]
+        for task in tasks {
+            guard let day = task.dueLocalDay else { continue }
+            if groups[day] == nil { order.append(day) }
+            groups[day, default: []].append(task)
+        }
+        return order.sorted().map { DaySection(day: $0, tasks: groups[$0]!) }
+    }
+}
+
+/// Search within the current list: case-, diacritic- and width-insensitive match on title or notes.
+public enum TaskSearch {
+    public static func matches(title: String, notes: String, query: String) -> Bool {
+        let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !needle.isEmpty else { return true }
+        let options: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive, .widthInsensitive]
+        return title.range(of: needle, options: options) != nil || notes.range(of: needle, options: options) != nil
+    }
+
+    public static func filter(_ tasks: [TodoTask], query: String) -> [TodoTask] {
+        tasks.filter { matches(title: $0.title, notes: $0.notesMarkdown, query: query) }
+    }
+}
+
+/// When the logical day changes, so the UI can refresh "today" exactly then (PROJECT.md D11).
+public enum RolloverClock {
+    /// The first instant after `now` that belongs to the next logical day: tomorrow's `dayEndsAtHour`:00, or the
+    /// first valid instant after it if a DST jump skips that hour.
+    public static func nextBoundary(after now: Date, calendar: Calendar, dayEndsAtHour: Int) -> Date {
+        let hour = min(max(dayEndsAtHour, 0), 23)
+        let today = LogicalDay.today(now: now, calendar: calendar, dayEndsAtHour: hour)
+        return today.adding(days: 1).date(at: TimeOfDay(hour: hour)!, in: calendar)
+    }
+}
+
+/// Theme preference. Stored as its raw value; the UI to change it arrives with Settings (prompt 15).
+public enum AppearancePreference: String, CaseIterable, Sendable {
+    case system, light, dark
+}
+
+/// Splits a leading emoji off a list or folder name so it can be shown as the icon ("🧹 Chores" → 🧹 + "Chores").
+public enum NameIcon {
+    public static func split(_ name: String) -> (emoji: String?, title: String) {
+        guard let first = name.first, isEmoji(first) else { return (nil, name) }
+        let rest = name.dropFirst().trimmingCharacters(in: .whitespaces)
+        return (String(first), rest.isEmpty ? name : rest)
+    }
+
+    static func isEmoji(_ character: Character) -> Bool {
+        guard let scalar = character.unicodeScalars.first else { return false }
+        // Digits, # and * are "emoji" only as keycaps; require presentation or a multi-scalar sequence.
+        return scalar.properties.isEmojiPresentation
+            || (scalar.properties.isEmoji && character.unicodeScalars.count > 1 && !scalar.properties.isASCIIHexDigit)
+    }
+}
+
+extension TaskList {
+    /// Open tasks in this list, for sidebar badges.
+    public var openTaskCount: Int { (tasks ?? []).count { !$0.isCompleted } }
+}
+
+extension TodoTask {
+    /// The `dayline://task/<id>` link for this task.
+    public var deepLink: DeepLink { .task(id) }
+}
+
+extension Folder {
+    /// Unarchived lists in sidebar order.
+    public var visibleLists: [TaskList] {
+        (lists ?? []).filter { !$0.isArchived }.sorted { $0.sortOrder < $1.sortOrder }
+    }
+}
+
+/// The "view options" sort for a task list (PROJECT.md §5.1). Ties keep manual order.
+public enum TaskSort: String, CaseIterable, Sendable, Identifiable {
+    case manual, dueDate, priority
+
+    public var id: String { rawValue }
+
+    public var title: String {
+        switch self {
+        case .manual: "Manual"
+        case .dueDate: "Due Date"
+        case .priority: "Priority"
+        }
+    }
+
+    public func sorted(_ tasks: [TodoTask]) -> [TodoTask] {
+        let manual = tasks.enumerated().sorted { ($0.element.sortOrder, $0.offset) < ($1.element.sortOrder, $1.offset) }
+            .map(\.element)
+        switch self {
+        case .manual:
+            return manual
+        case .dueDate:
+            // Dated before undated; all-day before timed on the same day.
+            return manual.enumerated().sorted { lhs, rhs in
+                let left = (lhs.element.dueDay ?? "~", lhs.element.dueMinute ?? -1, lhs.offset)
+                let right = (rhs.element.dueDay ?? "~", rhs.element.dueMinute ?? -1, rhs.offset)
+                return left < right
+            }.map(\.element)
+        case .priority:
+            return manual.enumerated().sorted { lhs, rhs in
+                (-lhs.element.priority, lhs.offset) < (-rhs.element.priority, rhs.offset)
+            }.map(\.element)
+        }
+    }
+}

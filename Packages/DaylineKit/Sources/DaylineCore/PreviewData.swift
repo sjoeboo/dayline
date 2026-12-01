@@ -46,7 +46,7 @@ public enum PreviewData {
             title: "Standup", list: projects, dueDay: today.adding(days: 1), dueTime: TimeOfDay(hour: 9, minute: 30),
             durationMinutes: 15, tags: [workTag], recurrence: .everyWeekday)
         let launch = try tasks.create(
-            title: "Ship v1 **beta**", list: projects, dueDay: today.adding(days: 5), priority: .high,
+            title: "Ship v1 beta", list: projects, dueDay: today.adding(days: 5), priority: .high,
             tags: [workTag, urgent], notesMarkdown: "- [ ] TestFlight\n- [ ] Release notes")
         for step in ["Freeze features", "QA pass"] { try tasks.addSubtask(step, to: launch) }
         try tasks.create(

@@ -1,0 +1,74 @@
+import DaylineCore
+import DaylineRecurrence
+import Foundation
+import Observation
+
+#if canImport(UIKit)
+    import UIKit
+#endif
+
+/// App-wide UI state: what's selected, the search text, and the logical "today".
+///
+/// `today` is recomputed at the rollover hour (PROJECT.md D11) and whenever the clock, time zone or calendar day
+/// changes, so smart lists move on by themselves.
+@MainActor
+@Observable
+final class AppState {
+    var selection: SidebarSelection? = .smart(.today)
+    var selectedTaskID: UUID?
+    var searchText = ""
+    /// View options sort for task lists.
+    var sort: TaskSort = .manual
+    /// Set to show and focus the search field (⌘F).
+    var isSearchPresented = false
+
+    private(set) var today: LocalDay
+
+    var calendar: Calendar { .autoupdatingCurrent }
+
+    var dayEndsAtHour: Int {
+        UserDefaults.standard.object(forKey: AppSettingsKey.dayEndsAtHour) as? Int ?? LogicalDay.defaultDayEndsAtHour
+    }
+
+    @ObservationIgnored private var ticker: Task<Void, Never>?
+    @ObservationIgnored private var observers: [NSObjectProtocol] = []
+
+    init() {
+        today = LogicalDay.today(
+            now: Date(), calendar: .autoupdatingCurrent,
+            dayEndsAtHour: UserDefaults.standard.object(forKey: AppSettingsKey.dayEndsAtHour) as? Int
+                ?? LogicalDay.defaultDayEndsAtHour)
+        observeTimeChanges()
+        scheduleTicker()
+    }
+
+    /// Recomputes `today` and re-arms the rollover timer.
+    func refreshToday() {
+        let current = LogicalDay.today(now: Date(), calendar: calendar, dayEndsAtHour: dayEndsAtHour)
+        if current != today { today = current }
+        scheduleTicker()
+    }
+
+    private func scheduleTicker() {
+        ticker?.cancel()
+        let boundary = RolloverClock.nextBoundary(after: Date(), calendar: calendar, dayEndsAtHour: dayEndsAtHour)
+        ticker = Task { [weak self] in
+            // Sleep can overshoot while the device is asleep; the notifications below catch that case.
+            try? await Task.sleep(for: .seconds(max(1, boundary.timeIntervalSinceNow + 1)))
+            guard !Task.isCancelled else { return }
+            self?.refreshToday()
+        }
+    }
+
+    private func observeTimeChanges() {
+        var names: [Notification.Name] = [.NSCalendarDayChanged, .NSSystemClockDidChange, .NSSystemTimeZoneDidChange]
+        #if canImport(UIKit)
+            names.append(UIApplication.significantTimeChangeNotification)
+        #endif
+        observers = names.map { name in
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.refreshToday() }
+            }
+        }
+    }
+}
