@@ -1,0 +1,94 @@
+name: Dayline
+options:
+  bundleIdPrefix: dev.dayline
+  deploymentTarget:
+    iOS: "26.0"
+    macOS: "26.0"
+  createIntermediateGroups: true
+  generateEmptyDirectories: true
+
+configFiles:
+  Debug: Config/Base.xcconfig
+  Release: Config/Base.xcconfig
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_STYLE: Automatic
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    DEAD_CODE_STRIPPING: YES
+
+packages:
+  DaylineKit:
+    path: Packages/DaylineKit
+
+targets:
+  Dayline:
+    type: application
+    supportedDestinations: [iOS, macOS]
+    sources:
+      - App
+    dependencies:
+      - package: DaylineKit
+        product: DaylineKit
+      - target: DaylineWidgets
+        embed: true
+        codeSign: true
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Dayline
+        LSApplicationCategoryType: public.app-category.productivity
+        UILaunchScreen: {}
+        UIBackgroundModes: [remote-notification]
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(DAYLINE_BUNDLE_ID)
+        PRODUCT_NAME: Dayline
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        CODE_SIGN_ENTITLEMENTS: App/Dayline-iOS.entitlements
+        "CODE_SIGN_ENTITLEMENTS[sdk=macosx*]": App/Dayline-macOS.entitlements
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ENABLE_HARDENED_RUNTIME: YES
+
+  DaylineWidgets:
+    type: app-extension
+    supportedDestinations: [iOS, macOS]
+    sources:
+      - Widgets
+    dependencies:
+      - package: DaylineKit
+        product: DaylineKit
+      - sdk: WidgetKit.framework
+      - sdk: SwiftUI.framework
+    info:
+      path: Widgets/Info.plist
+      properties:
+        CFBundleDisplayName: Dayline Widgets
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(DAYLINE_BUNDLE_ID).Widgets
+        PRODUCT_NAME: DaylineWidgets
+        CODE_SIGN_ENTITLEMENTS: Widgets/DaylineWidgets.entitlements
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SKIP_INSTALL: YES
+        ENABLE_HARDENED_RUNTIME: YES
+
+schemes:
+  Dayline:
+    build:
+      targets:
+        Dayline: all
+        DaylineWidgets: all
+    run:
+      config: Debug
+    archive:
+      config: Release

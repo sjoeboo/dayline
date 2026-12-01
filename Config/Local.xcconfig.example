@@ -1,0 +1,7 @@
+// Copy to Config/Local.xcconfig (git-ignored) and fill in your Apple Developer team.
+DEVELOPMENT_TEAM = ABCDE12345
+
+// Uncomment to use your own identifiers (required if you don't own dev.dayline.*):
+// DAYLINE_BUNDLE_ID = com.example.Dayline
+// DAYLINE_APP_GROUP = group.com.example.dayline
+// DAYLINE_ICLOUD_CONTAINER = iCloud.com.example.Dayline

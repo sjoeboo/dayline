@@ -1,0 +1,10 @@
+// Shared build settings for every Dayline target.
+// Identifiers are placeholders; forks override them in Local.xcconfig (git-ignored).
+
+DAYLINE_BUNDLE_ID = dev.dayline.Dayline
+DAYLINE_APP_GROUP = group.dev.dayline
+DAYLINE_ICLOUD_CONTAINER = iCloud.dev.dayline.Dayline
+DEVELOPMENT_TEAM =
+
+// Optional per-developer overrides (signing team, bundle id). See Local.xcconfig.example.
+#include? "Local.xcconfig"
