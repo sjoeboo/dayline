@@ -28,7 +28,16 @@ final class AppState {
     }
     var searchText = ""
     /// The quick-add sheet (⌘N, "+").
-    var isQuickAddPresented = false
+    var isQuickAddPresented = false {
+        didSet { if !isQuickAddPresented { quickAddPlacement = nil } }
+    }
+    /// Where the sheet's tasks go; nil follows the selection. The sidebar's "+" uses the Inbox.
+    var quickAddPlacement: NewTaskPlacement?
+
+    func presentQuickAdd(placement: NewTaskPlacement? = nil) {
+        quickAddPlacement = placement
+        isQuickAddPresented = true
+    }
     /// Set to open the schedule picker for these tasks ("Schedule…" in menus and swipe actions).
     var scheduleRequest: ScheduleRequest?
     /// View options sort for task lists.

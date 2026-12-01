@@ -6,6 +6,8 @@ import SwiftUI
 struct QuickAddSheet: View {
     @Environment(AppState.self) private var appState
     @Environment(\.dismiss) private var dismiss
+    /// Fixed when the sheet opens, so navigating underneath doesn't move new tasks.
+    @State private var placement = NewTaskPlacement()
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -15,7 +17,7 @@ struct QuickAddSheet: View {
                 Button("Done") { dismiss() }
                     .keyboardShortcut(.cancelAction)
             }
-            QuickAddField(placement: NewTaskPlacement.for(appState.selection, today: appState.today), style: .sheet) {
+            QuickAddField(placement: placement, style: .sheet) {
                 task, openDetail in
                 guard openDetail else { return }
                 appState.selectedTaskID = task.id
@@ -26,6 +28,7 @@ struct QuickAddSheet: View {
                 .foregroundStyle(.secondary)
             Spacer(minLength: 0)
         }
+        .onAppear { placement = appState.quickAddPlacement ?? .for(appState.selection, today: appState.today) }
         .padding()
         #if os(macOS)
             .frame(width: 480)

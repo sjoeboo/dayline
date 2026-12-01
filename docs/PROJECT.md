@@ -163,7 +163,8 @@ Examples that must parse:
 - Parser returns `ParsedTask { title, dueDay?, dueMinute?, durationMinutes?, recurrence?, listName?, tagNames[], priority?, tokens: [Range + kind] }`.
 - Quick-add UI highlights recognized ranges; tapping a highlight removes that interpretation (text stays in title).
 - Unknown `#list` → offer "Create list ‘X’" (and create it on add); unknown `@tag` → created automatically.
-- Entry points: the "New Task" row at the end of every list, ⌘N (macOS sheet) and "+" (iOS compact sheet). The UI is D26.
+- Entry points: the "New Task" row at the end of every list, ⌘N (macOS sheet) and "+" (iOS compact sheet), which is
+  also on the iOS sidebar so adding is always one tap away (from there it adds to the Inbox). The UI is D26.
 - Parser is deterministic and table-tested. Start from our own grammar for recurrence/tokens; use `NSDataDetector` (or a vetted chrono port) only as a fallback for free-form dates.
 
 ### 5.5 Recurrence (D9, D10)

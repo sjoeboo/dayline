@@ -51,14 +51,24 @@ struct SidebarView: View {
         #if os(macOS)
             .navigationSplitViewColumnWidth(min: 200, ideal: 230)
         #endif
-        #if DEBUG && os(iOS)
+        #if os(iOS)
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Menu("Debug", systemImage: "ladybug") {
-                        Button("Seed Sample Data") { services.seedSampleData() }
-                        Button("Erase All Data", role: .destructive) { services.eraseAllData() }
+                // Same spot as the task list's "+", so adding a task is one tap from anywhere.
+                ToolbarItem(placement: .bottomBar) { Spacer() }
+                ToolbarItem(placement: .bottomBar) {
+                    Button("New Task", systemImage: "plus.circle.fill") {
+                        appState.presentQuickAdd(placement: NewTaskPlacement())
                     }
+                    .accessibilityHint("Adds to the Inbox")
                 }
+                #if DEBUG
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Menu("Debug", systemImage: "ladybug") {
+                            Button("Seed Sample Data") { services.seedSampleData() }
+                            Button("Erase All Data", role: .destructive) { services.eraseAllData() }
+                        }
+                    }
+                #endif
             }
         #endif
     }
