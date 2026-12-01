@@ -46,7 +46,8 @@ xcrun simctl io booted screenshot shot.png
 - `Packages/DaylineKit/`: all headless logic. Modules:
   - `DaylineModels`: SwiftData `@Model` types, `VersionedSchema`, migrations.
   - `DaylineCore`: repositories and services (rollover, notification scheduling logic).
-  - `DaylineRecurrence`: pure-Swift recurrence engine. **No SwiftData.**
+  - `DaylineRecurrence`: pure-Swift recurrence engine, plus the date value types `LocalDay` (floating `yyyy-MM-dd`),
+    `TimeOfDay` (`dueMinute`) and `LogicalDay` (rollover-hour "today"). **No SwiftData.**
   - `DaylineParsing`: natural-language quick-add parser. **No SwiftData.**
   - `DaylineImport`: Todoist/TickTick import and JSON export/import.
 
@@ -74,3 +75,13 @@ xcrun simctl io booted screenshot shot.png
 
 - Branch `mnicholson/<prompt-slug>` from `main` for each prompt.
 - If a decision or the data model changes, update `docs/PROJECT.md` in the same change.
+
+## Data layer conventions
+
+- Model types are nested in `SchemaV1` with top-level typealiases (`TodoTask = SchemaV1.TodoTask`). A schema change
+  means a new `SchemaV2` plus a stage in `DaylineMigrationPlan`, then repointing the typealiases.
+- `CloudKitCompatibilityTests` reflects over the schema and enforces the §4.1 rules. Keep it green.
+- Writes go through `TaskRepository` / `OrganizationRepository` (they stamp `updatedAt` and save). Smart-list
+  fetches come from `TaskQueries`, which take a logical `LocalDay`, never the clock.
+- `#Predicate` can't use optional chaining inside closures. Use `flatMap` (see `TaskQueries.tasks(taggedWith:)`).
+- In test files `Tag` clashes with Swift Testing's `Tag`; write `DaylineModels.Tag`.

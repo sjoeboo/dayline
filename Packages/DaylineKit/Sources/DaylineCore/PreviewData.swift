@@ -1,0 +1,56 @@
+import DaylineModels
+import DaylineRecurrence
+import Foundation
+import SwiftData
+
+/// Sample content for SwiftUI previews: emoji folders, colored lists, tags, and tasks with dates, priorities and
+/// subtasks, dated relative to the given `now`.
+@MainActor
+public enum PreviewData {
+    /// An in-memory container seeded with sample data.
+    public static func container(now: Date, calendar: Calendar) throws -> ModelContainer {
+        let container = try ModelContainerFactory.inMemory()
+        try seed(container.mainContext, now: now, calendar: calendar)
+        return container
+    }
+
+    public static func seed(_ context: ModelContext, now: Date, calendar: Calendar) throws {
+        let organization = OrganizationRepository(context: context, now: { now })
+        let tasks = TaskRepository(context: context, now: { now })
+        let today = LogicalDay.today(now: now, calendar: calendar)
+
+        let home = try organization.createFolder(name: "🏠 Home", colorHex: PaletteColor.orange.hex)
+        let work = try organization.createFolder(name: "💼 Work", colorHex: PaletteColor.blue.hex)
+        let errands = try organization.createList(
+            name: "Errands", folder: home, colorHex: PaletteColor.green.hex, symbolName: "cart")
+        let chores = try organization.createList(name: "🧹 Chores", folder: home, colorHex: PaletteColor.teal.hex)
+        let projects = try organization.createList(
+            name: "Projects", folder: work, colorHex: PaletteColor.indigo.hex, symbolName: "hammer")
+        let reading = try organization.createList(name: "📚 Reading", colorHex: PaletteColor.purple.hex)
+
+        let urgent = try organization.tag(named: "urgent", colorHex: PaletteColor.red.hex)
+        let party = try organization.tag(named: "🎉")
+        let workTag = try organization.tag(named: "work", colorHex: PaletteColor.blue.hex)
+
+        try tasks.create(title: "Process inbox")
+        try tasks.create(title: "Call the dentist", dueDay: today, priority: .medium)
+        try tasks.create(
+            title: "Pay rent", list: chores, dueDay: today.adding(days: -2), priority: .high, tags: [urgent])
+        let groceries = try tasks.create(
+            title: "Groceries", list: errands, dueDay: today, dueTime: TimeOfDay(hour: 17, minute: 30),
+            durationMinutes: 45)
+        for item in ["Milk", "Eggs", "Coffee beans"] { try tasks.addSubtask(item, to: groceries) }
+        try tasks.setSubtask(groceries.orderedSubtasks[0], completed: true)
+        try tasks.create(
+            title: "Standup", list: projects, dueDay: today.adding(days: 1), dueTime: TimeOfDay(hour: 9, minute: 30),
+            durationMinutes: 15, tags: [workTag])
+        let launch = try tasks.create(
+            title: "Ship v1 **beta**", list: projects, dueDay: today.adding(days: 5), priority: .high,
+            tags: [workTag, urgent], notesMarkdown: "- [ ] TestFlight\n- [ ] Release notes")
+        for step in ["Freeze features", "QA pass"] { try tasks.addSubtask(step, to: launch) }
+        try tasks.create(title: "Plan birthday party 🎂", dueDay: today.adding(days: 10), tags: [party])
+        try tasks.create(title: "Finish the novel", list: reading, priority: .low)
+        let done = try tasks.create(title: "Water plants", list: chores, dueDay: today.adding(days: -1))
+        try tasks.complete(done)
+    }
+}
