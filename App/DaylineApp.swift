@@ -45,6 +45,16 @@ struct DaylineApp: App {
         }
         settings.onExternalChange = { appState.refreshToday() }
         #if DEBUG
+            if SyncProbe.isActive {
+                SyncProbe.runLaunchCommands(services: services)
+                let merged = syncMonitor.onRemoteChanges
+                syncMonitor.onRemoteChanges = {
+                    merged()
+                    SyncProbe.dump(services: services, reason: "import")
+                }
+            }
+        #endif
+        #if DEBUG
             // `-DaylineSeedSampleData`: fill an empty store with PreviewData (handy with `-DaylineInMemory`).
             if ProcessInfo.processInfo.arguments.contains("-DaylineSeedSampleData"),
                 (try? container.mainContext.fetchCount(FetchDescriptor<TodoTask>())) == 0

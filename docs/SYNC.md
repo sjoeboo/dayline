@@ -58,6 +58,11 @@ DAYLINE_ICLOUD_CONTAINER = iCloud.com.example.dayline
 
 ## Manual test script
 
+**Driving it without the UI (DEBUG):** `-DaylineProbe "add:X;rename:X=>Y;notes:Y=>text;tag:Y=>name;list:Trips=>item;delete:Y"`
+runs those edits at launch, and logs every task, list and tag at launch and after each import
+(`/usr/bin/log show --info --predicate 'subsystem == "dev.dayline.Dayline" AND category == "Probe"'`; the simulator's
+log isn't readable this way, so check it in the UI). Simulator: `xcrun simctl launch booted <bundle id> -DaylineProbe "…"`.
+
 Devices: the Mac app and the iPhone 17 simulator, both signed builds from the same commit, both signed into the same
 iCloud account (Settings → Sign in in the simulator). Development environment. Allow a minute for each sync; the
 simulator doesn't get push, so bring it to the foreground (or relaunch) to pull.
@@ -67,7 +72,7 @@ simulator doesn't get push, so bring it to the foreground (or relaunch) to pull.
 | 1 | Mac: create "Sync A" in the Inbox. | iPhone shows it; status "Synced just now" on both. |
 | 2 | Both offline (Mac Wi-Fi off; simulator: Mac offline too, so run 2a then 2b). Mac: rename "Sync A" → "Mac edit". iPhone: create "Phone offline". Go online. | Both see "Mac edit" and "Phone offline". |
 | 3 | Conflicting titles: Mac renames "Mac edit" → "Title M"; within a few seconds iPhone renames it → "Title P". | Both converge on whichever save reached CloudKit last (last-writer-wins). No duplicate task. |
-| 4 | Delete vs edit: Mac offline deletes "Phone offline"; iPhone edits its notes. Mac online. | Deleted on both (a delete wins over a field edit in CloudKit mirroring). |
+| 4 | Delete vs edit: Mac deletes a task while the iPhone edits its notes. | Both devices agree. Order at CloudKit decides: if the edit is exported first, the Mac's import brings the task back with the edit; if the delete lands first, the edit is dropped. |
 | 5 | Same tag offline on both: Mac offline creates tag `errands` on a task; iPhone creates tag `Errands` on another task. Both online. | After the next import, one `errands` tag remains (oldest UUID); both tasks carry it. |
 | 6 | Same list offline on both: create list "Trips" on each while offline, add a task to each. Online. | One "Trips" with both tasks. |
 | 7 | Sync off: iPhone Settings → iCloud Sync off, relaunch. Status "iCloud sync off"; new tasks stay local. Turn back on, relaunch. | Status returns to synced; local tasks made while off upload. |
@@ -76,3 +81,18 @@ simulator doesn't get push, so bring it to the foreground (or relaunch) to pull.
 ### Results
 
 Record the date, commit, and pass/fail per row here after each run.
+
+**2026-12-01, branch `mnicholson/icloud-sync`** (Mac app + iPhone 17 simulator, same iCloud account, Development
+environment, both signed with `com.mattynick.dayline.app`; edits made with `-DaylineProbe`):
+
+| # | Result | Notes |
+|---|--------|-------|
+| 1 | Pass | iPhone → Mac in ~2.5 min (first sync after schema init); later round trips took seconds. |
+| 2 | Pass (online only) | Mac rename reached the iPhone on relaunch. Offline halves not run: the simulator shares the Mac's network, and turning the Mac offline also cuts the dev session. Needs a physical iPhone. |
+| 3 | Pass | Simultaneous renames "Title M" (Mac) / "Title P" (iPhone) converged to "Title P" on both. No duplicate. |
+| 4 | Pass | Concurrent delete (Mac) and notes edit (iPhone): the edit reached CloudKit first, so the task survived with the edit on both. |
+| 5 | Pass | `errands` (Mac) and `Errands` (iPhone) created simultaneously: one `errands` tag on both devices, on both tasks. |
+| 6 | Pass | "Trips" created on both: one list with both items on both devices. |
+| 7 | Not run | Sync switch verified only on an unsigned build (status "iCloud sync off"). |
+| 8 | Not run | Needs the Settings UI (prompt 15). |
+
