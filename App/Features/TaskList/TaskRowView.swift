@@ -109,11 +109,13 @@ private struct MetadataLine: View {
             }
             if let list = metadata.listName {
                 HStack(spacing: 3) {
-                    Circle().fill(Color(hex: metadata.listColorHex) ?? .secondary).frame(width: 6, height: 6)
+                    Circle().fill(Color(dayline: metadata.listColorHex) ?? .secondary).frame(width: 6, height: 6)
                     Text(list)
                 }
             }
-            ForEach(metadata.tagNames, id: \.self) { TagChip(name: $0) }
+            ForEach(Array(zip(metadata.tagNames, metadata.tagColors)), id: \.0) { name, color in
+                TagChip(name: name, colorHex: color)
+            }
             if let progress = metadata.subtasks {
                 HStack(spacing: 2) {
                     Image(systemName: "checklist").accessibilityHidden(true)

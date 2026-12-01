@@ -1,4 +1,5 @@
 import DaylineModels
+import DaylineParsing
 import Foundation
 import SwiftData
 
@@ -19,7 +20,8 @@ public final class OrganizationRepository {
     public func createFolder(name: String, colorHex: String? = nil) throws -> Folder {
         let existing = try context.fetch(FetchDescriptor<Folder>())
         let folder = Folder(
-            name: name, colorHex: colorHex, sortOrder: SortOrder.after(existing.map(\.sortOrder)), now: now())
+            name: NameNormalization.clean(name), colorHex: colorHex,
+            sortOrder: SortOrder.after(existing.map(\.sortOrder)), now: now())
         context.insert(folder)
         try context.save()
         return folder
@@ -27,6 +29,7 @@ public final class OrganizationRepository {
 
     public func update(_ folder: Folder, _ change: (Folder) -> Void) throws {
         change(folder)
+        folder.name = NameNormalization.clean(folder.name)
         folder.updatedAt = now()
         try context.save()
     }
@@ -53,15 +56,43 @@ public final class OrganizationRepository {
     ) throws -> TaskList {
         let siblings = try lists(in: folder)
         let list = TaskList(
-            name: name, colorHex: colorHex, symbolName: symbolName, folder: folder,
+            name: NameNormalization.clean(name), colorHex: colorHex, symbolName: symbolName, folder: folder,
             sortOrder: SortOrder.after(siblings.map(\.sortOrder)), now: now())
         context.insert(list)
         try context.save()
         return list
     }
 
+    /// Archives (hides from the sidebar and pickers) or restores a list; its tasks stay.
+    public func setArchived(_ list: TaskList, _ archived: Bool) throws {
+        guard list.isArchived != archived else { return }
+        list.isArchived = archived
+        list.updatedAt = now()
+        try context.save()
+    }
+
+    /// Copies a list ("Name copy", same folder, color and icon, right after the original) with its open tasks.
+    @discardableResult
+    public func duplicate(_ list: TaskList, tasks: TaskRepository) throws -> TaskList {
+        let siblings = try lists(in: list.folder).sorted { $0.sortOrder < $1.sortOrder }
+        let next = siblings.first { $0.sortOrder > list.sortOrder }?.sortOrder
+        let copy = TaskList(
+            name: String(localized: "\(list.name) copy"), colorHex: list.colorHex, symbolName: list.symbolName,
+            folder: list.folder, sortOrder: SortOrder.between(list.sortOrder, next) ?? list.sortOrder + SortOrder.step,
+            now: now())
+        context.insert(copy)
+        let open = (list.tasks ?? []).filter { !$0.isCompleted }.sorted { $0.sortOrder < $1.sortOrder }
+        for task in open {
+            let duplicate = try tasks.duplicate(task)
+            duplicate.list = copy
+        }
+        try context.save()
+        return copy
+    }
+
     public func update(_ list: TaskList, _ change: (TaskList) -> Void) throws {
         change(list)
+        list.name = NameNormalization.clean(list.name)
         list.updatedAt = now()
         try context.save()
     }
@@ -107,6 +138,7 @@ public final class OrganizationRepository {
 
     public func update(_ tag: Tag, _ change: (Tag) -> Void) throws {
         change(tag)
+        tag.name = Self.normalizedTagName(tag.name)
         try context.save()
     }
 
@@ -123,17 +155,15 @@ public final class OrganizationRepository {
         try context.save()
     }
 
-    /// Trims whitespace and a leading `@`.
+    /// Trims whitespace and leading `@`s, collapses inner spaces and applies NFC (`NameNormalization.clean`).
     public nonisolated static func normalizedTagName(_ raw: String) -> String {
-        var name = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        var name = NameNormalization.clean(raw)
         while name.hasPrefix("@") { name.removeFirst() }
-        return name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return NameNormalization.clean(name)
     }
 
-    /// Case- and diacritic-insensitive key, so `Work` and `work` are the same tag.
-    nonisolated static func matchKey(_ name: String) -> String {
-        name.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil)
-    }
+    /// The matching key for folder, list and tag names (D27).
+    nonisolated static func matchKey(_ name: String) -> String { NameNormalization.key(name) }
 
     // MARK: - Helpers
 

@@ -26,7 +26,7 @@ struct TagTokenField: View {
                         .font(.caption)
                         .padding(.horizontal, 8)
                         .padding(.vertical, 4)
-                        .background((Color(hex: tag.colorHex) ?? .secondary).opacity(0.15), in: Capsule())
+                        .background((Color(dayline: tag.colorHex) ?? .secondary).opacity(0.15), in: Capsule())
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Remove tag \(tag.name)")

@@ -22,6 +22,7 @@ struct RootView: View {
             TaskDetailColumn()
         }
         .sheet(isPresented: $appState.isQuickAddPresented) { QuickAddSheet() }
+        .sheet(item: $appState.organizationEditor) { OrganizationEditor(request: $0) }
         .focusedSceneValue(\.appServices, services)
         .focusedSceneValue(\.appState, appState)
         .onChange(of: scenePhase) { _, phase in

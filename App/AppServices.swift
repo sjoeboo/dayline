@@ -14,7 +14,7 @@ final class AppServices {
     @ObservationIgnored let tasks: TaskRepository
     @ObservationIgnored let organization: OrganizationRepository
     @ObservationIgnored let context: ModelContext
-    @ObservationIgnored private let appState: AppState
+    @ObservationIgnored let appState: AppState
     @ObservationIgnored private let logger = Logger(subsystem: "dev.dayline.Dayline", category: "Actions")
 
     init(context: ModelContext, appState: AppState, settings: SettingsStore) {

@@ -57,7 +57,7 @@ private struct QuickAddEditor: View {
     }
 
     var body: some View {
-        let parsed = draft.parse(context: appState.parserContext())
+        let parsed = draft.parse(context: parserContext)
         let plan = QuickAddPlan(parsed: parsed, placement: placement, catalog: catalog, ignoring: ignored)
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .top, spacing: 10) {
@@ -95,6 +95,13 @@ private struct QuickAddEditor: View {
             try? await Task.sleep(for: .seconds(5))
             withAnimation { receipt = nil }
         }
+    }
+
+    /// With the known list names, so "#🏠 Home" and "#Side Projects" resolve without quotes (D27).
+    private var parserContext: ParserContext {
+        var context = appState.parserContext()
+        context.knownListNames = catalog.lists.map(\.name)
+        return context
     }
 
     // MARK: - Editor
@@ -156,7 +163,7 @@ private struct QuickAddEditor: View {
     private func highlight() {
         // Stale if the editor moved on since this pass was scheduled; the next pass will catch up.
         guard String(text.characters) == draft.text else { return }
-        let parsed = draft.parse(context: appState.parserContext())
+        let parsed = draft.parse(context: parserContext)
         var styled = text
         let whole = styled.startIndex..<styled.endIndex
         // `.primary`, not nil: a cleared color falls back to a fixed default that's unreadable in dark mode.
@@ -181,11 +188,11 @@ private struct QuickAddEditor: View {
             return .accentColor
         case .list:
             let name = source.hasPrefix("\"") ? String(source.dropFirst().dropLast()) : String(source)
-            return Color(hex: catalog.list(named: name)?.colorHex) ?? .accentColor
+            return Color(dayline: catalog.list(named: name)?.colorHex) ?? .accentColor
         case .tag:
-            return Color(hex: catalog.tag(named: String(source))?.colorHex) ?? .purple
+            return Color(dayline: catalog.tag(named: String(source))?.colorHex) ?? .purple
         case .priority:
-            let parsed = QuickAddParser.parse(String(draft.text[token.range]), context: appState.parserContext())
+            let parsed = QuickAddParser.parse(String(draft.text[token.range]), context: parserContext)
             return parsed.priority.flatMap { Priority(rawValue: $0.rawValue) }?.color ?? .orange
         }
     }
@@ -200,7 +207,7 @@ private struct QuickAddEditor: View {
     private func submit(openDetail: Bool) {
         // The editor can report a fast burst's last keystroke late; add what it shows now.
         draft.setText(String(text.characters).filter { !$0.isNewline })
-        let parsed = draft.parse(context: appState.parserContext())
+        let parsed = draft.parse(context: parserContext)
         let plan = QuickAddPlan(parsed: parsed, placement: placement, catalog: catalog, ignoring: ignored)
         guard plan.canAdd, let added = services.quickAdd(plan, undoManager: undoManager) else { return }
         let summary = DueText.summary(for: added.task, today: appState.today, calendar: appState.calendar)
@@ -319,7 +326,7 @@ private struct QuickAddEditor: View {
                     } label: {
                         HStack(spacing: 4) {
                             Circle()
-                                .fill(Color(hex: entry.colorHex) ?? .secondary)
+                                .fill(Color(dayline: entry.colorHex) ?? .secondary)
                                 .frame(width: 8, height: 8)
                             Text(kind == .tag ? "@\(entry.name)" : entry.name)
                         }

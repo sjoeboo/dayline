@@ -260,3 +260,60 @@ struct QuickAddTests {
         #expect(elapsed < .seconds(2))
     }
 }
+
+/// Prompt 09 acceptance: "🏠 Home" inside "📁 Personal" resolves from `#Home` and `#🏠 Home`.
+@MainActor
+struct OrganizationResolutionTests {
+    @Test func homeResolvesWithAndWithoutItsEmoji() throws {
+        let f = try Fixture()
+        let personal = try f.organization.createFolder(name: "📁 Personal")
+        let home = try f.organization.createList(name: "🏠 Home", folder: personal, colorHex: DaylinePalette.green.key)
+        let catalog = QuickAddCatalog.from(lists: try f.context.fetch(FetchDescriptor<TaskList>()), tags: [])
+        let context = ParserContext(
+            now: instant("2026-12-01T10:00:00-05:00"), calendar: calendar("America/New_York"),
+            knownListNames: catalog.lists.map(\.name))
+        for text in ["fix door #Home", "fix door #🏠 Home", "fix door #home", "fix door #\"🏠 Home\""] {
+            let parsed = QuickAddParser.parse(text, context: context)
+            let plan = QuickAddPlan(parsed: parsed, placement: NewTaskPlacement(), catalog: catalog)
+            #expect(
+                plan.list == .existing(QuickAddCatalog.Entry(id: home.id, name: "🏠 Home", colorHex: "green")), "\(text)"
+            )
+            #expect(plan.title == "fix door", "\(text)")
+        }
+        #expect(catalog.suggestions(.list, matching: "ho").first?.name == "🏠 Home")
+        #expect(home.folder?.id == personal.id)
+    }
+
+    @Test func archiveAndDuplicate() throws {
+        let f = try Fixture()
+        let list = try f.organization.createList(name: "Trips", colorHex: "teal", symbolName: "airplane")
+        let next = try f.organization.createList(name: "Zed")
+        try f.tasks.create(title: "pack", list: list)
+        let done = try f.tasks.create(title: "book", list: list)
+        try f.tasks.complete(done)
+
+        let copy = try f.organization.duplicate(list, tasks: f.tasks)
+        #expect(copy.name == "Trips copy")
+        #expect(copy.colorHex == "teal")
+        #expect(copy.symbolName == "airplane")
+        #expect((copy.tasks ?? []).map(\.title) == ["pack"], "open tasks only")
+        #expect(copy.sortOrder > list.sortOrder && copy.sortOrder < next.sortOrder)
+        #expect((list.tasks ?? []).count == 2, "the original keeps its tasks")
+
+        try f.organization.setArchived(list, true)
+        let catalog = QuickAddCatalog.from(lists: try f.context.fetch(FetchDescriptor<TaskList>()), tags: [])
+        #expect(catalog.list(named: "Trips") == nil, "archived lists aren't offered")
+        try f.organization.setArchived(list, false)
+        #expect(!list.isArchived)
+    }
+
+    @Test func namesAreCleanedOnSave() throws {
+        let f = try Fixture()
+        let list = try f.organization.createList(name: "  Cafe\u{301}   list ")
+        #expect(list.name == "Café list")
+        try f.organization.update(list) { $0.name = " Renamed  list" }
+        #expect(list.name == "Renamed list")
+        let tag = try f.organization.tag(named: "@CAFÉ")
+        #expect(try f.organization.tag(named: "cafe").id == tag.id)
+    }
+}

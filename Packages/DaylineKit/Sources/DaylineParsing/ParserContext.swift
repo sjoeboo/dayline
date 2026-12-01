@@ -18,6 +18,8 @@ public struct ParserContext: Sendable {
     public var morningMinute: Int
     public var afternoonMinute: Int
     public var eveningMinute: Int
+    /// Existing list names. A `#` followed by one of them, spaces included ("#🏠 Home", "#Side Projects"), is that list.
+    public var knownListNames: [String]
 
     public init(
         now: Date,
@@ -29,7 +31,8 @@ public struct ParserContext: Sendable {
         tonightMinute: Int = 19 * 60,
         morningMinute: Int = 9 * 60,
         afternoonMinute: Int = 15 * 60,
-        eveningMinute: Int = 19 * 60
+        eveningMinute: Int = 19 * 60,
+        knownListNames: [String] = []
     ) {
         self.now = now
         self.calendar = calendar
@@ -41,6 +44,7 @@ public struct ParserContext: Sendable {
         self.morningMinute = morningMinute
         self.afternoonMinute = afternoonMinute
         self.eveningMinute = eveningMinute
+        self.knownListNames = knownListNames
     }
 
     /// `calendar` with `timeZone` and `weekStart` applied.

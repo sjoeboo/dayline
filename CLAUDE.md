@@ -122,4 +122,7 @@ xcrun simctl io booted screenshot shot.png
   `QuickAddDraft` (text + un-applied tokens that follow edits) and `QuickAddPlan` (parse + context defaults → task) in
   `DaylineCore`. Writes go through `AppServices.quickAdd`, which registers the undo. Keep the `@Query`s in the outer
   view so keystrokes don't rebuild the catalog. Notes: D26.
+- Organization (prompt 09): colors go through `Color(dayline:)` (palette key or `#RRGGBB`, light/dark aware); never
+  `Color(hex:)` for folder/list/tag colors. Names: `NameNormalization` in `DaylineParsing` (D27). Management actions
+  live in `AppServices+Organization.swift`; the editor sheet is `OrganizationEditor` via `AppState.organizationEditor`.
 - On iOS don't add a `primaryAction` to `contextMenu(forSelectionType:)`: it swallows the tap that selects a row.

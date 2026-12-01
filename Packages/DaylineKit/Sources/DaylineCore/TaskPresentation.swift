@@ -82,6 +82,8 @@ public struct TaskRowMetadata: Equatable {
     public var listName: String?
     public var listColorHex: String?
     public var tagNames: [String]
+    /// Stored colors of `tagNames`, same order.
+    public var tagColors: [String?]
     public var subtasks: SubtaskProgress?
     public var hasNotes: Bool
 
@@ -100,6 +102,7 @@ public struct TaskRowMetadata: Equatable {
             listColorHex = list.colorHex
         }
         tagNames = task.orderedTags.map(\.name)
+        tagColors = task.orderedTags.map(\.colorHex)
         let subtaskList = task.subtasks ?? []
         subtasks =
             subtaskList.isEmpty

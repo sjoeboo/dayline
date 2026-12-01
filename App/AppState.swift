@@ -27,6 +27,8 @@ final class AppState {
         set { selectedTaskIDs = newValue.map { [$0] } ?? [] }
     }
     var searchText = ""
+    /// The create/edit sheet for a folder, list or tag.
+    var organizationEditor: OrganizationEditRequest?
     /// The quick-add sheet (⌘N, "+").
     var isQuickAddPresented = false {
         didSet { if !isQuickAddPresented { quickAddPlacement = nil } }
@@ -105,4 +107,16 @@ final class AppState {
 struct ScheduleRequest: Identifiable, Equatable {
     let id = UUID()
     let taskIDs: Set<UUID>
+}
+
+/// What the organization editor sheet creates or edits.
+enum OrganizationEditRequest: Identifiable, Hashable {
+    case newFolder
+    case newList(folderID: UUID?)
+    case newTag
+    case folder(UUID)
+    case list(UUID)
+    case tag(UUID)
+
+    var id: Self { self }
 }

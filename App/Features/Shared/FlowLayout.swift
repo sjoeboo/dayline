@@ -57,7 +57,7 @@ struct TagChip: View {
             .font(.caption2)
             .padding(.horizontal, 6)
             .padding(.vertical, 2)
-            .background((Color(hex: colorHex) ?? .secondary).opacity(0.15), in: Capsule())
-            .foregroundStyle(Color(hex: colorHex) ?? .secondary)
+            .background((Color(dayline: colorHex) ?? .secondary).opacity(0.15), in: Capsule())
+            .foregroundStyle(Color(dayline: colorHex) ?? .secondary)
     }
 }

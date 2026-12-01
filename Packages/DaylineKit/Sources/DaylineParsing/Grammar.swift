@@ -27,6 +27,8 @@ struct Grammar {
     /// Logical today (rollover hour applied).
     let today: LocalDay
     let monthFirst: Bool
+    /// Known list names that span several words, longest first, as (key, word count, name).
+    let multiWordLists: [(key: String, words: Int, name: String)]
 
     init(words: [Word], context: ParserContext) {
         self.words = words
@@ -34,6 +36,11 @@ struct Grammar {
         self.calendar = context.effectiveCalendar
         self.today = LogicalDay.today(now: context.now, calendar: calendar, dayEndsAtHour: context.dayEndsAtHour)
         self.monthFirst = context.monthFirst
+        self.multiWordLists = context.knownListNames.compactMap { name in
+            let clean = NameNormalization.clean(name)
+            let count = clean.split(separator: " ").count
+            return count > 1 ? (NameNormalization.key(clean), count, clean) : nil
+        }.sorted { $0.words > $1.words }
     }
 
     func word(_ index: Int) -> String? { index >= 0 && index < words.count ? words[index].lower : nil }
@@ -53,6 +60,7 @@ struct Grammar {
         }
         if let (minutes, end) = matchDuration(at: index) { add(.duration, .duration(minutes), end: end) }
         if let (kind, value) = matchSymbolToken(at: index) { add(kind, value, end: index + 1) }
+        if let (name, end) = matchKnownList(at: index) { add(.list, .list(name), end: end) }
         return found
     }
 
@@ -77,6 +85,16 @@ struct Grammar {
             let name = String(original.dropFirst())
             guard !name.hasPrefix("@") else { return nil }
             return (.tag, .tag(name))
+        }
+        return nil
+    }
+
+    /// `#` plus the words of a known multi-word list name ("#🏠 Home"). Longer than a plain `#word`, so it wins.
+    func matchKnownList(at index: Int) -> (String, Int)? {
+        guard !multiWordLists.isEmpty, wordText(index).hasPrefix("#"), wordText(index).count > 1 else { return nil }
+        for list in multiWordLists where index + list.words <= words.count {
+            let typed = (index..<index + list.words).map { String(wordText($0)) }.joined(separator: " ").dropFirst()
+            if NameNormalization.key(String(typed)) == list.key { return (list.name, index + list.words) }
         }
         return nil
     }

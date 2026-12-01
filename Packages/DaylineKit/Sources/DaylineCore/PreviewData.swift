@@ -20,18 +20,18 @@ public enum PreviewData {
             context: context, now: { now }, recurrence: ScheduleRecurrenceAdvancer(calendar: calendar))
         let today = LogicalDay.today(now: now, calendar: calendar)
 
-        let home = try organization.createFolder(name: "🏠 Home", colorHex: PaletteColor.orange.hex)
-        let work = try organization.createFolder(name: "💼 Work", colorHex: PaletteColor.blue.hex)
+        let home = try organization.createFolder(name: "🏠 Home", colorHex: DaylinePalette.orange.key)
+        let work = try organization.createFolder(name: "💼 Work", colorHex: DaylinePalette.blue.key)
         let errands = try organization.createList(
-            name: "Errands", folder: home, colorHex: PaletteColor.green.hex, symbolName: "cart")
-        let chores = try organization.createList(name: "🧹 Chores", folder: home, colorHex: PaletteColor.teal.hex)
+            name: "Errands", folder: home, colorHex: DaylinePalette.green.key, symbolName: "cart")
+        let chores = try organization.createList(name: "🧹 Chores", folder: home, colorHex: DaylinePalette.teal.key)
         let projects = try organization.createList(
-            name: "Projects", folder: work, colorHex: PaletteColor.indigo.hex, symbolName: "hammer")
-        let reading = try organization.createList(name: "📚 Reading", colorHex: PaletteColor.purple.hex)
+            name: "Projects", folder: work, colorHex: DaylinePalette.indigo.key, symbolName: "hammer")
+        let reading = try organization.createList(name: "📚 Reading", colorHex: DaylinePalette.purple.key)
 
-        let urgent = try organization.tag(named: "urgent", colorHex: PaletteColor.red.hex)
+        let urgent = try organization.tag(named: "urgent", colorHex: DaylinePalette.red.key)
         let party = try organization.tag(named: "🎉")
-        let workTag = try organization.tag(named: "work", colorHex: PaletteColor.blue.hex)
+        let workTag = try organization.tag(named: "work", colorHex: DaylinePalette.blue.key)
 
         try tasks.create(title: "Process inbox")
         try tasks.create(title: "Call the dentist", dueDay: today, priority: .medium)

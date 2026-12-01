@@ -4,7 +4,11 @@ import DaylineRecurrence
 import SwiftData
 import SwiftUI
 
-/// Smart lists → folders (collapsible) → lists without a folder → tags (PROJECT.md §5.1).
+/// Smart lists → folders (collapsible) → lists without a folder → tags → archived lists (PROJECT.md §5.1, §5.8).
+///
+/// Management: the add menu, context menus (edit, color, move, duplicate, archive, delete with a summary of what
+/// happens), drag to reorder within a section, and dragging a list onto a folder (or into another folder's lists)
+/// to move it. On iPhone, reordering uses Edit mode.
 struct SidebarView: View {
     @Environment(AppState.self) private var appState
     @Environment(AppServices.self) private var services
@@ -14,7 +18,11 @@ struct SidebarView: View {
         filter: #Predicate<TaskList> { $0.folder == nil && !$0.isArchived },
         sort: \TaskList.sortOrder
     ) private var looseLists: [TaskList]
+    @Query(filter: #Predicate<TaskList> { $0.isArchived }, sort: \TaskList.name) private var archivedLists: [TaskList]
     @Query(sort: \Tag.sortOrder) private var tags: [Tag]
+
+    @AppStorage("sidebarArchivedExpanded") private var showsArchived = false
+    @State private var pendingDeletion: OrganizationItem?
 
     var body: some View {
         @Bindable var appState = appState
@@ -28,31 +36,66 @@ struct SidebarView: View {
             if !folders.isEmpty {
                 Section("Folders") {
                     ForEach(folders) { folder in
-                        FolderRow(folder: folder)
+                        folderRow(folder)
                     }
+                    .onMove { services.reorder(folders, from: $0, to: $1) }
                 }
             }
             if !looseLists.isEmpty {
                 Section("Lists") {
-                    ForEach(looseLists) { list in
-                        ListRow(list: list).tag(SidebarSelection.list(list.id))
-                    }
+                    listRows(looseLists, in: nil)
                 }
             }
             if !tags.isEmpty {
                 Section("Tags") {
                     ForEach(tags) { tag in
-                        TagRow(tag: tag).tag(SidebarSelection.tag(tag.id))
+                        TagRow(tag: tag)
+                            .tag(SidebarSelection.tag(tag.id))
+                            .contextMenu { menu(for: .tag(tag)) }
+                    }
+                    .onMove { services.reorder(tags, from: $0, to: $1) }
+                }
+            }
+            if !archivedLists.isEmpty {
+                Section {
+                    DisclosureGroup(isExpanded: $showsArchived) {
+                        ForEach(archivedLists) { list in
+                            ListRow(list: list)
+                                .foregroundStyle(.secondary)
+                                .tag(SidebarSelection.list(list.id))
+                                .contextMenu {
+                                    Button("Restore", systemImage: "arrow.uturn.backward") {
+                                        services.setArchived(list, false)
+                                    }
+                                    Button("Delete…", systemImage: "trash", role: .destructive) {
+                                        pendingDeletion = .list(list)
+                                    }
+                                }
+                        }
+                    } label: {
+                        Label("Archived", systemImage: "archivebox").badge(archivedLists.count)
                     }
                 }
             }
         }
         .navigationTitle("Dayline")
+        .confirmationDialog(
+            deletionTitle, isPresented: isConfirmingDeletion, titleVisibility: .visible, presenting: pendingDeletion
+        ) { item in
+            Button("Delete", role: .destructive) { services.delete(item) }
+        } message: { item in
+            Text(item.deletionMessage)
+        }
         #if os(macOS)
             .navigationSplitViewColumnWidth(min: 200, ideal: 230)
+            .toolbar {
+                ToolbarItem { addMenu }
+            }
         #endif
         #if os(iOS)
             .toolbar {
+                ToolbarItem(placement: .topBarTrailing) { addMenu }
+                ToolbarItem(placement: .topBarTrailing) { EditButton() }
                 // Same spot as the task list's "+", so adding a task is one tap from anywhere.
                 ToolbarItem(placement: .bottomBar) { Spacer() }
                 ToolbarItem(placement: .bottomBar) {
@@ -62,7 +105,7 @@ struct SidebarView: View {
                     .accessibilityHint("Adds to the Inbox")
                 }
                 #if DEBUG
-                    ToolbarItem(placement: .topBarTrailing) {
+                    ToolbarItem(placement: .topBarLeading) {
                         Menu("Debug", systemImage: "ladybug") {
                             Button("Seed Sample Data") { services.seedSampleData() }
                             Button("Erase All Data", role: .destructive) { services.eraseAllData() }
@@ -71,6 +114,133 @@ struct SidebarView: View {
                 #endif
             }
         #endif
+    }
+
+    private var addMenu: some View {
+        Menu("Add", systemImage: "folder.badge.plus") {
+            Button("New List", systemImage: "list.bullet") { appState.organizationEditor = .newList(folderID: nil) }
+            Button("New Folder", systemImage: "folder") { appState.organizationEditor = .newFolder }
+            Button("New Tag", systemImage: "tag") { appState.organizationEditor = .newTag }
+        }
+        .help("New List, Folder or Tag")
+    }
+
+    // MARK: - Rows
+
+    private func folderRow(_ folder: Folder) -> some View {
+        DisclosureGroup(isExpanded: expanded(folder)) {
+            listRows(folder.visibleLists, in: folder)
+        } label: {
+            Label {
+                Text(NameIcon.split(folder.name).title)
+            } icon: {
+                NameIconView(name: folder.name, colorHex: folder.colorHex, fallbackSymbol: "folder")
+            }
+            .dropDestination(for: String.self) { items, _ in
+                let ids = items.compactMap(ListDrag.listID)
+                for id in ids { if let list = services.list(withID: id) { services.move(list, toFolder: folder) } }
+                return !ids.isEmpty
+            }
+        }
+        .contextMenu { menu(for: .folder(folder)) }
+    }
+
+    private func listRows(_ lists: [TaskList], in folder: Folder?) -> some View {
+        ForEach(lists) { list in
+            ListRow(list: list)
+                .tag(SidebarSelection.list(list.id))
+                .contextMenu { menu(for: .list(list)) }
+                .itemProvider { NSItemProvider(object: ListDrag.payload(list.id) as NSString) }
+        }
+        .onMove { services.reorder(lists, from: $0, to: $1) }
+        .onInsert(of: [.plainText]) { index, providers in
+            insertLists(from: providers, into: folder?.id, at: index)
+        }
+    }
+
+    /// Collapsing is a synced folder property, written through the repository.
+    private func expanded(_ folder: Folder) -> Binding<Bool> {
+        Binding(
+            get: { !folder.isCollapsed },
+            set: { isExpanded in try? services.organization.update(folder) { $0.isCollapsed = !isExpanded } })
+    }
+
+    private func insertLists(from providers: [NSItemProvider], into folderID: UUID?, at index: Int) {
+        let services = services
+        for provider in providers {
+            _ = provider.loadObject(ofClass: NSString.self) { object, _ in
+                guard let text = object as? String, let id = ListDrag.listID(text) else { return }
+                Task { @MainActor in
+                    guard let list = services.list(withID: id) else { return }
+                    services.move(list, toFolder: folderID.flatMap(services.folder(withID:)), at: index)
+                }
+            }
+        }
+    }
+
+    // MARK: - Menus
+
+    @ViewBuilder
+    private func menu(for item: OrganizationItem) -> some View {
+        Button("Edit…", systemImage: "pencil") {
+            switch item {
+            case .folder(let folder): appState.organizationEditor = .folder(folder.id)
+            case .list(let list): appState.organizationEditor = .list(list.id)
+            case .tag(let tag): appState.organizationEditor = .tag(tag.id)
+            }
+        }
+        Menu("Color", systemImage: "paintpalette") {
+            Button("None") { services.setColor(nil, of: item) }
+            Divider()
+            ForEach(DaylinePalette.allCases) { entry in
+                Button {
+                    services.setColor(entry.key, of: item)
+                } label: {
+                    if DaylineColor(stored: item.colorHex) == .palette(entry) {
+                        Label(entry.name, systemImage: "checkmark")
+                    } else {
+                        Text(entry.name)
+                    }
+                }
+            }
+        }
+        switch item {
+        case .folder(let folder):
+            Button("New List in Folder", systemImage: "plus") {
+                appState.organizationEditor = .newList(folderID: folder.id)
+            }
+        case .list(let list):
+            Menu("Move to", systemImage: "folder") {
+                Button("No Folder") { services.move(list, toFolder: nil) }
+                ForEach(folders) { folder in
+                    Button(folder.name) { services.move(list, toFolder: folder) }
+                }
+            }
+            Button("Duplicate", systemImage: "plus.square.on.square") { services.duplicate(list) }
+            Button("Archive", systemImage: "archivebox") { services.setArchived(list, true) }
+        case .tag:
+            EmptyView()
+        }
+        Divider()
+        Button("Delete…", systemImage: "trash", role: .destructive) { pendingDeletion = item }
+    }
+
+    private var deletionTitle: String {
+        pendingDeletion.map { String(localized: "Delete “\($0.name)”?") } ?? ""
+    }
+
+    private var isConfirmingDeletion: Binding<Bool> {
+        Binding(get: { pendingDeletion != nil }, set: { if !$0 { pendingDeletion = nil } })
+    }
+}
+
+/// The text a list row carries when dragged: `dayline-list:<uuid>`.
+enum ListDrag {
+    static func payload(_ id: UUID) -> String { "dayline-list:\(id.uuidString)" }
+
+    static func listID(_ text: String) -> UUID? {
+        guard text.hasPrefix("dayline-list:") else { return nil }
+        return UUID(uuidString: String(text.dropFirst("dayline-list:".count)))
     }
 }
 
@@ -102,41 +272,16 @@ private struct CountedSmartListRow: View {
     }
 }
 
-private struct FolderRow: View {
-    let folder: Folder
-    @Environment(AppServices.self) private var services
-
-    var body: some View {
-        DisclosureGroup(isExpanded: expanded) {
-            ForEach(folder.visibleLists) { list in
-                ListRow(list: list).tag(SidebarSelection.list(list.id))
-            }
-        } label: {
-            Label {
-                Text(NameIcon.split(folder.name).title)
-            } icon: {
-                NameIconView(name: folder.name, colorHex: folder.colorHex, fallbackSymbol: "folder")
-            }
-        }
-    }
-
-    /// Collapsing is a synced folder property, written through the repository.
-    private var expanded: Binding<Bool> {
-        Binding(
-            get: { !folder.isCollapsed },
-            set: { isExpanded in try? services.organization.update(folder) { $0.isCollapsed = !isExpanded } })
-    }
-}
-
 struct ListRow: View {
     let list: TaskList
 
     var body: some View {
         Label {
-            Text(NameIcon.split(list.name).title)
+            // With a symbol icon, a leading emoji stays part of the name.
+            Text(list.symbolName == nil ? NameIcon.split(list.name).title : list.name)
         } icon: {
             if let symbol = list.symbolName {
-                Image(systemName: symbol).foregroundStyle(Color(hex: list.colorHex) ?? .accentColor)
+                Image(systemName: symbol).foregroundStyle(Color(dayline: list.colorHex) ?? .accentColor)
             } else {
                 NameIconView(name: list.name, colorHex: list.colorHex, fallbackSymbol: "list.bullet")
             }
@@ -152,13 +297,13 @@ private struct TagRow: View {
         Label {
             Text(tag.name)
         } icon: {
-            Image(systemName: "tag").foregroundStyle(Color(hex: tag.colorHex) ?? .secondary)
+            Image(systemName: "tag").foregroundStyle(Color(dayline: tag.colorHex) ?? .secondary)
         }
     }
 }
 
 /// A leading emoji in the name becomes the icon; otherwise a tinted SF Symbol.
-private struct NameIconView: View {
+struct NameIconView: View {
     let name: String
     let colorHex: String?
     let fallbackSymbol: String
@@ -167,7 +312,7 @@ private struct NameIconView: View {
         if let emoji = NameIcon.split(name).emoji {
             Text(emoji)
         } else {
-            Image(systemName: fallbackSymbol).foregroundStyle(Color(hex: colorHex) ?? .accentColor)
+            Image(systemName: fallbackSymbol).foregroundStyle(Color(dayline: colorHex) ?? .accentColor)
         }
     }
 }
