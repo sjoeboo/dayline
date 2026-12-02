@@ -49,9 +49,8 @@ struct NotesEditor: View {
     private var notes: Binding<String> {
         Binding(
             get: { task.notesMarkdown },
-            set: { value in
-                services.perform("Edit notes") { try services.tasks.update(task) { $0.notesMarkdown = value } }
-            })
+            // Debounced: saved when typing pauses (m3).
+            set: { value in services.tasks.edit(task) { $0.notesMarkdown = value } })
     }
 }
 

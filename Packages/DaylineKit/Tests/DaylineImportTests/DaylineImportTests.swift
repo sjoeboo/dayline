@@ -371,3 +371,30 @@ private func seed(_ context: ModelContext) -> (task: TodoTask, tag: DaylineModel
     }
     #expect(ImportError.unsupportedVersion(2).errorDescription?.contains("Update Dayline") == true)
 }
+
+@MainActor
+@Test func importValidatesTaskFields() throws {
+    let json = #"""
+        {"format": "dayline-export", "version": 1, "exportedAt": "2026-12-01T12:00:00.000Z",
+         "tasks": [
+          {"id": "6F9619FF-8B86-D011-B42D-00C04FC964FF", "title": "Bad", "createdAt": "2026-12-01T12:00:00.000Z",
+           "dueDay": "garbage", "dueMinute": 5000, "reminderOffsets": [-5, 10, 10]},
+          {"id": "6F9619FF-8B86-D011-B42D-00C04FC964FF", "title": "Twice", "createdAt": "2026-12-01T12:00:00.000Z",
+           "dueDay": "2026-12-03", "dueMinute": 5000, "durationMinutes": -3, "reminderOffsets": [-5, 10, 10]}
+         ]}
+        """#
+    let plan = try DaylineJSONImporter().plan(Data(json.utf8), context: context())
+    let bad = plan.payload.tasks[0]
+    #expect(bad.dueDay == nil)
+    #expect(bad.dueMinute == nil)
+    let twice = plan.payload.tasks[1]
+    #expect(twice.dueDay == "2026-12-03")
+    #expect(twice.dueMinute == nil)
+    #expect(twice.durationMinutes == nil)
+    #expect(twice.reminderOffsets == [10])
+    let container = try makeContainer()  // keep the container alive while using its context
+    let store = container.mainContext
+    let result = try ImportApplier.apply(plan, to: store, now: now)
+    #expect(result.taskIDs.count == 1)
+    #expect(try store.fetchCount(FetchDescriptor<TodoTask>()) == 1)
+}

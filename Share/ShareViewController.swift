@@ -116,7 +116,9 @@ private struct ShareView: View {
                     }
                 }
                 if failed {
-                    Text("Couldn't add the task. Open Dayline and try again.").foregroundStyle(.red)
+                    Text(
+                        "Couldn't add that. Give the task a name (a date alone isn't enough), or open Dayline and try again."
+                    ).foregroundStyle(.red)
                 }
             }
             .formStyle(.grouped)
@@ -152,7 +154,11 @@ private struct ShareView: View {
                 let task = try AddTaskAction.add(
                     text, context: context, tasks: SharedStore.tasks(), organization: SharedStore.organization(),
                     settings: settings)
-            else { return }
+            else {
+                // Text that's only a date ("tomorrow 5pm") leaves no title.
+                failed = true
+                return
+            }
             if let url = content.url {
                 task.notesMarkdown = task.notesMarkdown.isEmpty ? url.absoluteString : "\(task.notesMarkdown)\n\n\(url)"
                 try SharedStore.container.mainContext.save()

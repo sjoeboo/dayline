@@ -62,6 +62,33 @@ public final class TaskRepository {
         try context.save()
     }
 
+    /// Typing (title, notes): applies the change and `updatedAt` now, but saves once typing pauses, so a long note
+    /// isn't a CloudKit upload, widget reload and reminder check per keystroke (m3). Any other save writes it sooner.
+    public func edit(_ task: TodoTask, _ change: (TodoTask) -> Void) {
+        change(task)
+        task.updatedAt = now()
+        pendingSave?.cancel()
+        // Weak: a pending save must not outlive the repository (and its store).
+        pendingSave = Task { [weak self, saveDelay] in
+            try? await Task.sleep(for: saveDelay)
+            guard !Task.isCancelled, let self else { return }
+            self.pendingSave = nil
+            try? self.context.save()
+        }
+    }
+
+    /// Saves now if an `edit` is waiting.
+    public func flushEdits() throws {
+        guard pendingSave != nil else { return }
+        pendingSave?.cancel()
+        pendingSave = nil
+        try context.save()
+    }
+
+    private var pendingSave: Task<Void, Never>?
+    /// How long `edit` waits for typing to pause.
+    public var saveDelay: Duration = .milliseconds(600)
+
     /// Moves a task to another list (nil = Inbox), placing it last there.
     public func move(_ task: TodoTask, to list: TaskList?) throws {
         guard task.list?.persistentModelID != list?.persistentModelID else { return }

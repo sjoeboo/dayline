@@ -147,7 +147,9 @@ private struct DayColumn: View {
                     return dropTasks(payloads, minute: minute)
                 }
 
-                if day.day == appState.today { NowLine(hourHeight: hourHeight) }
+                // The calendar day of now (not the logical day): after midnight but before the day ends, the line
+                // belongs on the new date's column at its clock time (m10).
+                if day.day == LocalDay(appState.now(), calendar: appState.calendar) { NowLine(hourHeight: hourHeight) }
 
                 ForEach(TimelineLayout.layout(day.timed), id: \.id) { frame in
                     if let item = day.timed.first(where: { $0.id == frame.id }) {

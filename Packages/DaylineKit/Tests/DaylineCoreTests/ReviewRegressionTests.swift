@@ -2,6 +2,7 @@ import DaylineModels
 import DaylineParsing
 import DaylineRecurrence
 import Foundation
+import SwiftData
 import Testing
 
 @testable import DaylineCore
@@ -74,5 +75,59 @@ struct ReviewRegressionTests {
         #expect(LocalDay("0001-01-01")!.adding(days: -10).string == "0001-01-01")
         let draft = ScheduleDraft(dueDay: LocalDay("9990-01-01")!, recurrence: .yearly(month: 1, day: 1, every: 999))
         #expect(draft.upcomingOccurrences(calendar: calendar).count <= 3)
+    }
+}
+
+/// M6: the app never creates the same-named siblings that DedupeService would merge away.
+@MainActor
+struct UniqueNameTests {
+    @Test func duplicatesAndNewListsGetFreeNames() throws {
+        let f = try Fixture()
+        let packing = try f.organization.createList(name: "Packing")
+        let first = try f.organization.duplicate(packing, tasks: f.tasks)
+        let second = try f.organization.duplicate(packing, tasks: f.tasks)
+        #expect(first.name == "Packing copy")
+        #expect(second.name == "Packing copy 2")
+        #expect(try f.organization.createList(name: "packing").name == "packing 2")
+
+        let folder = try f.organization.createFolder(name: "Home")
+        #expect(try f.organization.createFolder(name: "home").name == "home 2")
+        // A same name in another folder is fine.
+        #expect(try f.organization.createList(name: "Packing", folder: folder).name == "Packing")
+
+        // Renaming onto a sibling's name, or moving next to one, also gets a free name.
+        try f.organization.update(first) { $0.name = "Packing" }
+        #expect(first.name == "Packing 3")  // "Packing" and "packing 2" are taken
+        try f.organization.update(second) { $0.name = "Packing" }
+        #expect(second.name == "Packing 4")
+        try f.organization.move(second, to: folder)  // next to the folder's own "Packing"
+        #expect(second.name == "Packing 4")
+        let other = try f.organization.createList(name: "Packing 4")
+        #expect(other.name == "Packing 4")  // free again at the top level once `second` moved
+
+        let report = try DedupeService(context: f.context, now: { .now }).run()
+        #expect(report.lists == 0)
+        #expect(report.folders == 0)
+    }
+}
+
+/// m3: typing saves once it pauses, not per keystroke.
+@MainActor
+struct DebouncedEditTests {
+    @Test func editsCoalesceIntoOneSave() async throws {
+        let f = try Fixture()
+        let task = try f.tasks.create(title: "T")
+        f.tasks.saveDelay = .milliseconds(50)
+        var saves = 0
+        let observer = NotificationCenter.default.addObserver(
+            forName: ModelContext.didSave, object: f.context, queue: nil
+        ) { _ in saves += 1 }
+        defer { NotificationCenter.default.removeObserver(observer) }
+        for text in ["N", "No", "Not", "Note"] { f.tasks.edit(task) { $0.notesMarkdown = text } }
+        #expect(task.notesMarkdown == "Note")  // applied immediately
+        #expect(saves == 0)
+        for _ in 0..<40 where saves == 0 { try await Task.sleep(for: .milliseconds(50)) }
+        #expect(saves == 1)
+        #expect(!f.context.hasChanges)
     }
 }

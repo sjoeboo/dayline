@@ -3,6 +3,7 @@
     import Carbon.HIToolbox
     import DaylineCore
     import SwiftUI
+    import os
 
     /// A system-wide shortcut through Carbon's `RegisterEventHotKey`, which works in the sandbox and needs no
     /// accessibility permission. One shortcut at a time.
@@ -18,7 +19,12 @@
             guard let (keyCode, modifiers) = Self.carbon(shortcut) else { return }
             Self.installHandler()
             let id = EventHotKeyID(signature: OSType(0x4459_4C4E), id: 1)  // "DYLN"
-            RegisterEventHotKey(keyCode, modifiers, id, GetApplicationEventTarget(), 0, &ref)
+            let status = RegisterEventHotKey(keyCode, modifiers, id, GetApplicationEventTarget(), 0, &ref)
+            if status != noErr {
+                // Usually another app owns the shortcut; pick a different one in Settings → General.
+                Logger(subsystem: "dev.dayline.Dayline", category: "HotKey")
+                    .error("Global shortcut \(shortcut.rawValue, privacy: .public) unavailable (\(status))")
+            }
         }
 
         func unregister() {

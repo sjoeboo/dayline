@@ -86,6 +86,12 @@ final class AppState {
     @ObservationIgnored private var ticker: Task<Void, Never>?
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
 
+    /// List windows each have an AppState; closing one must not leave its observers and timer running.
+    isolated deinit {
+        ticker?.cancel()
+        for observer in observers { NotificationCenter.default.removeObserver(observer) }
+    }
+
     init() {
         today = LogicalDay.today(
             now: AppClock.now(), calendar: .autoupdatingCurrent,

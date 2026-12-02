@@ -25,7 +25,7 @@ struct TaskDetailView: View {
                     CompletionCheckbox(isCompleted: task.isCompleted, priority: task.priorityLevel) {
                         services.toggleCompletion([task.id])
                     }
-                    TextField("Title", text: binding(\.title), prompt: Text("Title"), axis: .vertical)
+                    TextField("Title", text: typingBinding(\.title), prompt: Text("Title"), axis: .vertical)
                         .labelsHidden()
                         .font(.title3.weight(.semibold))
                         .focused($focus, equals: .title)
@@ -115,6 +115,14 @@ struct TaskDetailView: View {
         guard let rule = task.recurrenceRule else { return summary }
         return summary + " · "
             + RecurrenceFormatter.summary(for: rule, anchor: task.dueLocalDay, calendar: appState.calendar)
+    }
+
+    /// For typed text: written through the repository's debounced `edit` (saved when typing pauses).
+    private func typingBinding(_ keyPath: ReferenceWritableKeyPath<TodoTask, String>) -> Binding<String> {
+        Binding(
+            get: { task[keyPath: keyPath] },
+            set: { value in services.tasks.edit(task) { $0[keyPath: keyPath] = value } }
+        )
     }
 
     /// A binding that writes through the repository.

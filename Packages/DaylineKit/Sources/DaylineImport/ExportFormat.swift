@@ -249,10 +249,24 @@ public struct TaskRecord: Codable, Equatable, Sendable, Identifiable {
         title = try c.decode(String.self, forKey: .title)
         notes = try c.decodeIfPresent(String.self, forKey: .notes) ?? ""
         priority = min(max(try c.decodeIfPresent(Int.self, forKey: .priority) ?? 0, 0), 3)
-        dueDay = try c.decodeIfPresent(String.self, forKey: .dueDay)
-        dueMinute = try c.decodeIfPresent(Int.self, forKey: .dueMinute)
-        durationMinutes = try c.decodeIfPresent(Int.self, forKey: .durationMinutes)
-        reminderOffsets = try c.decodeIfPresent([Int].self, forKey: .reminderOffsets) ?? []
+        // Validated on the way in (m11): an unreadable day, an out-of-range time or a negative reminder is dropped
+        // rather than stored as something the app would misread.
+        dueDay = try c.decodeIfPresent(String.self, forKey: .dueDay).flatMap { LocalDay($0)?.string }
+        dueMinute =
+            dueDay == nil
+            ? nil
+            : try c.decodeIfPresent(Int.self, forKey: .dueMinute).flatMap {
+                (0..<(24 * 60)).contains($0) ? $0 : nil
+            }
+        durationMinutes =
+            dueMinute == nil
+            ? nil
+            : try c.decodeIfPresent(Int.self, forKey: .durationMinutes).flatMap {
+                $0 > 0 ? min($0, 24 * 60) : nil
+            }
+        reminderOffsets = Array(
+            Set((try c.decodeIfPresent([Int].self, forKey: .reminderOffsets) ?? []).filter { $0 >= 0 })
+        ).sorted()
         recurrence = try c.decodeIfPresent(RecurrenceRule.self, forKey: .recurrence)
         isCompleted = try c.decodeIfPresent(Bool.self, forKey: .isCompleted) ?? false
         completedAt = try c.decodeIfPresent(Date.self, forKey: .completedAt)

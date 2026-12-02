@@ -20,7 +20,7 @@ public final class OrganizationRepository {
     public func createFolder(name: String, colorHex: String? = nil) throws -> Folder {
         let existing = try context.fetch(FetchDescriptor<Folder>())
         let folder = Folder(
-            name: NameNormalization.clean(name), colorHex: colorHex,
+            name: Self.uniqueName(NameNormalization.clean(name), taken: existing.map(\.name)), colorHex: colorHex,
             sortOrder: SortOrder.after(existing.map(\.sortOrder)), now: now())
         context.insert(folder)
         try context.save()
@@ -29,7 +29,10 @@ public final class OrganizationRepository {
 
     public func update(_ folder: Folder, _ change: (Folder) -> Void) throws {
         change(folder)
-        folder.name = NameNormalization.clean(folder.name)
+        let others = try context.fetch(FetchDescriptor<Folder>()).filter {
+            $0.persistentModelID != folder.persistentModelID
+        }
+        folder.name = Self.uniqueName(NameNormalization.clean(folder.name), taken: others.map(\.name))
         folder.updatedAt = now()
         try context.save()
     }
@@ -56,7 +59,8 @@ public final class OrganizationRepository {
     ) throws -> TaskList {
         let siblings = try lists(in: folder)
         let list = TaskList(
-            name: NameNormalization.clean(name), colorHex: colorHex, symbolName: symbolName, folder: folder,
+            name: Self.uniqueName(NameNormalization.clean(name), taken: try allNames(in: folder)), colorHex: colorHex,
+            symbolName: symbolName, folder: folder,
             sortOrder: SortOrder.after(siblings.map(\.sortOrder)), now: now())
         context.insert(list)
         try context.save()
@@ -77,7 +81,8 @@ public final class OrganizationRepository {
         let siblings = try lists(in: list.folder).sorted { $0.sortOrder < $1.sortOrder }
         let next = siblings.first { $0.sortOrder > list.sortOrder }?.sortOrder
         let copy = TaskList(
-            name: String(localized: "\(list.name) copy"), colorHex: list.colorHex, symbolName: list.symbolName,
+            name: Self.uniqueName(String(localized: "\(list.name) copy"), taken: try allNames(in: list.folder)),
+            colorHex: list.colorHex, symbolName: list.symbolName,
             folder: list.folder, sortOrder: SortOrder.between(list.sortOrder, next) ?? list.sortOrder + SortOrder.step,
             now: now())
         context.insert(copy)
@@ -92,7 +97,8 @@ public final class OrganizationRepository {
 
     public func update(_ list: TaskList, _ change: (TaskList) -> Void) throws {
         change(list)
-        list.name = NameNormalization.clean(list.name)
+        list.name = Self.uniqueName(
+            NameNormalization.clean(list.name), taken: try allNames(in: list.folder, excluding: list))
         list.updatedAt = now()
         try context.save()
     }
@@ -101,6 +107,7 @@ public final class OrganizationRepository {
     public func move(_ list: TaskList, to folder: Folder?) throws {
         guard list.folder?.persistentModelID != folder?.persistentModelID else { return }
         let sortOrder = SortOrder.after(try lists(in: folder).map(\.sortOrder))
+        list.name = Self.uniqueName(list.name, taken: try allNames(in: folder, excluding: list))
         list.folder = folder
         list.sortOrder = sortOrder
         list.updatedAt = now()
@@ -117,6 +124,27 @@ public final class OrganizationRepository {
     public func delete(_ list: TaskList) throws {
         context.delete(list)
         try context.save()
+    }
+
+    // MARK: - Unique names
+
+    /// Every list name in `folder` (archived ones too: `DedupeService` merges same-named siblings regardless).
+    private func allNames(in folder: Folder?, excluding list: TaskList? = nil) throws -> [String] {
+        let folderID = folder?.id
+        return try context.fetch(FetchDescriptor<TaskList>())
+            .filter { $0.folder?.id == folderID && $0.persistentModelID != list?.persistentModelID }
+            .map(\.name)
+    }
+
+    /// `name`, or "name 2", "name 3", … if a sibling already has it (compared normalized). Same-named lists in one
+    /// folder (and same-named folders) are what `DedupeService` treats as sync duplicates and merges, so the app
+    /// never creates them itself (M6).
+    public static func uniqueName(_ name: String, taken: [String]) -> String {
+        let keys = Set(taken.map(NameNormalization.key))
+        guard keys.contains(NameNormalization.key(name)) else { return name }
+        var number = 2
+        while keys.contains(NameNormalization.key("\(name) \(number)")) { number += 1 }
+        return "\(name) \(number)"
     }
 
     // MARK: - Tags

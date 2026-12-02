@@ -122,7 +122,9 @@ public enum ImportApplier {
         }
 
         // Tasks.
-        for record in payload.tasks {
+        var seenTaskIDs = Set<UUID>()
+        // A file that lists the same task twice imports it once (m11).
+        for record in payload.tasks where seenTaskIDs.insert(record.id).inserted {
             let task: TodoTask
             if let existing = tasks[record.id] {
                 guard overwrite else {
