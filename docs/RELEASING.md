@@ -41,3 +41,14 @@ Before a release, also check:
 
 - The CHANGELOG `[Unreleased]` section is up to date. Move it under the new version.
 - A schema change since the last release has been deployed to Production (step 2).
+
+## Troubleshooting
+
+- **"Cloud signing permission error"**: the API key's role can't use Apple's cloud-managed distribution certificate.
+  Use an *Admin* key, or sign in to Xcode and run without the key:
+  `env -u ASC_KEY_PATH -u ASC_KEY_ID -u ASC_ISSUER_ID scripts/release.sh all --upload`.
+- **"Failed to Use Accounts … App Store Connect access is required"**: Xcode's saved session for your Apple ID has
+  expired, and the command line can't ask you to sign in. Xcode → Settings → Accounts → remove and re-add the
+  account (check the team shows *Admin* or *Account Holder*), then run the script again.
+- **"No Accounts"**: no Apple ID is signed in to Xcode and no API key is set.
+- To upload by hand, open `build/release/<platform>/Dayline.xcarchive` and use the Organizer's **Distribute App**.
