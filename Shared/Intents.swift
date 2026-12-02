@@ -203,6 +203,8 @@ struct NewTaskIntent: AppIntent {
     static let title: LocalizedStringResource = "New Task"
     static let description = IntentDescription(
         "Opens Dayline's quick add, ready to type. Good for the Action button or a Control Center control.")
+    /// Run from a control or the Action button, Dayline comes forward first, then Quick Add opens.
+    static let openAppWhenRun = true
 
     func perform() async throws -> some IntentResult & OpensIntent {
         .result(opensIntent: OpenURLIntent(DeepLink.newTask.url))

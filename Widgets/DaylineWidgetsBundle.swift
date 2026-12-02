@@ -6,5 +6,6 @@ struct DaylineWidgetsBundle: WidgetBundle {
     var body: some Widget {
         TodayWidget()
         UpcomingWidget()
+        NewTaskControl()
     }
 }

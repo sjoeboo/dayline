@@ -6,6 +6,8 @@ follow [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- iPhone Action button, Control Center and Lock Screen: a **New Task** control opens Quick Add ready to type
+  (Settings → Action Button → Controls → Dayline).
 - Mac and iPad: Open in New Window for any list (its own search, sort and selection).
 - Share to Dayline from Safari and other apps (iPhone, iPad, Mac): the title becomes a task (dates, #lists and @tags
   work) with the link in its notes. On the Mac, Services → Add to Dayline adds selected text.
