@@ -17,7 +17,8 @@ syncs with **Development**. They're separate databases: data from one doesn't ap
 5. **Give the script a way to sign in**, one of:
    - Xcode → Settings → Accounts → **+** → Apple ID (simplest; the script then just works), or
    - an App Store Connect API key: App Store Connect → Users and Access → Integrations → **Team Keys** → +, role
-     *App Manager* or *Admin*. Download the `.p8` (once only) somewhere outside the repo, e.g. `~/.appstoreconnect/`,
+     **Admin**. Cloud signing (Apple's managed distribution certificate, used when this Mac has none) needs it: an
+     *App Manager* key fails the export with "Cloud signing permission error". Download the `.p8` (once only) somewhere outside the repo, e.g. `~/.appstoreconnect/`,
      and set `ASC_KEY_PATH`, `ASC_KEY_ID` (the key's ID) and `ASC_ISSUER_ID` (shown above the keys list) in your shell
      profile. Never commit the key.
 
