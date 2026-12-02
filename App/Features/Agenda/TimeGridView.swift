@@ -28,14 +28,18 @@ struct TimeGridView: View {
                         }
                     }
                     .frame(height: Self.hourHeight * 24)
-                    .overlay(alignment: .topLeading) {
-                        // Invisible anchors to scroll to.
-                        ForEach(0..<24) { hour in
-                            Color.clear.frame(height: 1).offset(y: Double(hour) * Self.hourHeight).id(hour)
+                    .background(alignment: .top) {
+                        // Invisible anchors to scroll to, one per hour. Laid out in a stack: `.offset` only moves
+                        // drawing, so offset anchors all sat at the top as far as `scrollTo` could tell.
+                        VStack(spacing: 0) {
+                            ForEach(0..<24) { hour in
+                                Color.clear.frame(height: Self.hourHeight).id(hour)
+                            }
                         }
                     }
                 }
-                .onAppear {
+                .task {
+                    await Task.yield()  // after the first layout pass
                     let containsToday = days.contains { $0.day == appState.today }
                     let hour = containsToday ? max(Calendar.current.component(.hour, from: appState.now()) - 1, 0) : 8
                     proxy.scrollTo(hour, anchor: .top)

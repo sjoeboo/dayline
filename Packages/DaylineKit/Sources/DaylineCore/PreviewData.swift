@@ -70,5 +70,18 @@ public enum PreviewData {
         }
         let done = try tasks.create(title: "Water plants", list: chores, dueDay: today.adding(days: -1))
         try tasks.complete(done)
+        // Two weeks of history for the Completed stats (D36): a few completions a day, skipping the odd day.
+        let history = ["Gym", "Standup", "Inbox zero", "Water plants", "Read 20 pages", "Laundry"]
+        for daysAgo in 1...13 where daysAgo % 6 != 0 {
+            for index in 0..<(1 + (daysAgo * 7) % 4) {
+                let title = history[(daysAgo + index) % history.count]
+                context.insert(
+                    Completion(
+                        taskID: nil, title: title, listID: nil,
+                        completedAt: now.addingTimeInterval(-Double(daysAgo) * 86_400 + Double(index) * 3_600),
+                        wasRepeating: index % 2 == 0))
+            }
+        }
+        try context.save()
     }
 }

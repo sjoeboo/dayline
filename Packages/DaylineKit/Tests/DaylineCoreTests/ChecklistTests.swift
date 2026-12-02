@@ -30,6 +30,7 @@ struct ChecklistTests {
         let history = try f.context.fetch(FetchDescriptor<Completion>()).map(\.title)
         #expect(history == ["laundry"])
         #expect(milk.isCompleted)
+        #expect(try f.context.fetch(TaskQueries.completed()).map(\.title) == ["laundry"])
 
         try f.tasks.uncomplete(milk)
         #expect(!milk.isCompleted)

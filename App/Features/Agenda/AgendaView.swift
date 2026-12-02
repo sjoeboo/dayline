@@ -86,11 +86,10 @@ struct AgendaView: View {
             #endif
         }
         #if os(iOS)
+            // iPhone and iPad: views live in the title menu ("Nov 29 – Dec 5 ⌄").
             .toolbarTitleMenu {
-                if isCompact {
-                    modePicker.pickerStyle(.inline)
-                    dismissedToggle
-                }
+                modePicker.pickerStyle(.inline)
+                dismissedToggle
             }
         #endif
         .task { await calendars.requestAccessIfNeeded() }
@@ -115,20 +114,24 @@ struct AgendaView: View {
         return Toggle("Show Dismissed Events", isOn: $settings.settings.showDismissedEvents)
     }
 
-    /// Mac and iPad: a View menu (showing the current view) plus paging, all on the trailing side. Not a segmented
+    /// Mac: a View menu (showing the current view) plus paging, all on the trailing side. iPad: paging only. Not a segmented
     /// control in the middle: that slot is the first thing macOS drops when the window narrows, and then there was
     /// no way to switch views. Trailing items fold into the » overflow menu instead.
     @ToolbarContentBuilder
     private var regularToolbar: some ToolbarContent {
         ToolbarItemGroup(placement: .primaryAction) {
-            Menu {
-                modePicker.pickerStyle(.inline)
-                Divider()
-                dismissedToggle
-            } label: {
-                Label(mode.title, systemImage: mode.symbolName).labelStyle(.titleAndIcon)
-            }
-            .help("Change view (⌘1–⌘6)")
+            #if os(macOS)
+                // iPad uses the title menu: its toolbar drops the title here, and the bare icon looked like a
+                // second Go to Date button.
+                Menu {
+                    modePicker.pickerStyle(.inline)
+                    Divider()
+                    dismissedToggle
+                } label: {
+                    Label(mode.title, systemImage: mode.symbolName).labelStyle(.titleAndIcon)
+                }
+                .help("Change view (⌘1–⌘6)")
+            #endif
             Button("Previous", systemImage: "chevron.left") { move(-1) }
             todayButton
             Button("Next", systemImage: "chevron.right") { move(1) }

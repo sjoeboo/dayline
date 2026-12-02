@@ -36,7 +36,8 @@ struct TaskRowView: View {
                 if !metadata.isEmpty {
                     MetadataLine(
                         metadata: metadata, today: today, calendar: appState.calendar,
-                        showsListColor: settings.settings.showListColorInRows)
+                        showsListColor: settings.settings.showListColorInRows,
+                        isSelected: appState.selectedTaskIDs.contains(task.id) || appState.selectedTaskID == task.id)
                 }
             }
             .opacity(isCompleting ? 0.5 : 1)
@@ -121,6 +122,8 @@ private struct MetadataLine: View {
     let today: LocalDay
     let calendar: Calendar
     var showsListColor = true
+    /// A selected row sits on the accent colour, so the accent-coloured "today" date would vanish into it.
+    var isSelected = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     /// One line normally; at accessibility text sizes the parts wrap instead of each truncating to "…".
@@ -169,11 +172,11 @@ private struct MetadataLine: View {
         return "\(text), \(DueText.time(time, on: day, calendar: calendar))"
     }
 
-    private var dueColor: Color {
+    private var dueColor: AnyShapeStyle {
         switch metadata.dueState {
-        case .overdue: .red
-        case .today: .accentColor
-        default: .secondary
+        case .overdue: AnyShapeStyle(.red)
+        case .today: isSelected ? AnyShapeStyle(.primary) : AnyShapeStyle(.tint)
+        default: AnyShapeStyle(.secondary)
         }
     }
 }
