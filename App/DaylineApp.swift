@@ -87,6 +87,12 @@ struct DaylineApp: App {
             {
                 try? PreviewData.seed(container.mainContext, now: Date(), calendar: .autoupdatingCurrent)
             }
+            // `-DaylineSeedStress` (with `-DaylineInMemory`): 10,000 tasks in 300 lists, for profiling.
+            if ProcessInfo.processInfo.arguments.contains("-DaylineSeedStress"),
+                (try? container.mainContext.fetchCount(FetchDescriptor<TodoTask>())) == 0
+            {
+                try? StressData.seed(container.mainContext, today: appState.today, now: Date())
+            }
         #endif
     }
 

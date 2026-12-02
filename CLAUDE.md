@@ -159,4 +159,6 @@ xcrun simctl io booted screenshot shot.png
 - Schema V2 (D36) adds `Completion`; `CurrentSchema` is the one to build containers with. A new version: add
   `SchemaVn`, a lightweight stage in `DaylineMigrationPlan`, and extend `MigrationTests` (on-disk store).
   `TaskRepository.complete/uncomplete` write and take back completions.
+- Profiling: launch a Debug build with `-DaylineInMemory -DaylineSeedStress` for 10k tasks in a throwaway store.
+  Command-line `xctrace record` waits on the Developer Tools authorization prompt; use Instruments in the GUI.
 - On iOS don't add a `primaryAction` to `contextMenu(forSelectionType:)`: it swallows the tap that selects a row.
