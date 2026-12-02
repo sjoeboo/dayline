@@ -114,6 +114,15 @@ private struct GeneralSettings: View {
         } footer: {
             Text("Used by the calendar grids, the Agenda week and \"next week\".")
         }
+        #if os(macOS)
+            Section {
+                Picker("Global Quick Add", selection: $store.settings.globalQuickAddShortcut) {
+                    ForEach(GlobalShortcut.allCases) { Text($0.title).tag($0.rawValue) }
+                }
+            } footer: {
+                Text("Opens a small Quick Add window from any app while Dayline is running.")
+            }
+        #endif
         Section {
             Picker("Open To", selection: $store.settings.launchView) {
                 Text("Inbox").tag(DaylineSettings.LaunchView.inbox)

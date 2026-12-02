@@ -15,6 +15,10 @@ struct DaylineApp: App {
     @State private var calendarService = CalendarService()
     @State private var notifications: NotificationScheduler
     private let widgetReloader: WidgetReloader
+    #if os(macOS)
+        /// The global Quick Add shortcut and its floating panel (D38).
+        private let quickAddPanel: QuickAddPanelController
+    #endif
 
     init() {
         // nil when the build has no iCloud entitlements (NoSigning.xcconfig): never touch CloudKit then.
@@ -52,9 +56,16 @@ struct DaylineApp: App {
         }
         settings.onExternalChange = { appState.refreshToday() }
         let notifyAppState = settings.onChange
+        #if os(macOS)
+            let quickAddPanel = QuickAddPanelController(appState: appState, services: services, settings: settings)
+            self.quickAddPanel = quickAddPanel
+        #endif
         settings.onChange = {
             notifyAppState()
             appState.refreshToday()
+            #if os(macOS)
+                quickAddPanel.apply()
+            #endif
         }
         #if DEBUG
             if SyncProbe.isActive {

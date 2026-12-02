@@ -42,6 +42,8 @@ public struct DaylineSettings: Equatable, Sendable {
     /// A palette key or `#RRGGBB`; empty = the system accent.
     public var accentColor = ""
     public var compactRows = false
+    /// macOS: the system-wide shortcut for the floating Quick Add panel (a `GlobalShortcut` raw value).
+    public var globalQuickAddShortcut = GlobalShortcut.controlOptionSpace.rawValue
     public var showListColorInRows = true
 
     public init() {}
@@ -88,6 +90,9 @@ public struct DaylineSettings: Equatable, Sendable {
         appearance = (value(SettingsKey.appearance) as String?).flatMap(AppearancePreference.init) ?? appearance
         accentColor = value(SettingsKey.accentColorHex) ?? accentColor
         compactRows = value(SettingsKey.compactRows) ?? compactRows
+        globalQuickAddShortcut =
+            (value(SettingsKey.globalQuickAddShortcut) as String?).flatMap(GlobalShortcut.init)?.rawValue
+            ?? globalQuickAddShortcut
         showListColorInRows = value(SettingsKey.showListColorInRows) ?? showListColorInRows
     }
 
@@ -114,6 +119,7 @@ public struct DaylineSettings: Equatable, Sendable {
             SettingsKey.appearance: appearance.rawValue,
             SettingsKey.accentColorHex: accentColor,
             SettingsKey.compactRows: compactRows,
+            SettingsKey.globalQuickAddShortcut: globalQuickAddShortcut,
             SettingsKey.showListColorInRows: showListColorInRows,
         ]
     }

@@ -6,6 +6,8 @@ follow [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Mac: a global Quick Add shortcut (default ⌃⌥Space; Settings → General) opens a small floating window over any
+  app.
 - Search tokens: `#list`, `@tag`, `!3`/`p1`, `due:today|tomorrow|overdue|week|none`, `is:done|open|repeating`;
   words now match in any order.
 - Completion history and stats at the top of **Completed**: today, this week, your streak, the last two weeks as

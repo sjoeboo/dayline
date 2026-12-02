@@ -93,6 +93,26 @@ public enum SettingsKey {
     public static let lastRolloverCheckDay = "lastRolloverCheckDay"
     /// Whether this device has shown the welcome cards (prompt 18).
     public static let hasSeenOnboarding = "hasSeenOnboarding"
+    /// macOS global Quick Add shortcut; device-local (it's this Mac's keyboard).
+    public static let globalQuickAddShortcut = "globalQuickAddShortcut"
+}
+
+/// The choices for the macOS global Quick Add shortcut. A short fixed list rather than a recorder: each is a combo
+/// macOS doesn't use by default.
+public enum GlobalShortcut: String, CaseIterable, Sendable, Identifiable {
+    case off, controlOptionSpace, controlSpace, controlOptionN, optionCommandN
+
+    public var id: String { rawValue }
+
+    public var title: String {
+        switch self {
+        case .off: "Off"
+        case .controlOptionSpace: "⌃⌥Space"
+        case .controlSpace: "⌃Space"
+        case .controlOptionN: "⌃⌥N"
+        case .optionCommandN: "⌥⌘N"
+        }
+    }
 }
 
 /// Where each preference lives (PROJECT.md §5.12, D16). Synced ones follow the user through iCloud key-value storage;
@@ -128,6 +148,7 @@ public enum SettingsRegistry {
         SettingsKey.hiddenCalendarIDs: .device,
         SettingsKey.lastRolloverCheckDay: .device,
         SettingsKey.hasSeenOnboarding: .device,
+        SettingsKey.globalQuickAddShortcut: .device,
     ]
 
     public static var syncedKeys: Set<String> { Set(scopes.filter { $0.value == .synced }.map(\.key)) }
