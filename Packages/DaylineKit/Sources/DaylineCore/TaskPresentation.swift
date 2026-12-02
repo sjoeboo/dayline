@@ -17,6 +17,8 @@ public struct DaylineSettings: Equatable, Sendable {
     public var defaultPriority = Priority.none
     /// Show completed tasks at the bottom of lists (Inbox, lists, tags, All).
     public var showCompleted = false
+    /// Each view's sort (D43).
+    public var viewSorts = ViewSorts()
     /// Completing the last open subtask completes the parent (off by default).
     public var autoCompleteParentWhenSubtasksDone = false
     /// Un-check subtasks when a repeating task advances (D10).
@@ -70,6 +72,7 @@ public struct DaylineSettings: Equatable, Sendable {
         launchView = (value(SettingsKey.launchView) as String?).flatMap(LaunchView.init) ?? launchView
         defaultPriority = (value(SettingsKey.defaultPriority) as Int?).flatMap(Priority.init) ?? defaultPriority
         showCompleted = value(SettingsKey.showCompleted) ?? showCompleted
+        viewSorts = (value(SettingsKey.viewSorts) as String?).map(ViewSorts.init(encoded:)) ?? viewSorts
         autoCompleteParentWhenSubtasksDone = value(SettingsKey.autoCompleteParent) ?? autoCompleteParentWhenSubtasksDone
         resetSubtasksOnRepeat = value(SettingsKey.resetSubtasksOnRepeat) ?? resetSubtasksOnRepeat
         dayEndsAtHour = (value(SettingsKey.dayEndsAtHour) as Int?).map { min(max($0, 0), 23) } ?? dayEndsAtHour
@@ -104,6 +107,7 @@ public struct DaylineSettings: Equatable, Sendable {
             SettingsKey.launchView: launchView.rawValue,
             SettingsKey.defaultPriority: defaultPriority.rawValue,
             SettingsKey.showCompleted: showCompleted,
+            SettingsKey.viewSorts: viewSorts.encoded,
             SettingsKey.autoCompleteParent: autoCompleteParentWhenSubtasksDone,
             SettingsKey.resetSubtasksOnRepeat: resetSubtasksOnRepeat,
             SettingsKey.dayEndsAtHour: dayEndsAtHour,

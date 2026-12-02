@@ -221,3 +221,54 @@ extension TaskGrouping {
         return (open, completed)
     }
 }
+
+/// The sort each view uses (D43). A view keeps the sort you last picked for it, on every device; one you haven't
+/// changed uses `defaultSort(for:)`. Stored as one string, `view=sort` pairs separated by `;`, so it fits the settings
+/// store and the export.
+public struct ViewSorts: Equatable, Sendable {
+    /// Only the views whose sort differs from their default.
+    public private(set) var chosen: [String: TaskSort] = [:]
+
+    public init() {}
+
+    /// Reads `encoded`; unknown sorts and malformed pairs are skipped.
+    public init(encoded: String) {
+        for pair in encoded.split(separator: ";") {
+            let parts = pair.split(separator: "=", maxSplits: 1).map(String.init)
+            guard parts.count == 2, let sort = TaskSort(rawValue: parts[1]) else { continue }
+            chosen[parts[0]] = sort
+        }
+    }
+
+    /// Sorted by key, so equal settings encode the same way on every device.
+    public var encoded: String {
+        chosen.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value.rawValue)" }.joined(separator: ";")
+    }
+
+    public func sort(for selection: SidebarSelection) -> TaskSort {
+        chosen[Self.key(selection)] ?? Self.defaultSort(for: selection)
+    }
+
+    /// Picking a view's default again forgets the choice, so a future change of default reaches it.
+    public mutating func set(_ sort: TaskSort, for selection: SidebarSelection) {
+        let key = Self.key(selection)
+        chosen[key] = sort == Self.defaultSort(for: selection) ? nil : sort
+    }
+
+    /// Date order where dates are the point (Today, Upcoming, All); manual where you arrange things yourself.
+    public static func defaultSort(for selection: SidebarSelection) -> TaskSort {
+        switch selection {
+        case .smart(.today), .smart(.upcoming), .smart(.all), .agenda: .dueDate
+        case .smart(.inbox), .smart(.completed), .list, .tag: .manual
+        }
+    }
+
+    static func key(_ selection: SidebarSelection) -> String {
+        switch selection {
+        case .smart(let list): "smart.\(list.rawValue)"
+        case .list(let id): "list.\(id.uuidString)"
+        case .tag(let id): "tag.\(id.uuidString)"
+        case .agenda: "agenda"
+        }
+    }
+}

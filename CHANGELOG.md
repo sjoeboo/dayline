@@ -6,6 +6,8 @@ follow [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Each view remembers its sort, on every device. Today, Upcoming and All now open sorted by date; the Inbox and
+  lists keep your manual order.
 - A user guide in the README, with screenshots of iPhone and iPad in light and dark.
 - Checklist lists for groceries, packing or gift ideas (a list's Type in Edit List). They stay out of the agenda's
   Unscheduled drawer, Completed and your stats, and checked items stay at the bottom with **Uncheck All** to reuse

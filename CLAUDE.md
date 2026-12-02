@@ -103,7 +103,7 @@ xcrun simctl io booted screenshot shot.png
 ## App layer
 
 - `DaylineApp` builds the store via `ModelContainerFactory` (CloudKit → local-only → in-memory fallback) and injects
-  `AppState` (selection, search, sort, logical `today` ticker) and `AppServices` (repositories + actions) with
+  `AppState` (selection, search, logical `today` ticker) and `AppServices` (repositories + actions) with
   `.environment`. Views read with `@Query` built from `TaskQueries.descriptor(for:today:)`; they never write directly.
 - Menu commands reach the focused window through `FocusedValues.appServices` / `.appState` (objects, not closures).
 - Launch arguments: `-DaylineInMemory`, `-DaylineLocalOnly`, and (DEBUG) `-DaylineSeedSampleData`. For a seeded
@@ -162,3 +162,6 @@ xcrun simctl io booted screenshot shot.png
 - Profiling: launch a Debug build with `-DaylineInMemory -DaylineSeedStress` for 10k tasks in a throwaway store.
   Command-line `xctrace record` waits on the Developer Tools authorization prompt; use Instruments in the GUI.
 - On iOS don't add a `primaryAction` to `contextMenu(forSelectionType:)`: it swallows the tap that selects a row.
+- Sort is per view and synced (D43): `DaylineSettings.viewSorts` (`ViewSorts`, keyed by `SidebarSelection`), not
+  `AppState`. Defaults: by date for Today/Upcoming/All, manual for Inbox/lists/tags.
+- Releasing: `scripts/release.sh [ios|mac|all] [--upload]` (docs/RELEASING.md). Build number = commit count.

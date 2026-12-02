@@ -110,7 +110,8 @@ coloured bar on the left shows the list's colour (Settings → Appearance → *S
 On iPhone, **swipe right** to complete. **Swipe left** to delete or schedule (Today, Tomorrow, Next Week,
 or *Schedule…* for the full picker). Long-press a row for every action: priority, move, tags, duplicate. Tap **Edit**
 to select several tasks and act on them all at once. Use **View Options** (⋯) to change the sort, show completed
-tasks, or filter by tag.
+tasks, or filter by tag. Each view remembers its own sort on all your devices. Today, Upcoming and All start sorted
+by date; the Inbox and your lists start in your own (manual, drag-to-reorder) order.
 
 ### The agenda
 

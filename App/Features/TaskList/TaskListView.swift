@@ -18,7 +18,8 @@ struct TaskListView: View {
     var body: some View {
         @Bindable var appState = appState
         TaskListContent(
-            selection: selection, today: appState.today, search: appState.searchText, sort: appState.sort,
+            selection: selection, today: appState.today, search: appState.searchText,
+            sort: settings.settings.viewSorts.sort(for: selection),
             showCompleted: settings.settings.showCompleted || isChecklist,
             tagFilter: canFilterByTag ? appState.tagFilter : nil, isChecklist: isChecklist
         )
@@ -33,7 +34,7 @@ struct TaskListView: View {
         .toolbar {
             ToolbarItem(placement: .secondaryAction) {
                 Menu("View Options", systemImage: "line.3.horizontal.decrease.circle") {
-                    Picker("Sort By", selection: $appState.sort) {
+                    Picker("Sort By", selection: sort) {
                         ForEach(TaskSort.allCases) { Text($0.title).tag($0) }
                     }
                     // A checklist always shows what's checked (D42).
@@ -83,6 +84,13 @@ struct TaskListView: View {
     private var canFilterByTag: Bool {
         if case .tag = selection { return false }
         return true
+    }
+
+    /// This view's sort, remembered per view and synced (D43).
+    private var sort: Binding<TaskSort> {
+        Binding(
+            get: { settings.settings.viewSorts.sort(for: selection) },
+            set: { settings.settings.viewSorts.set($0, for: selection) })
     }
 
     private var showCompleted: Binding<Bool> {

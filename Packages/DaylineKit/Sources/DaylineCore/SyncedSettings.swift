@@ -69,6 +69,7 @@ public enum SettingsKey {
     public static let launchView = "launchView"
     public static let defaultPriority = "defaultPriority"
     public static let showCompleted = "showCompleted"
+    public static let viewSorts = "viewSorts"
     public static let autoCompleteParent = "autoCompleteParentWhenSubtasksDone"
     public static let resetSubtasksOnRepeat = "resetSubtasksOnRepeat"
     public static let dayEndsAtHour = "dayEndsAtHour"
@@ -127,6 +128,7 @@ public enum SettingsRegistry {
         SettingsKey.launchView: .device,
         SettingsKey.defaultPriority: .synced,
         SettingsKey.showCompleted: .synced,
+        SettingsKey.viewSorts: .synced,
         SettingsKey.autoCompleteParent: .synced,
         SettingsKey.resetSubtasksOnRepeat: .synced,
         SettingsKey.dayEndsAtHour: .synced,

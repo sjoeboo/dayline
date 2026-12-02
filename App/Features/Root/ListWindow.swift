@@ -2,9 +2,9 @@ import DaylineCore
 import SwiftData
 import SwiftUI
 
-/// A list in its own window (Mac and iPad, D40). It has its own navigation state and services, so selection, search
-/// and sort are independent of other windows, while the store, settings and sync are shared. The window restores to
-/// the same list.
+/// A list in its own window (Mac and iPad, D40). It has its own navigation state and services, so selection and
+/// search are independent of other windows, while the store, settings (the list's sort among them, D43) and sync are
+/// shared. The window restores to the same list.
 struct ListWindow: View {
     static let sceneID = "list"
     let listID: UUID
