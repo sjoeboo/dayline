@@ -53,6 +53,16 @@ targets:
         # Only Apple's built-in encryption (HTTPS/CloudKit): skips App Store Connect's export-compliance question.
         ITSAppUsesNonExemptEncryption: false
         UILaunchScreen: {}
+        # iPad multitasking requires all four; App Store validation rejects iPad apps that leave one out.
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
         UIBackgroundModes: [remote-notification]
         DaylineAppGroup: $(DAYLINE_APP_GROUP)
         DaylineICloudContainer: $(DAYLINE_ICLOUD_CONTAINER)

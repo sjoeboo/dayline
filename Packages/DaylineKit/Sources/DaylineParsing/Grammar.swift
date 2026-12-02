@@ -399,8 +399,9 @@ struct Grammar {
         // "every!": the "!" is lexed as its own word, touching "every".
         if ["every", "each"].contains(first), word(index + 1) == "!",
             words[index].range.upperBound == words[index + 1].range.lowerBound,
-            var (rule, end) = matchEvery(at: index + 2)
+            let (matched, end) = matchEvery(at: index + 2)
         {
+            var rule = matched
             rule.mode = .fromCompletion
             return (rule, end)
         }

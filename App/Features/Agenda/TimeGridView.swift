@@ -81,7 +81,7 @@ struct TimeGridView: View {
                     .padding(.horizontal, 2)
                     .contentShape(Rectangle())
                     .dropDestination(for: String.self) { payloads, _ in
-                        drop(payloads, on: day.day, at: nil)
+                        _ = drop(payloads, on: day.day, at: nil)
                     }
                 }
             }
