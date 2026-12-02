@@ -154,7 +154,8 @@ public enum RecurrenceEngine {
             let candidate = nextWeekStart.adding(days: offset)
             if weekdays.contains(Weekday(candidate)) { return candidate }
         }
-        preconditionFailure("weekly rule resolved without weekdays")
+        // Only reachable at the end of the calendar (dates saturate at 9999-12-31): no later day exists.
+        return day.adding(days: 7 * rule.interval)
     }
 
     // MARK: - Monthly
@@ -167,7 +168,8 @@ public enum RecurrenceEngine {
             let candidate = occurrence(of: pattern, year: year, month: month)
             if candidate > day { return candidate }
         }
-        preconditionFailure("monthly occurrence not found")
+        // Only at the end of the calendar, where dates saturate.
+        return day.adding(days: 1)
     }
 
     /// The day `pattern` falls on in the given month.
@@ -175,14 +177,14 @@ public enum RecurrenceEngine {
         let length = LocalDay.daysInMonth(year: year, month: month)
         switch pattern {
         case .dayOfMonth(let day):
-            return LocalDay(year: year, month: month, day: min(day, length))!
+            return LocalDay(clampedYear: year, month: month, day: min(day, length))
         case .ordinalWeekday(let ordinal, let weekday):
             if ordinal < 0 {
-                let last = LocalDay(year: year, month: month, day: length)!
+                let last = LocalDay(clampedYear: year, month: month, day: length)
                 let back = (Weekday(last).rawValue - weekday.rawValue + 7) % 7
                 return last.adding(days: -back)
             }
-            let first = LocalDay(year: year, month: month, day: 1)!
+            let first = LocalDay(clampedYear: year, month: month, day: 1)
             let forward = (weekday.rawValue - Weekday(first).rawValue + 7) % 7
             return first.adding(days: forward + 7 * (ordinal - 1))
         }
@@ -201,9 +203,11 @@ public enum RecurrenceEngine {
             let year = day.year + rule.interval * period
             // Feb 29 (or any day past month end) clamps to the month's last day.
             let candidate = LocalDay(
-                year: year, month: date.month, day: min(date.day, LocalDay.daysInMonth(year: year, month: date.month)))!
+                clampedYear: year, month: date.month,
+                day: min(date.day, LocalDay.daysInMonth(year: year, month: date.month)))
             if candidate > day { return candidate }
         }
-        preconditionFailure("yearly occurrence not found")
+        // Only at the end of the calendar, where dates saturate.
+        return day.adding(days: 1)
     }
 }

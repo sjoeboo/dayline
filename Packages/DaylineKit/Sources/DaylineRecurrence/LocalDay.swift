@@ -37,11 +37,26 @@ public struct LocalDay: Hashable, Comparable, Sendable, CustomStringConvertible 
         self.init(year: components.year!, month: components.month!, day: components.day!)!
     }
 
-    /// Days since 1970-01-01 (negative before).
+    /// Days since 1970-01-01 (negative before). Saturates at 0001-01-01 and 9999-12-31 rather than trapping, so
+    /// date maths on extreme repeat intervals can't crash.
     public init(ordinal: Int) {
-        let (year, month, day) = Self.civil(fromOrdinal: ordinal)
-        self.init(year: year, month: month, day: day)!
+        let bounded = min(max(ordinal, Self.minOrdinal), Self.maxOrdinal)
+        let (year, month, day) = Self.civil(fromOrdinal: bounded)
+        self.init(clampedYear: year, month: month, day: day)
     }
+
+    /// A valid day from possibly out-of-range parts: the year into 1...9999, the month into 1...12 and the day into
+    /// the month's length.
+    public init(clampedYear year: Int, month: Int, day: Int) {
+        let year = min(max(year, 1), 9999)
+        let month = min(max(month, 1), 12)
+        self.year = year
+        self.month = month
+        self.day = min(max(day, 1), Self.daysInMonth(year: year, month: month))
+    }
+
+    static let minOrdinal = ordinal(year: 1, month: 1, day: 1)
+    static let maxOrdinal = ordinal(year: 9999, month: 12, day: 31)
 
     /// The `yyyy-MM-dd` storage form.
     public var string: String {
@@ -69,9 +84,11 @@ public struct LocalDay: Hashable, Comparable, Sendable, CustomStringConvertible 
     /// The same day of the month `months` later (or earlier), clamped to the last day of shorter months.
     public func adding(months: Int) -> LocalDay {
         let zeroBased = year * 12 + (month - 1) + months
-        let (newYear, newMonth) = (zeroBased / 12, zeroBased % 12 + 1)
-        return LocalDay(
-            year: newYear, month: newMonth, day: min(day, Self.daysInMonth(year: newYear, month: newMonth)))!
+        guard zeroBased >= 12, zeroBased < 10000 * 12 else {
+            return zeroBased < 12
+                ? LocalDay(clampedYear: 1, month: 1, day: 1) : LocalDay(clampedYear: 9999, month: 12, day: 31)
+        }
+        return LocalDay(clampedYear: zeroBased / 12, month: zeroBased % 12 + 1, day: day)
     }
 
     /// Whole days from `self` to `other` (positive if `other` is later).

@@ -165,7 +165,13 @@ struct RepeatEditor: View {
         return RecurrenceFormatter.summary(for: rule, calendar: calendar)
     }
 
+    /// Pattern edits keep "repeat from" and the end (D35).
     private func set(_ rule: RecurrenceRule) {
+        var rule = rule
+        if let current = draft.recurrence {
+            rule.mode = current.mode
+            rule.end = current.end
+        }
         draft.setRecurrence(rule, today: today, calendar: calendar)
     }
 

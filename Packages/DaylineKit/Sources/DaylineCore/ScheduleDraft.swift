@@ -19,6 +19,15 @@ public struct ScheduleDraft: Equatable, Sendable {
     public private(set) var recurrence: RecurrenceRule?
     /// Minutes before the due time, ascending and unique.
     public private(set) var reminderOffsets: [Int]
+    /// Whether the repeat was edited directly (picked, typed or customised), as opposed to only following a day
+    /// change. Multi-task commits take the draft's repeat only when it was edited (D25).
+    public private(set) var isRecurrenceEdited = false
+
+    /// Equal when the schedule is the same; whether the repeat was edited is bookkeeping, not part of the schedule.
+    public static func == (lhs: ScheduleDraft, rhs: ScheduleDraft) -> Bool {
+        lhs.dueDay == rhs.dueDay && lhs.dueTime == rhs.dueTime && lhs.durationMinutes == rhs.durationMinutes
+            && lhs.recurrence == rhs.recurrence && lhs.reminderOffsets == rhs.reminderOffsets
+    }
 
     // MARK: Picker choices
 
@@ -56,12 +65,7 @@ public struct ScheduleDraft: Equatable, Sendable {
     /// Sets the day; nil clears the whole schedule. A repeat built from a preset is rebuilt for the new day.
     public mutating func setDay(_ day: LocalDay?) {
         if let day, let rule = recurrence, let old = dueDay, old != day {
-            let preset = RecurrencePreset.matching(rule, dueDay: old)
-            if var rebuilt = preset.rule(for: day) {
-                rebuilt.mode = rule.mode
-                rebuilt.end = rule.end
-                recurrence = rebuilt
-            }
+            recurrence = Self.following(rule, from: old, to: day)
         }
         dueDay = day
         normalize()
@@ -84,6 +88,7 @@ public struct ScheduleDraft: Equatable, Sendable {
     /// the first occurrence on or after it.
     public mutating func setRecurrence(_ rule: RecurrenceRule?, today: LocalDay, calendar: Calendar) {
         recurrence = rule
+        isRecurrenceEdited = true
         if let rule {
             let start = dueDay ?? today
             dueDay = RecurrenceEngine.firstMatchingOccurrence(
@@ -181,7 +186,14 @@ public struct ScheduleDraft: Equatable, Sendable {
         if dueDay != original.dueDay { result.dueDay = dueDay }
         if dueTime != original.dueTime { result.dueTime = dueTime }
         if durationMinutes != original.durationMinutes { result.durationMinutes = durationMinutes }
-        if recurrence != original.recurrence { result.recurrence = recurrence }
+        if isRecurrenceEdited {
+            if recurrence != original.recurrence { result.recurrence = recurrence }
+        } else if dueDay != original.dueDay, let rule = current.recurrence, let old = current.dueDay,
+            let day = result.dueDay
+        {
+            // Only the day was picked: each task's own preset repeat follows its new day (not the first task's).
+            result.recurrence = Self.following(rule, from: old, to: day)
+        }
         if reminderOffsets != original.reminderOffsets { result.reminderOffsets = reminderOffsets }
         // A task that had no day but gains a time, repeat or reminder takes the draft's day.
         let needsDay = result.dueTime != nil || result.recurrence != nil || !result.reminderOffsets.isEmpty
@@ -199,6 +211,16 @@ public struct ScheduleDraft: Equatable, Sendable {
         task.reminderOffsets = reminderOffsets
     }
 
+    /// A preset-shaped rule rebuilt for a new day ("Weekly" on Tuesday → on Thursday), keeping mode and end;
+    /// custom rules stay as they are.
+    static func following(_ rule: RecurrenceRule, from old: LocalDay, to day: LocalDay) -> RecurrenceRule {
+        let preset = RecurrencePreset.matching(rule, dueDay: old)
+        guard var rebuilt = preset.rule(for: day) else { return rule }
+        rebuilt.mode = rule.mode
+        rebuilt.end = rule.end
+        return rebuilt
+    }
+
     private mutating func normalize() {
         if dueDay == nil {
             dueTime = nil
@@ -213,7 +235,15 @@ public struct ScheduleDraft: Equatable, Sendable {
 extension RecurrenceRule {
     /// A custom-editor rule of `frequency` every `interval`, keeping this rule's pattern where it still applies and
     /// filling the rest from `anchor` (weekly on its weekday, monthly on its date, yearly on its month and day).
+    /// Keeps "repeat from" and the end (D35).
     public func with(frequency: Frequency, interval: Int, anchor: LocalDay) -> RecurrenceRule {
+        var rule = pattern(frequency: frequency, interval: interval, anchor: anchor)
+        rule.mode = mode
+        rule.end = end
+        return rule
+    }
+
+    private func pattern(frequency: Frequency, interval: Int, anchor: LocalDay) -> RecurrenceRule {
         let current = resolved(anchor: anchor)
         switch frequency {
         case .daily:

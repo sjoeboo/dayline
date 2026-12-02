@@ -108,8 +108,10 @@ struct SettingsAwareRecurrenceAdvancer: RecurrenceAdvancing {
     let settings: SettingsStore
 
     func advance(_ task: TodoTask, completedAt: Date) -> Bool {
+        // The week-start setting, like the picker preview and the widget/Siri path (SharedStore): weekly rules with an
+        // interval of 2+ group weeks by it.
         ScheduleRecurrenceAdvancer(
-            calendar: .autoupdatingCurrent, dayEndsAtHour: settings.settings.dayEndsAtHour,
+            calendar: settings.settings.calendar(.autoupdatingCurrent), dayEndsAtHour: settings.settings.dayEndsAtHour,
             resetSubtasksOnRepeat: settings.settings.resetSubtasksOnRepeat
         ).advance(task, completedAt: completedAt)
     }

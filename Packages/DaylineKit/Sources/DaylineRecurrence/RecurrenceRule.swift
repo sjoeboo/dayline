@@ -42,10 +42,15 @@ public struct RecurrenceRule: Hashable, Sendable {
 
     public var version: Int
     public var frequency: Frequency
-    /// ≥ 1.
+    /// 1...`maxInterval`. Bounded wherever a rule is built or decoded (typed, picked, imported), so an absurd value like
+    /// "every 9999 years" can't push dates past the calendar.
     public var interval: Int {
-        didSet { interval = max(interval, 1) }
+        didSet { interval = Self.bounded(interval) }
     }
+
+    public static let maxInterval = 999
+
+    static func bounded(_ interval: Int) -> Int { min(max(interval, 1), maxInterval) }
     public var weekdays: Set<Weekday>?
     public var monthly: MonthlyPattern?
     public var yearly: YearlyDate?
@@ -63,7 +68,7 @@ public struct RecurrenceRule: Hashable, Sendable {
     ) {
         self.version = Self.currentVersion
         self.frequency = frequency
-        self.interval = max(interval, 1)
+        self.interval = Self.bounded(interval)
         self.weekdays = weekdays
         self.monthly = monthly.map(Self.clamped)
         self.yearly = yearly
