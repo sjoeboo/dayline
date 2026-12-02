@@ -70,9 +70,12 @@ cat >"$options" <<PLIST
 </plist>
 PLIST
 
+# release <name> <destination> [authentication args…]: inside a function "$@" is the function's own arguments, so the
+# API-key arguments are passed in after the first two.
 release() {
   name=$1
   sdk_destination=$2
+  shift 2
   out="build/release/$name"
   rm -rf "$out"
   mkdir -p "$out"
@@ -96,8 +99,8 @@ release() {
 }
 
 # `if`, not `[ … ] && release`: a failure inside an &&-list doesn't stop a `set -e` script.
-if [ "$platform" = ios ] || [ "$platform" = all ]; then release ios 'generic/platform=iOS'; fi
-if [ "$platform" = mac ] || [ "$platform" = all ]; then release mac 'generic/platform=macOS'; fi
+if [ "$platform" = ios ] || [ "$platform" = all ]; then release ios 'generic/platform=iOS' "$@"; fi
+if [ "$platform" = mac ] || [ "$platform" = all ]; then release mac 'generic/platform=macOS' "$@"; fi
 
 if [ "$upload" = yes ]; then
   echo "Uploaded. App Store Connect processes the build in 10–30 minutes, then it appears in TestFlight."
