@@ -19,7 +19,7 @@ and identifiers. See [docs/SYNC.md](docs/SYNC.md) for iCloud.
 
 ```bash
 swift test --package-path Packages/DaylineKit
-swift format lint --strict --recursive App Widgets Shared UITests Packages/DaylineKit/Sources Packages/DaylineKit/Tests
+swift format lint --strict --recursive App Widgets Shared Share UITests Packages/DaylineKit/Sources Packages/DaylineKit/Tests
 xcodebuild -scheme Dayline -destination 'platform=macOS' -xcconfig Config/NoSigning.xcconfig build
 xcodebuild -scheme Dayline -destination 'platform=iOS Simulator,name=iPhone 17' -xcconfig Config/NoSigning.xcconfig build
 ```

@@ -15,6 +15,7 @@ DAYLINE_CLOUDKIT_ENABLED = YES
 DAYLINE_APP_ENTITLEMENTS_IOS = App/Dayline-iOS.entitlements
 DAYLINE_APP_ENTITLEMENTS_MACOS = App/Dayline-macOS.entitlements
 DAYLINE_WIDGET_ENTITLEMENTS = Widgets/DaylineWidgets.entitlements
+DAYLINE_SHARE_ENTITLEMENTS = Share/DaylineShare.entitlements
 
 // Optional per-developer overrides (signing team, bundle id). See Local.xcconfig.example.
 #include? "Local.xcconfig"

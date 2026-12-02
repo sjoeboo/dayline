@@ -25,7 +25,7 @@ literals in `project.yml`, so they can be blanked out. Target-level settings in 
 swift test --package-path Packages/DaylineKit
 xcodebuild -scheme Dayline -destination 'platform=macOS' build
 xcodebuild -scheme Dayline -destination 'platform=iOS Simulator,name=iPhone 17' build
-swift format lint --strict --recursive App Widgets Shared UITests Packages/DaylineKit/Sources Packages/DaylineKit/Tests
+swift format lint --strict --recursive App Widgets Shared Share UITests Packages/DaylineKit/Sources Packages/DaylineKit/Tests
 xcodebuild test -scheme Dayline -destination 'platform=iOS Simulator,name=iPhone 17' -xcconfig Config/NoSigning.xcconfig
 ```
 

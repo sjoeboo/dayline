@@ -40,6 +40,9 @@ targets:
       - target: DaylineWidgets
         embed: true
         codeSign: true
+      - target: DaylineShare
+        embed: true
+        codeSign: true
     info:
       path: App/Info.plist
       properties:
@@ -58,6 +61,13 @@ targets:
             CFBundleURLSchemes: [dayline]
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: true
+        # macOS Services menu: "Add to Dayline" for selected text (ignored on iOS).
+        NSServices:
+          - NSMenuItem:
+              default: Add to Dayline
+            NSMessage: addToDayline
+            NSPortName: Dayline
+            NSSendTypes: [NSStringPboardType, public.utf8-plain-text]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(DAYLINE_BUNDLE_ID)
@@ -98,6 +108,39 @@ targets:
         SKIP_INSTALL: YES
         ENABLE_HARDENED_RUNTIME: YES
 
+  DaylineShare:
+    type: app-extension
+    supportedDestinations: [iOS, macOS]
+    sources:
+      - Share
+      - Shared
+    dependencies:
+      - package: DaylineKit
+        product: DaylineKit
+    info:
+      path: Share/Info.plist
+      properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleDisplayName: Dayline
+        DaylineAppGroup: $(DAYLINE_APP_GROUP)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: ShareViewController
+          NSExtensionAttributes:
+            NSExtensionActivationRule:
+              NSExtensionActivationSupportsText: true
+              NSExtensionActivationSupportsWebURLWithMaxCount: 1
+              NSExtensionActivationSupportsWebPageWithMaxCount: 1
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(DAYLINE_BUNDLE_ID).Share
+        PRODUCT_NAME: DaylineShare
+        CODE_SIGN_ENTITLEMENTS: $(DAYLINE_SHARE_ENTITLEMENTS)
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SKIP_INSTALL: YES
+        ENABLE_HARDENED_RUNTIME: YES
+
   DaylineUITests:
     type: bundle.ui-testing
     platform: iOS
@@ -118,6 +161,7 @@ schemes:
       targets:
         Dayline: all
         DaylineWidgets: all
+        DaylineShare: all
     run:
       config: Debug
     test:

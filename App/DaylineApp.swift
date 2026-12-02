@@ -18,6 +18,8 @@ struct DaylineApp: App {
     #if os(macOS)
         /// The global Quick Add shortcut and its floating panel (D38).
         private let quickAddPanel: QuickAddPanelController
+        /// Services menu → Add to Dayline (D39); handed to `NSApp` once the app is running.
+        private let servicesProvider: ServicesProvider
     #endif
 
     init() {
@@ -59,6 +61,7 @@ struct DaylineApp: App {
         #if os(macOS)
             let quickAddPanel = QuickAddPanelController(appState: appState, services: services, settings: settings)
             self.quickAddPanel = quickAddPanel
+            servicesProvider = ServicesProvider(services: services, appState: appState)
         #endif
         settings.onChange = {
             notifyAppState()
@@ -98,6 +101,12 @@ struct DaylineApp: App {
                 .environment(notifications)
                 .preferredColorScheme(settings.settings.appearance.colorScheme)
                 .tint(Color(dayline: settings.settings.accentColor))
+                #if os(macOS)
+                    .task {
+                        NSApp.servicesProvider = servicesProvider
+                        NSUpdateDynamicServices()
+                    }
+                #endif
                 .onOpenURL { url in
                     if let link = DeepLink(url: url) { services.open(link) }
                 }

@@ -119,9 +119,12 @@ private struct TaskListContent: View {
         self.search = search
         self.sort = sort
         self.showCompleted = showCompleted
-        // "is:done" in the search brings completed tasks in even where they're hidden.
+        // Search covers every task, not just this list (D37); "is:done" brings completed ones in too.
+        let searching = !search.trimmingCharacters(in: .whitespaces).isEmpty
         let includeCompleted = showCompleted || SearchQuery(search).wantsCompleted
-        _tasks = Query(TaskQueries.descriptor(for: selection, today: today, includeCompleted: includeCompleted))
+        _tasks = Query(
+            TaskQueries.descriptor(
+                for: searching ? .smart(.all) : selection, today: today, includeCompleted: includeCompleted))
     }
 
     private var contextListID: UUID? {
@@ -250,7 +253,7 @@ private struct TaskListContent: View {
 
     @ViewBuilder
     private func listRows(visible: [TodoTask], parts: (open: [TodoTask], completed: [TodoTask])) -> some View {
-        switch selection {
+        switch isSearching ? .smart(.all) : selection {
         case .smart(.today):
             let split = TaskGrouping.splitToday(parts.open, today: today)
             section("Overdue", sort.sorted(split.overdue))

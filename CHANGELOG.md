@@ -6,6 +6,9 @@ follow [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Share to Dayline from Safari and other apps (iPhone, iPad, Mac): the title becomes a task (dates, #lists and @tags
+  work) with the link in its notes. On the Mac, Services → Add to Dayline adds selected text.
+- Search looks through every task, not just the list you're in.
 - Mac: a global Quick Add shortcut (default ⌃⌥Space; Settings → General) opens a small floating window over any
   app.
 - Search tokens: `#list`, `@tag`, `!3`/`p1`, `due:today|tomorrow|overdue|week|none`, `is:done|open|repeating`;
