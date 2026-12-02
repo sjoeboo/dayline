@@ -30,6 +30,11 @@ follow [Semantic Versioning](https://semver.org/).
 - **New Task** shortcut that opens Quick Add, for the Action button; Siri phrases "New task in Dayline" and
   "Complete a task in Dayline". "Add a task in Dayline" (voice) also answers to "Remind me in Dayline".
 
+### Changed
+- The "+" / ⌘N sheet adds one task: **Add** (or Return) saves it and closes; **Cancel** discards. While there's
+  typed text, swiping the sheet down doesn't throw it away. The "New Task" row at the end of each list still adds
+  one after another.
+
 ### Fixed
 - Mac and iPad: the agenda's view switcher disappeared when the window was narrow. It's now a View menu next to
   the paging buttons (it folds into the toolbar's overflow menu instead of vanishing); ⌘1–⌘6 still work.

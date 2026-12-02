@@ -33,6 +33,29 @@ final class QuickAddUITests: XCTestCase {
         XCTAssertTrue(row.waitForExistence(timeout: 5))
     }
 
+    /// The "+" sheet adds one task: tapping Add saves what was typed and closes the sheet.
+    @MainActor
+    func testSheetAddSavesAndCloses() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-DaylineInMemory"]
+        app.launch()
+
+        let plus = app.buttons["New Task"].firstMatch
+        XCTAssertTrue(plus.waitForExistence(timeout: 10))
+        plus.tap()
+        let add = app.buttons["quickAddSheetAdd"]
+        XCTAssertTrue(add.waitForExistence(timeout: 5))
+        XCTAssertFalse(add.isEnabled, "nothing typed yet")
+        app.typeText("water the ferns")
+        XCTAssertTrue(add.isEnabled)
+        add.tap()
+
+        XCTAssertTrue(add.waitForNonExistence(timeout: 5), "the sheet closes after adding")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        app.staticTexts["Inbox"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["water the ferns"].waitForExistence(timeout: 5))
+    }
+
     /// Replaces the narrow no-break space system time formats use with a plain space.
     private func plain(_ text: String) -> String {
         text.replacingOccurrences(of: "\u{202F}", with: " ")

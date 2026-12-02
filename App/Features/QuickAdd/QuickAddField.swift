@@ -9,9 +9,20 @@ import SwiftUI
 ///
 /// This outer view owns the list and tag queries and builds the `QuickAddCatalog` only when they change; the editor
 /// below re-renders per keystroke without touching the store, so typing stays smooth however many tasks there are.
+/// Lets a container (the Quick Add sheet) see whether there's text and submit it from its own button.
+@MainActor
+@Observable
+final class QuickAddHandle {
+    fileprivate(set) var hasText = false
+    @ObservationIgnored fileprivate var submitAction: () -> Void = {}
+
+    func submit() { submitAction() }
+}
+
 struct QuickAddField: View {
     let placement: NewTaskPlacement
     var style: QuickAddStyle = .inline
+    var handle: QuickAddHandle?
     /// Called after each add; `openDetail` is true for ⌘Return / ⇧Return.
     var onAdded: (_ task: TodoTask, _ openDetail: Bool) -> Void = { _, _ in }
 
@@ -20,7 +31,8 @@ struct QuickAddField: View {
 
     var body: some View {
         QuickAddEditor(
-            catalog: .from(lists: lists, tags: tags), placement: placement, style: style, onAdded: onAdded)
+            catalog: .from(lists: lists, tags: tags), placement: placement, style: style, handle: handle,
+            onAdded: onAdded)
     }
 }
 
@@ -35,6 +47,7 @@ private struct QuickAddEditor: View {
     let catalog: QuickAddCatalog
     let placement: NewTaskPlacement
     let style: QuickAddStyle
+    let handle: QuickAddHandle?
     let onAdded: (TodoTask, Bool) -> Void
 
     @Environment(AppState.self) private var appState
@@ -82,8 +95,12 @@ private struct QuickAddEditor: View {
         }
         .onAppear {
             if style == .sheet { isFocused = true }
+            handle?.submitAction = { submit(openDetail: false) }
         }
-        .onChange(of: text) { textChanged() }
+        .onChange(of: text) {
+            textChanged()
+            handle?.hasText = !String(text.characters).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        }
         .task(id: draft) {
             // Highlights wait for a 40 ms pause: writing attributes back mid-keystroke can drop typed characters.
             try? await Task.sleep(for: .milliseconds(40))
