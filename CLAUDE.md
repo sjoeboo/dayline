@@ -168,3 +168,8 @@ xcrun simctl io booted screenshot shot.png
   CI uploads every green push to `main` to TestFlight (`testflight` job; `[skip testflight]` in the message skips it).
   `build-and-test` runs the iOS UI tests (first non-Duo iPhone simulator, iPhone 17 preferred), so they gate uploads.
 - `PerformanceTests` budgets are enforced only off CI (`CI` unset); runners are ~10× slower. Timings still print.
+- Assistants (D45): App Intents are in `Shared/Intents.swift`, phrases in `DaylineShortcuts` (max 10; call
+  `updateAppShortcutParameters()` when entities used in phrases change). Intents look models up with
+  `SharedStore.task/list/tag(_:)` (throw `DaylineIntentError`), write through `TaskRepository`, reload widgets and, when
+  a date changes, call `IntentEffects.removePendingReminders`. Spotlight: `SpotlightIndexer` (app only, not in-memory)
+  diffs `SpotlightIndex` signatures; bump `SpotlightIndex.version` when the indexed fields change.

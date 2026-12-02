@@ -64,6 +64,7 @@
 | D42 | List types | A list is **Tasks** (default) or **Checklist** (groceries, gift ideas: things to check off, not schedule). One `kind` attribute on `TaskList` in `SchemaV3` (lightweight V2→V3; V3 copies every model that reaches `TaskList`). Checklist items stay out of the agenda's Unscheduled tray, the Completed list and completion history (D36); checked items always show in a "Checked" section with Uncheck All (reuse the list) and Clear (delete, confirmed). Items can still take a date if typed, and then appear in Today/Upcoming like any task. Chosen over a per-list "hide from tray" flag because the kind also drives history, the checked section and the default icon. Exported as `kind` (absent = tasks) | §4.2, §5.7 |
 | D43 | Sort per view | Each view (smart list, list, tag) keeps its own sort, synced as one string setting `viewSorts` (`view=sort;…`; only choices that differ from the default are stored, so picking the default again forgets it). Defaults: Due Date for Today/Upcoming/All, Manual for Inbox/lists/tags (where drag-to-reorder lives). Replaces the single session-only `AppState.sort` | §5.12 |
 | D44 | Completion undo | Completing returns a `CompletionUndo` per task (`TaskRepository.completeUndoably`): the previous `dueDay`, `recurrence` and checked subtask IDs. `undoCompletion` restores them and deletes the latest `Completion`. Needed because `uncomplete` can't reverse a repeating task's advance. Surfaced as a transient toast (`AppState.completionToast`), not the window `UndoManager`, so it works on iPhone without shake-to-undo | §5.2 |
+| D45 | Assistants (Siri, Shortcuts, Apple Intelligence) | The App Intents layer is how assistants drive Dayline, so it covers the everyday verbs: add, complete, reschedule (day only, keeps the time), move to list (empty = Inbox), set priority, add/remove tag (idempotent `TaskRepository.setTag`, not a toggle), search (the D37 search syntax), get today/overdue/list tasks, open task/list. `TaskEntity` exposes `@Property`s (due date, list, tags, priority, notes…) so Shortcuts and its "Use Model" action can reason over tasks. `TaskEntity` and `ListEntity` are `IndexedEntity`: the app keeps open tasks and unarchived lists in Spotlight (`SpotlightIndexer`), sending only what changed since the last pass (`SpotlightIndex` signatures + `IndexDiff`, state in Caches), and re-indexing tasks at rollover for the relative due text. Tapping a result runs `OpenTaskIntent` / `OpenListEntityIntent`. Ten App Shortcuts (the system maximum) | §5.10 |
 | D24 | Notes Markdown | Own block reader (`MarkdownReader`: headings, lists, `[ ]` items, code, quotes, rules) + `AttributedString(markdown:)` for inline styles and links. No package | `swift-markdown-ui` is in maintenance mode; Apple `swift-markdown` brings cmark-gfm and still needs a renderer. Notes are short; a tested 150-line reader is the smaller risk |
 
 ## 3. Architecture
@@ -253,10 +254,14 @@ Examples that must parse:
 
 ### 5.10 Widgets & App Intents
 - Widgets: Today (small/medium/large), Upcoming (medium/large). Interactive checkbox via App Intent.
-- App Intents: Add Task (with NL string), Complete Task, Open List, Get Today's Tasks, New Task (opens Quick Add via
-  `dayline://new`). Exposed as App Shortcuts ("Add a task in Dayline", "New task in Dayline", "Complete a task in
-  Dayline"), so they're available to Siri, Spotlight and the Action button. Add Task asks "What's the task?" and runs
-  the answer through the quick-add parser: the voice path.
+- App Intents: Add Task (with NL string), Complete Task, Reschedule Task, Move Task to List, Set Task Priority, Add /
+  Remove Tag, Search Tasks, Get Today's / Overdue Tasks, Get Tasks in List, Open Task, Open List, New Task (opens Quick
+  Add via `dayline://new`). Ten are App Shortcuts ("Add a task in Dayline", "What's overdue in Dayline", "What's in
+  <list> in Dayline"…), so they're available to Siri, Spotlight and the Action button; the rest are in the Shortcuts
+  app. Add Task asks "What's the task?" and runs the answer through the quick-add parser: the voice path. Write intents
+  return the updated task, so they chain in Shortcuts (e.g. Get Today's Tasks → Use Model → Reschedule Task) (D45).
+- Spotlight: open tasks and lists are indexed as App Intents entities (`IndexedEntity`), so they're searchable and
+  Siri / Apple Intelligence can refer to them; tapping one opens it (D45).
 - Both widgets are configurable (`TaskWidgetConfiguration`): all tasks, one list or one tag. Today also offers the
   accessory families on iOS (Lock Screen). Rows show priority-coloured checkboxes, overdue dates in red, times, and the
   list colour dot when that setting is on; the accent comes from settings. Entries come from `WidgetData` (package,

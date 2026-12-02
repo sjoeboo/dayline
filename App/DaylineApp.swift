@@ -15,6 +15,8 @@ struct DaylineApp: App {
     @State private var calendarService = CalendarService()
     @State private var notifications: NotificationScheduler
     private let widgetReloader: WidgetReloader
+    /// Open tasks and lists in Spotlight (D45); nil for a throwaway in-memory store.
+    private let spotlightIndexer: SpotlightIndexer?
     #if os(macOS)
         /// The global Quick Add shortcut and its floating panel (D38).
         private let quickAddPanel: QuickAddPanelController
@@ -38,6 +40,7 @@ struct DaylineApp: App {
         self.container = container
         SharedStore.register(container)
         widgetReloader = WidgetReloader(context: container.mainContext)
+        spotlightIndexer = storage == .inMemory ? nil : SpotlightIndexer(context: container.mainContext)
         _appState = State(initialValue: appState)
         _settings = State(initialValue: settings)
         _services = State(initialValue: services)
