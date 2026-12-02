@@ -22,7 +22,10 @@ struct TaskListView: View {
             showCompleted: settings.settings.showCompleted, tagFilter: canFilterByTag ? appState.tagFilter : nil
         )
         .navigationTitle(title)
-        .searchable(text: $appState.searchText, isPresented: $appState.isSearchPresented, prompt: "Search")
+        .searchable(
+            text: $appState.searchText, isPresented: $appState.isSearchPresented,
+            prompt: "Search, or #list @tag due:today is:done"
+        )
         #if os(iOS)
             .environment(\.editMode, $editMode)
         #endif
@@ -116,7 +119,9 @@ private struct TaskListContent: View {
         self.search = search
         self.sort = sort
         self.showCompleted = showCompleted
-        _tasks = Query(TaskQueries.descriptor(for: selection, today: today, includeCompleted: showCompleted))
+        // "is:done" in the search brings completed tasks in even where they're hidden.
+        let includeCompleted = showCompleted || SearchQuery(search).wantsCompleted
+        _tasks = Query(TaskQueries.descriptor(for: selection, today: today, includeCompleted: includeCompleted))
     }
 
     private var contextListID: UUID? {
@@ -127,7 +132,9 @@ private struct TaskListContent: View {
     private var isSearching: Bool { !search.trimmingCharacters(in: .whitespaces).isEmpty }
 
     /// Search and the tag filter, applied to the query's results.
-    private var filtered: [TodoTask] { TaskSearch.filter(TaskSearch.filter(tasks, query: search), tagID: tagFilter) }
+    private var filtered: [TodoTask] {
+        TaskSearch.filter(TaskSearch.filter(tasks, query: search, today: today), tagID: tagFilter)
+    }
 
     /// Drag-to-reorder only where manual order is what you see.
     private var canReorder: Bool {

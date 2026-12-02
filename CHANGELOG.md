@@ -6,6 +6,8 @@ follow [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Search tokens: `#list`, `@tag`, `!3`/`p1`, `due:today|tomorrow|overdue|week|none`, `is:done|open|repeating`;
+  words now match in any order.
 - Completion history and stats at the top of **Completed**: today, this week, your streak, the last two weeks as
   a chart, and the repeating tasks you do most. History is included in exports. (It starts from this version.)
 - Repeats can count from completion ("water ferns every! 3 days") and end on a date ("until dec 31") or after a

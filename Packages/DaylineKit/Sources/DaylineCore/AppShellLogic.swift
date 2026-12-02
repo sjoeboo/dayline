@@ -97,8 +97,11 @@ public enum TaskSearch {
         return title.range(of: needle, options: options) != nil || notes.range(of: needle, options: options) != nil
     }
 
-    public static func filter(_ tasks: [TodoTask], query: String) -> [TodoTask] {
-        tasks.filter { matches(title: $0.title, notes: $0.notesMarkdown, query: query) }
+    /// Search with the field's tokens (`SearchQuery`, D37). `today` resolves `due:` tokens.
+    public static func filter(_ tasks: [TodoTask], query: String, today: LocalDay) -> [TodoTask] {
+        let parsed = SearchQuery(query)
+        guard !parsed.isEmpty else { return tasks }
+        return tasks.filter { parsed.matches($0, today: today) }
     }
 
     /// The tasks carrying the tag with `tagID`; all of them when it's nil (§5.1, "filter by tag").
