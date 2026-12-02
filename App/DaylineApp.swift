@@ -114,6 +114,20 @@ struct DaylineApp: App {
         .modelContainer(container)
         .commands { AppCommands() }
 
+        // A list in its own window (D40): "Open in New Window" in a list's menu.
+        WindowGroup("List", id: ListWindow.sceneID, for: UUID.self) { $listID in
+            if let listID {
+                ListWindow(listID: listID, context: container.mainContext)
+                    .environment(settings)
+                    .environment(syncMonitor)
+                    .environment(calendarService)
+                    .environment(notifications)
+                    .preferredColorScheme(settings.settings.appearance.colorScheme)
+                    .tint(Color(dayline: settings.settings.accentColor))
+            }
+        }
+        .modelContainer(container)
+
         #if os(macOS)
             Settings {
                 SettingsView()

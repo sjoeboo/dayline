@@ -6,6 +6,7 @@ follow [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Mac and iPad: Open in New Window for any list (its own search, sort and selection).
 - Share to Dayline from Safari and other apps (iPhone, iPad, Mac): the title becomes a task (dates, #lists and @tags
   work) with the link in its notes. On the Mac, Services → Add to Dayline adds selected text.
 - Search looks through every task, not just the list you're in.

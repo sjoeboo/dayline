@@ -83,8 +83,8 @@ during the audit (marked *fixed*). Follow-ups are prompt stubs in [ROADMAP.md](R
 - ✅ App icon: light, dark and tinted iOS variants plus the macOS set (placeholder art, `scripts/make-icon.swift`).
 - ✅ Onboarding: three skippable cards, once per device.
 - ✅ iPad sidebar title no longer truncates to "D" — *fixed* (Debug menu moved to the bottom bar).
-- ⚠️ Multiple windows for lists on Mac/iPad — deferred: navigation state is app-wide today. Roadmap 24.
-- ❌ Share extension / Services — stretch goal, deferred. Roadmap 25.
+- ✅ Multiple windows for lists on Mac/iPad (D40) — *done after v1*.
+- ✅ Share extension (iOS + macOS) and Mac Services (D39) — *done after v1*.
 - ✅ Window restoration: SwiftUI's default per-window restoration (Mac remembers frames; selection restores from
   the launch view setting).
 - ✅ Privacy manifests (app and widget), [PRIVACY.md](PRIVACY.md), version 1.0.0, CHANGELOG, CONTRIBUTING, issue

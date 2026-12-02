@@ -12,6 +12,8 @@ import SwiftUI
 struct SidebarView: View {
     @Environment(AppState.self) private var appState
     @Environment(AppServices.self) private var services
+    @Environment(\.openWindow) private var openWindow
+    @Environment(\.supportsMultipleWindows) private var supportsMultipleWindows
 
     @Query(sort: \Folder.sortOrder) private var folders: [Folder]
     @Query(
@@ -230,6 +232,11 @@ struct SidebarView: View {
                 appState.organizationEditor = .newList(folderID: folder.id)
             }
         case .list(let list):
+            if supportsMultipleWindows {
+                Button("Open in New Window", systemImage: "macwindow.badge.plus") {
+                    openWindow(id: ListWindow.sceneID, value: list.id)
+                }
+            }
             Menu("Move to", systemImage: "folder") {
                 Button("No Folder") { services.move(list, toFolder: nil) }
                 ForEach(folders) { folder in
