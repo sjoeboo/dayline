@@ -24,7 +24,8 @@ syncs with **Development**. They're separate databases: data from one doesn't ap
 
 ## Automatic TestFlight uploads
 
-The `testflight` job in `.github/workflows/ci.yml` runs after `build-and-test` passes on every push to `main` and
+The `testflight` job in `.github/workflows/ci.yml` runs after `build-and-test` (lint, package tests, the macOS build
+and the iOS UI tests) passes on every push to `main` and
 runs `scripts/release.sh all --upload` on a GitHub macOS runner, so merging a PR is all a release takes. Builds land
 in TestFlight 10–30 minutes after the job finishes.
 
@@ -54,6 +55,14 @@ done
 ```
 
 If one is missing, the job's first step fails and names it.
+
+### Pull request checks
+
+Pull requests run `build-and-test` too, but nothing makes a merge wait for it. Hosted macOS runners can queue for
+minutes ("not acquired by Runner … capacity constraints"), so a PR merged quickly may get its result after the merge,
+or a run that never started. `main` re-runs everything before uploading, so a failure there stops the TestFlight
+build either way. To block merges on it: Settings → Branches → add a rule for `main` → Require status checks →
+`build-and-test`.
 
 ### If the job fails
 
