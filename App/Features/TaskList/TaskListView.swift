@@ -145,7 +145,10 @@ private struct TaskListContent: View {
             listRows(visible: visible, parts: parts)
         }
         .overlay {
-            if visible.isEmpty { emptyState.allowsHitTesting(false) }
+            // Completed shows its stats even before anything's in the list.
+            if visible.isEmpty, selection != .smart(.completed) || isSearching {
+                emptyState.allowsHitTesting(false)
+            }
         }
         #if os(macOS)
             .contextMenu(forSelectionType: UUID.self) { ids in
@@ -250,6 +253,9 @@ private struct TaskListContent: View {
                 section(DueText.day(group.day, today: today, calendar: appState.calendar), sort.sorted(group.tasks))
             }
         case .smart(.completed):
+            if !isSearching, tagFilter == nil {
+                Section { CompletionStatsView().selectionDisabled() }
+            }
             rows(visible)
         default:
             let open = sort.sorted(parts.open)

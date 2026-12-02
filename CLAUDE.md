@@ -156,4 +156,7 @@ xcrun simctl io booted screenshot shot.png
   budgets are `PerformanceTests` (10k tasks via `StressData`, also Debug → Seed 10,000 Tasks). Palette colours resolve
   Increase Contrast variants in `Color(dayline:)`. Don't give menu commands shortcuts that text fields need (⌘⌫).
   Regenerate the icon with `swift scripts/make-icon.swift App/Resources/Assets.xcassets/AppIcon.appiconset`.
+- Schema V2 (D36) adds `Completion`; `CurrentSchema` is the one to build containers with. A new version: add
+  `SchemaVn`, a lightweight stage in `DaylineMigrationPlan`, and extend `MigrationTests` (on-disk store).
+  `TaskRepository.complete/uncomplete` write and take back completions.
 - On iOS don't add a `primaryAction` to `contextMenu(forSelectionType:)`: it swallows the tap that selects a row.

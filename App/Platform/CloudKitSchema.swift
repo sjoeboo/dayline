@@ -19,8 +19,8 @@
             description.cloudKitContainerOptions = NSPersistentCloudKitContainerOptions(
                 containerIdentifier: containerIdentifier)
             description.shouldAddStoreAsynchronously = false
-            guard let model = NSManagedObjectModel.makeManagedObjectModel(for: SchemaV1.models) else {
-                logger.error("Could not build a Core Data model from SchemaV1")
+            guard let model = NSManagedObjectModel.makeManagedObjectModel(for: CurrentSchema.models) else {
+                logger.error("Could not build a Core Data model from the current schema")
                 return
             }
             let container = NSPersistentCloudKitContainer(name: "DaylineSchema", managedObjectModel: model)

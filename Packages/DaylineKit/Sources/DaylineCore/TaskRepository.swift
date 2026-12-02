@@ -87,6 +87,11 @@ public final class TaskRepository {
     public func complete(_ task: TodoTask) throws {
         guard !task.isCompleted else { return }
         let stamp = now()
+        // History (D36): every completion, each occurrence of a repeating task included.
+        context.insert(
+            Completion(
+                taskID: task.id, title: task.title, listID: task.list?.id, completedAt: stamp,
+                wasRepeating: task.isRepeating))
         if !(task.isRepeating && recurrence.advance(task, completedAt: stamp)) {
             task.isCompleted = true
             task.completedAt = stamp
@@ -97,6 +102,12 @@ public final class TaskRepository {
 
     public func uncomplete(_ task: TodoTask) throws {
         guard task.isCompleted else { return }
+        // Reopening takes back the completion it recorded.
+        let id = task.id
+        var latest = FetchDescriptor<Completion>(
+            predicate: #Predicate { $0.taskID == id }, sortBy: [SortDescriptor(\.completedAt, order: .reverse)])
+        latest.fetchLimit = 1
+        if let completion = try context.fetch(latest).first { context.delete(completion) }
         task.isCompleted = false
         task.completedAt = nil
         task.updatedAt = now()

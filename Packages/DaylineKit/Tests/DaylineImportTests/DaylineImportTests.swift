@@ -24,7 +24,8 @@ private func fixture(_ name: String) throws -> Data {
 @MainActor
 private func makeContainer() throws -> ModelContainer {
     try ModelContainer(
-        for: Schema(versionedSchema: SchemaV1.self), configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        for: Schema(versionedSchema: CurrentSchema.self), configurations: ModelConfiguration(isStoredInMemoryOnly: true)
+    )
 }
 
 private func task(_ plan: ImportPlan, _ title: String) throws -> TaskRecord {
@@ -235,6 +236,8 @@ private func seed(_ context: ModelContext) -> (task: TodoTask, tag: DaylineModel
     done.completedAt = now
     context.insert(done)
     context.insert(DismissedEvent(eventExternalID: "abc@example", occurrenceDay: "2026-12-01", dismissedAt: now))
+    context.insert(
+        Completion(taskID: task.id, title: "Write the plan", listID: list.id, completedAt: now, wasRepeating: true))
     return (task, tag)
 }
 

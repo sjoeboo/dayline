@@ -5,12 +5,12 @@ import Testing
 
 /// Reflects over the schema and enforces the CloudKit rules in PROJECT.md §4.1.
 struct CloudKitCompatibilityTests {
-    let schema = Schema(versionedSchema: SchemaV1.self)
+    let schema = Schema(versionedSchema: CurrentSchema.self)
 
     @Test func schemaContainsEveryModel() {
         #expect(
             Set(schema.entities.map(\.name))
-                == ["Folder", "TaskList", "Tag", "TodoTask", "Subtask", "DismissedEvent"])
+                == ["Folder", "TaskList", "Tag", "TodoTask", "Subtask", "DismissedEvent", "Completion"])
     }
 
     @Test func noUniquenessConstraints() {

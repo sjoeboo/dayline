@@ -17,14 +17,17 @@ public struct DaylineExport: Codable, Equatable, Sendable {
     public var tags: [TagRecord] = []
     public var tasks: [TaskRecord] = []
     public var dismissedEvents: [DismissedEventRecord] = []
+    /// Completion history (D36). Added in v1 as an optional key; files without it import with no history.
+    public var completions: [CompletionRecord] = []
     /// Synced preferences only, keyed by their stored key (device-local ones never leave the device).
     public var settings: [String: SettingValue] = [:]
 
     public init(
         exportedAt: Date, generator: String? = nil, folders: [FolderRecord] = [], lists: [ListRecord] = [],
         tags: [TagRecord] = [], tasks: [TaskRecord] = [], dismissedEvents: [DismissedEventRecord] = [],
-        settings: [String: SettingValue] = [:]
+        completions: [CompletionRecord] = [], settings: [String: SettingValue] = [:]
     ) {
+        self.completions = completions
         self.exportedAt = exportedAt
         self.generator = generator
         self.folders = folders
@@ -36,7 +39,7 @@ public struct DaylineExport: Codable, Equatable, Sendable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case format, version, exportedAt, generator, folders, lists, tags, tasks, dismissedEvents, settings
+        case format, version, exportedAt, generator, folders, lists, tags, tasks, dismissedEvents, completions, settings
     }
 
     /// Missing collections decode as empty; unknown keys are ignored, so later v1 additions stay readable.
@@ -51,6 +54,7 @@ public struct DaylineExport: Codable, Equatable, Sendable {
         tags = try c.decodeIfPresent([TagRecord].self, forKey: .tags) ?? []
         tasks = try c.decodeIfPresent([TaskRecord].self, forKey: .tasks) ?? []
         dismissedEvents = try c.decodeIfPresent([DismissedEventRecord].self, forKey: .dismissedEvents) ?? []
+        completions = try c.decodeIfPresent([CompletionRecord].self, forKey: .completions) ?? []
         settings = try c.decodeIfPresent([String: SettingValue].self, forKey: .settings) ?? [:]
     }
 
@@ -286,6 +290,26 @@ public struct DismissedEventRecord: Codable, Equatable, Sendable, Identifiable {
         self.eventExternalID = eventExternalID
         self.occurrenceDay = occurrenceDay
         self.dismissedAt = dismissedAt
+    }
+}
+
+public struct CompletionRecord: Codable, Equatable, Sendable, Identifiable {
+    public var id: UUID
+    public var taskID: UUID?
+    public var title: String
+    public var listID: UUID?
+    public var completedAt: Date
+    public var wasRepeating: Bool
+
+    public init(
+        id: UUID, taskID: UUID?, title: String, listID: UUID? = nil, completedAt: Date, wasRepeating: Bool = false
+    ) {
+        self.id = id
+        self.taskID = taskID
+        self.title = title
+        self.listID = listID
+        self.completedAt = completedAt
+        self.wasRepeating = wasRepeating
     }
 }
 

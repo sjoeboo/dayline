@@ -29,7 +29,7 @@ changes deliberately:
   "version": 1,
   "exportedAt": "2026-12-01T12:00:00.000Z",
   "generator": "Dayline 1.0 (macOS)",
-  "folders": [], "lists": [], "tags": [], "tasks": [], "dismissedEvents": [],
+  "folders": [], "lists": [], "tags": [], "tasks": [], "dismissedEvents": [], "completions": [],
   "settings": {}
 }
 ```
@@ -87,6 +87,10 @@ informational.
 
 **Dismissed event:** `id`, `eventExternalID` (EventKit's external identifier), `occurrenceDay` (`yyyy-MM-dd`),
 `dismissedAt`. Calendar events themselves are never exported; they live in the calendar.
+
+**Completion:** `id`, `taskID?` (the task's id, kept even after the task is deleted), `title`, `listID?`,
+`completedAt`, `wasRepeating`. One per completion, each occurrence of a repeating task included. Added within v1
+(optional; older files import with no history). Merged by `id`, never overwritten.
 
 **Settings:** synced preferences only, by their stored key (`weekStart`, `accentColorHex`, …), as JSON bools,
 numbers or strings. Device-local preferences (launch view, notifications on/off, iCloud sync) are never exported.

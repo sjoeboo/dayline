@@ -142,6 +142,7 @@ struct ImportPreviewSheet: View {
                     row("Folders", counts.folders)
                     row("Tags", counts.tags)
                     row("Dismissed events", counts.dismissedEvents)
+                    row("Completion history", counts.completions)
                 }
                 if plan.source == .dayline {
                     Section {
@@ -174,7 +175,9 @@ struct ImportPreviewSheet: View {
                         onImport(conflict, restoreSettings)
                         dismiss()
                     }
-                    .disabled(counts.tasks + counts.lists + counts.tags + counts.dismissedEvents + counts.settings == 0)
+                    .disabled(
+                        counts.tasks + counts.lists + counts.tags + counts.dismissedEvents + counts.completions
+                            + counts.settings == 0)
                 }
             }
         }

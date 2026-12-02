@@ -41,11 +41,17 @@ public enum DaylineExporter {
                 id: $0.id, eventExternalID: $0.eventExternalID, occurrenceDay: $0.occurrenceDay,
                 dismissedAt: r($0.dismissedAt))
         }
+        let completions = try context.fetch(FetchDescriptor<Completion>()).map {
+            CompletionRecord(
+                id: $0.id, taskID: $0.taskID, title: $0.title, listID: $0.listID, completedAt: r($0.completedAt),
+                wasRepeating: $0.wasRepeating)
+        }
+        .sorted { ($0.completedAt, $0.id.uuidString) < ($1.completedAt, $1.id.uuidString) }
         return DaylineExport(
             exportedAt: r(exportedAt), generator: generator,
             folders: folders.sorted(by: ordered), lists: lists.sorted(by: ordered), tags: tags.sorted(by: ordered),
             tasks: tasks.sorted(by: ordered), dismissedEvents: dismissed.sorted { $0.id.uuidString < $1.id.uuidString },
-            settings: settings)
+            completions: completions, settings: settings)
     }
 
     /// `Dayline-Export-YYYY-MM-DD.json`, dated in `calendar`'s time zone.

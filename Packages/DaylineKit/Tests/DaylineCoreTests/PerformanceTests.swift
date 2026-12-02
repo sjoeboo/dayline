@@ -24,7 +24,8 @@ struct PerformanceTests {
 
     @Test func tenThousandTasks() throws {
         let container = try ModelContainer(
-            for: Schema(versionedSchema: SchemaV1.self), configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+            for: Schema(versionedSchema: CurrentSchema.self),
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true))
         let context = container.mainContext
         _ = try time("seed 10k tasks / 300 lists") {
             try StressData.seed(context, today: today, now: now)

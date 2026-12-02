@@ -170,17 +170,51 @@ public enum SchemaV1: VersionedSchema {
     }
 }
 
-// The current schema's types. When SchemaV2 lands, point these at it.
+/// Version 2 (D36): adds `Completion`, a record of each time a task was completed, for history and stats. Additive
+/// only (a new entity, no changes to V1's), as CloudKit requires; the V1 model types carry over unchanged.
+public enum SchemaV2: VersionedSchema {
+    public static let versionIdentifier = Schema.Version(2, 0, 0)
+
+    public static var models: [any PersistentModel.Type] { SchemaV1.models + [Completion.self] }
+
+    /// One completion. Not a relationship: history outlives the task, and the title/list are copied for that reason.
+    @Model
+    public final class Completion {
+        public var id: UUID = UUID()
+        /// The task's `id` (a value, not a relationship).
+        public var taskID: UUID?
+        public var title: String = ""
+        public var listID: UUID?
+        public var completedAt: Date = Date.distantPast
+        public var wasRepeating: Bool = false
+
+        public init(taskID: UUID?, title: String, listID: UUID?, completedAt: Date, wasRepeating: Bool) {
+            self.taskID = taskID
+            self.title = title
+            self.listID = listID
+            self.completedAt = completedAt
+            self.wasRepeating = wasRepeating
+        }
+    }
+}
+
+// The current schema's types. A new version adds its new types here and keeps these pointing at the latest.
 public typealias Folder = SchemaV1.Folder
 public typealias TaskList = SchemaV1.TaskList
 public typealias Tag = SchemaV1.Tag
 public typealias TodoTask = SchemaV1.TodoTask
 public typealias Subtask = SchemaV1.Subtask
 public typealias DismissedEvent = SchemaV1.DismissedEvent
+public typealias Completion = SchemaV2.Completion
 
-/// Migration plan, present from day one so later versions only add stages.
-/// A stage needs two schema versions, so V1 alone has none.
+/// The schema the app runs on.
+public typealias CurrentSchema = SchemaV2
+
+/// Migration plan: every version, oldest first, with a stage between each pair. V1 → V2 only adds an entity, so it's
+/// lightweight.
 public enum DaylineMigrationPlan: SchemaMigrationPlan {
-    public static var schemas: [any VersionedSchema.Type] { [SchemaV1.self] }
-    public static var stages: [MigrationStage] { [] }
+    public static var schemas: [any VersionedSchema.Type] { [SchemaV1.self, SchemaV2.self] }
+    public static var stages: [MigrationStage] {
+        [.lightweight(fromVersion: SchemaV1.self, toVersion: SchemaV2.self)]
+    }
 }

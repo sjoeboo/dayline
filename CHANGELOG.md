@@ -6,6 +6,8 @@ follow [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Completion history and stats at the top of **Completed**: today, this week, your streak, the last two weeks as
+  a chart, and the repeating tasks you do most. History is included in exports. (It starts from this version.)
 - Repeats can count from completion ("water ferns every! 3 days") and end on a date ("until dec 31") or after a
   number of times ("5 times"); the repeat editor has Repeat From and Ends rows. TickTick imports keep their
   end dates and counts.

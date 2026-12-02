@@ -23,11 +23,13 @@ public enum ImportApplier {
         public var tagIDs: [UUID] = []
         public var taskIDs: [UUID] = []
         public var dismissedEventIDs: [UUID] = []
+        public var completionIDs: [UUID] = []
         public var skipped = 0
         public var overwritten = 0
 
         public var createdCount: Int {
             folderIDs.count + listIDs.count + tagIDs.count + taskIDs.count + dismissedEventIDs.count
+                + completionIDs.count
         }
 
         public init() {}
@@ -158,6 +160,17 @@ public enum ImportApplier {
             result.dismissedEventIDs.append(record.id)
         }
 
+        // Completion history: by UUID, never overwritten.
+        let existingCompletions = Set(try context.fetch(FetchDescriptor<Completion>()).map(\.id))
+        for record in payload.completions where !existingCompletions.contains(record.id) {
+            let completion = Completion(
+                taskID: record.taskID, title: record.title, listID: record.listID, completedAt: record.completedAt,
+                wasRepeating: record.wasRepeating)
+            completion.id = record.id
+            context.insert(completion)
+            result.completionIDs.append(record.id)
+        }
+
         try context.save()
         return result
     }
@@ -169,6 +182,7 @@ public enum ImportApplier {
         try delete(Folder.self, ids: result.folderIDs, in: context)
         try delete(Tag.self, ids: result.tagIDs, in: context)
         try delete(DismissedEvent.self, ids: result.dismissedEventIDs, in: context)
+        try delete(Completion.self, ids: result.completionIDs, in: context)
         try context.save()
     }
 

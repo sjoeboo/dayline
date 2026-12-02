@@ -15,7 +15,7 @@ public enum ModelContainerFactory {
 
     public static let storeName = "Dayline"
 
-    public static var schema: Schema { Schema(versionedSchema: SchemaV1.self) }
+    public static var schema: Schema { Schema(versionedSchema: CurrentSchema.self) }
 
     /// - Parameters:
     ///   - appGroupIdentifier: The shared app group, so the widget reads the same store. If the group container isn't

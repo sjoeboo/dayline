@@ -12,7 +12,7 @@ struct TodoTaskAccessorTests {
 
     init() throws {
         container = try ModelContainer(
-            for: Schema(versionedSchema: SchemaV1.self),
+            for: Schema(versionedSchema: CurrentSchema.self),
             configurations: ModelConfiguration(isStoredInMemoryOnly: true))
         task = TodoTask(title: "t", now: Date(timeIntervalSince1970: 0))
         container.mainContext.insert(task)

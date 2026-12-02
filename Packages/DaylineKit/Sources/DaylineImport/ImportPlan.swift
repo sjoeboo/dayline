@@ -54,6 +54,7 @@ public struct ImportPlan: Sendable, Equatable {
         public var completedTasks = 0
         public var subtasks = 0
         public var dismissedEvents = 0
+        public var completions = 0
         public var settings = 0
     }
 
@@ -66,6 +67,7 @@ public struct ImportPlan: Sendable, Equatable {
         counts.completedTasks = payload.tasks.count(where: \.isCompleted)
         counts.subtasks = payload.tasks.reduce(0) { $0 + $1.subtasks.count }
         counts.dismissedEvents = payload.dismissedEvents.count
+        counts.completions = payload.completions.count
         counts.settings = payload.settings.count
         return counts
     }
