@@ -6,6 +6,8 @@ follow [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Timeline drag: long-press a task's node and drag to move it, or start on the grip at its bottom to change its
+  length (15-minute steps, live time readout). Drag an Anytime task onto free time to schedule it there.
 - Agenda paging follows your finger: swipe and the range slides off as the next slides in (‹ › and Today slide
   too; Reduce Motion crossfades). Switching views crossfades.
 - Every sheet shows its grabber, so it's clear it can be swiped down; Settings on iPhone has a Done button.

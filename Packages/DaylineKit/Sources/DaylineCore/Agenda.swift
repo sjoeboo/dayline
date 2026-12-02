@@ -283,6 +283,12 @@ public enum AgendaGeometry {
         min(max(minute, 0), TimeOfDay.minutesPerDay - snapMinutes)
     }
 
+    /// Minutes for a drag on a view that isn't drawn to scale (the Timeline): one snap step per `pointsPerStep`.
+    public static func steppedMinutes(forDrag points: Double, pointsPerStep: Double = 22) -> Int {
+        guard pointsPerStep > 0 else { return 0 }
+        return Int((points / pointsPerStep).rounded()) * snapMinutes
+    }
+
     /// A task moved by a drag: new start (snapped, kept within the day), same duration.
     public static func moved(start: Int, byMinutes delta: Int) -> Int {
         clampStart(snapped(start + delta))

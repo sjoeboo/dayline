@@ -101,6 +101,15 @@ struct TimelineDayView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        // Drop a task here (e.g. from Anytime) to schedule it at the start of this free time.
+        .dropDestination(for: String.self) { items, _ in
+            let ids = items.compactMap(TaskDrag.taskID)
+            for id in ids {
+                guard let model = services.task(withID: id) else { continue }
+                services.place(model, on: day, minute: start, durationMinutes: model.durationMinutes)
+            }
+            return !ids.isEmpty
+        }
         .accessibilityLabel("\(DayTimeline.durationText(minutes: end - start)) free, from \(timeText(start, on: day))")
         .accessibilityHint("Adds a task at this time")
     }
@@ -146,6 +155,19 @@ struct TimelineDayView: View {
     }
 }
 
+/// Lets an Anytime task be dragged onto a free gap.
+private struct AnytimeDrag: ViewModifier {
+    let task: AgendaTask?
+
+    func body(content: Content) -> some View {
+        if let task {
+            content.draggable(TaskDrag.payload(task.id))
+        } else {
+            content
+        }
+    }
+}
+
 enum TimelineMetrics {
     static let timeWidth: CGFloat = 64
     static let nodeWidth: CGFloat = 40
@@ -153,6 +175,8 @@ enum TimelineMetrics {
     static let pointsPerMinute: CGFloat = 1.1
     static let minNode: CGFloat = 40
     static let maxNode: CGFloat = 220
+    /// The bottom band of a node where a long-press drag resizes instead of moving.
+    static let gripHeight: CGFloat = 18
 }
 
 /// The vertical line that runs through the node column.
@@ -179,6 +203,37 @@ private struct TimelineItemRow: View {
     @Environment(CalendarService.self) private var calendars
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showsEvent = false
+    /// Live drag state: points moved (move) and points the bottom edge moved (resize).
+    @State private var moveY: CGFloat = 0
+    @State private var isMoving = false
+    @State private var resizeY: CGFloat = 0
+    @State private var dragMode: DragMode?
+    /// The node's on-screen frame, to tell where a drag started (drags are measured on screen, since the row moves
+    /// with the finger and would otherwise eat into its own translation).
+    @State private var nodeFrame: CGRect = .zero
+
+    /// Open timed tasks can be moved and resized on the timeline.
+    private var draggableTask: AgendaTask? {
+        guard !isAllDay, item.startMinute != nil, case .task(let task) = item.kind, !task.isCompleted else {
+            return nil
+        }
+        return task
+    }
+
+    /// Start and duration as they'd be if the current drag ended now.
+    private var previewStart: Int? {
+        guard let start = item.startMinute else { return nil }
+        guard isMoving else { return start }
+        return AgendaGeometry.moved(start: start, byMinutes: AgendaGeometry.steppedMinutes(forDrag: moveY))
+    }
+
+    private var previewDuration: Int? {
+        guard let start = item.startMinute else { return nil }
+        let base = duration ?? 30
+        guard resizeY != 0 else { return duration }
+        return AgendaGeometry.resized(
+            start: start, duration: base, byMinutes: AgendaGeometry.steppedMinutes(forDrag: resizeY))
+    }
 
     private var duration: Int? {
         guard let start = item.startMinute, let end = item.endMinute, end > start else { return nil }
@@ -186,7 +241,7 @@ private struct TimelineItemRow: View {
     }
 
     private var nodeHeight: CGFloat {
-        guard let duration else { return TimelineMetrics.minNode }
+        guard let duration = previewDuration ?? duration else { return TimelineMetrics.minNode }
         return min(
             max(CGFloat(duration) * TimelineMetrics.pointsPerMinute, TimelineMetrics.minNode), TimelineMetrics.maxNode)
     }
@@ -194,13 +249,14 @@ private struct TimelineItemRow: View {
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
             if !isAllDay {
-                Text(item.startMinute.map { timeText($0) } ?? "")
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(.secondary)
+                Text(previewStart.map { timeText($0) } ?? "")
+                    .font(.caption.monospacedDigit().weight(isMoving ? .semibold : .regular))
+                    .foregroundStyle(isMoving ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
                     .frame(width: TimelineMetrics.timeWidth, alignment: .trailing)
                     .padding(.top, 12)
             }
             node
+            // Tapping or long-pressing the text opens the task or its menu; the node has its own gestures.
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.title)
                     .font(.body)
@@ -209,12 +265,17 @@ private struct TimelineItemRow: View {
                 if let detail { Text(detail).font(.caption).foregroundStyle(.secondary) }
             }
             .padding(.top, isAllDay ? 2 : 9)
-            Spacer(minLength: 0)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+            .onTapGesture(perform: open)
+            .contextMenu { menu }
         }
         .padding(.vertical, isAllDay ? 2 : 0)
-        .contentShape(Rectangle())
-        .onTapGesture(perform: open)
-        .contextMenu { menu }
+        .offset(y: isMoving ? moveY : 0)
+        .scaleEffect(isMoving ? 1.02 : 1, anchor: .leading)
+        .shadow(color: .black.opacity(isMoving ? 0.25 : 0), radius: 8, y: 4)
+        .zIndex(isMoving || resizeY != 0 ? 1 : 0)
+        .modifier(AnytimeDrag(task: isAllDay ? anytimeTask : nil))
         .sheet(isPresented: $showsEvent) {
             if case .event(let event, _) = item.kind { EventDetailView(event: event) }
         }
@@ -233,20 +294,27 @@ private struct TimelineItemRow: View {
         let width: CGFloat = isAllDay ? 32 : TimelineMetrics.nodeWidth
         switch item.kind {
         case .task(let task):
-            Button {
-                services.toggleCompletion([task.id])
-            } label: {
-                ZStack(alignment: .top) {
-                    shape.fill(tint.opacity(task.isCompleted ? 0.25 : 1))
-                    Image(systemName: task.isCompleted ? "checkmark" : "circle")
-                        .font(.body.weight(.semibold))
-                        .foregroundStyle(.white)
-                        .padding(.top, (min(height, width) - 20) / 2)
-                        .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
-                }
-                .frame(width: width, height: height)
+            ZStack(alignment: .top) {
+                shape.fill(tint.opacity(task.isCompleted ? 0.25 : 1))
+                Image(systemName: task.isCompleted ? "checkmark" : "circle")
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(.white)
+                    .padding(.top, (min(height, width) - 20) / 2)
+                    .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
             }
-            .buttonStyle(.plain)
+            .frame(width: width, height: height)
+            .overlay(alignment: .bottom) {
+                if draggableTask != nil { resizeGrip }
+            }
+            .contentShape(shape)
+            .onGeometryChange(for: CGRect.self) {
+                $0.frame(in: .global)
+            } action: { frame in
+                if dragMode == nil { nodeFrame = frame }
+            }
+            // Tap: complete. Long-press, then drag: move, or resize from the bottom grip (15-minute steps).
+            .onTapGesture { services.toggleCompletion([task.id]) }
+            .gesture(moveGesture, isEnabled: draggableTask != nil)
             .accessibilityHidden(true)
         case .event(_, let dismissed):
             ZStack(alignment: .top) {
@@ -259,6 +327,73 @@ private struct TimelineItemRow: View {
             .frame(width: width, height: height)
             .accessibilityHidden(true)
         }
+    }
+
+    /// One gesture for both edits, so they can't compete: long-press the node, then drag. Starting on the bottom
+    /// grip resizes; anywhere else moves. The long press keeps a plain swipe free for scrolling.
+    private var moveGesture: some Gesture {
+        LongPressGesture(minimumDuration: 0.25)
+            .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .global))
+            .onChanged { value in
+                // The first update after the long press has no drag yet; wait for one, so the mode comes from
+                // where the finger actually is.
+                guard case .second(true, let drag?) = value else { return }
+                if dragMode == nil {
+                    let startY = drag.startLocation.y - nodeFrame.minY
+                    let mode: DragMode = startY > nodeFrame.height - TimelineMetrics.gripHeight ? .resize : .move
+                    withAnimation(.snappy(duration: 0.15)) {
+                        dragMode = mode
+                        isMoving = mode == .move
+                    }
+                    #if os(iOS)
+                        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                    #endif
+                }
+                let translation = drag.translation.height
+                if dragMode == .resize { resizeY = translation } else { moveY = translation }
+            }
+            .onEnded { _ in
+                let mode = dragMode
+                defer {
+                    withAnimation(.snappy(duration: 0.2)) {
+                        dragMode = nil
+                        isMoving = false
+                        moveY = 0
+                        resizeY = 0
+                    }
+                }
+                guard let task = draggableTask, let start = item.startMinute,
+                    let model = services.task(withID: task.id)
+                else { return }
+                switch mode {
+                case .move:
+                    guard let newStart = previewStart, newStart != start else { return }
+                    services.place(
+                        model, on: item.day, minute: newStart, durationMinutes: duration ?? task.durationMinutes)
+                case .resize:
+                    guard let newDuration = previewDuration, newDuration != duration else { return }
+                    services.place(model, on: item.day, minute: start, durationMinutes: newDuration)
+                case nil:
+                    return
+                }
+            }
+    }
+
+    private enum DragMode { case move, resize }
+
+    /// The bar at the bottom of the node that marks where a resize starts.
+    private var resizeGrip: some View {
+        Capsule()
+            .fill(.white.opacity(0.7))
+            .frame(width: 14, height: 3)
+            .padding(.bottom, 6)
+            .allowsHitTesting(false)
+    }
+
+    /// An Anytime task, which can be dragged onto a free gap to give it a time.
+    private var anytimeTask: AgendaTask? {
+        if case .task(let task) = item.kind, !task.isCompleted { return task }
+        return nil
     }
 
     private var tint: Color {
@@ -279,10 +414,10 @@ private struct TimelineItemRow: View {
     /// "9:00 – 9:45 AM · 45m", plus the calendar for events.
     private var detail: String? {
         var parts: [String] = []
-        if let start = item.startMinute {
-            if let end = item.endMinute, end > start {
-                parts.append("\(timeText(start)) – \(timeText(end))")
-                parts.append(DayTimeline.durationText(minutes: end - start))
+        if let start = previewStart {
+            if let length = previewDuration, length > 0 {
+                parts.append("\(timeText(start)) – \(timeText(start + length))")
+                parts.append(DayTimeline.durationText(minutes: length))
             } else {
                 parts.append(timeText(start))
             }

@@ -73,4 +73,16 @@ struct DayTimelineTests {
         #expect(AgendaRange.step(.timeline, anchor: dec1, by: -1) == LocalDay("2026-11-30"))
         #expect(!AgendaMode.timeline.isTimeGrid)
     }
+
+    @Test(arguments: [(0.0, 0), (10.0, 0), (12.0, 15), (-12.0, -15), (44.0, 30), (-100.0, -75)])
+    func dragStepsAreFifteenMinutes(points: Double, minutes: Int) {
+        #expect(AgendaGeometry.steppedMinutes(forDrag: points) == minutes)
+    }
+
+    @Test func steppedDragClampsWithinTheDay() {
+        let late = AgendaGeometry.moved(start: 23 * 60, byMinutes: AgendaGeometry.steppedMinutes(forDrag: 500))
+        #expect(late == 24 * 60 - 15)
+        let early = AgendaGeometry.moved(start: 30, byMinutes: AgendaGeometry.steppedMinutes(forDrag: -500))
+        #expect(early == 0)
+    }
 }
