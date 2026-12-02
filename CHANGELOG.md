@@ -50,6 +50,12 @@ follow [Semantic Versioning](https://semver.org/).
   "Complete a task in Dayline". "Add a task in Dayline" (voice) also answers to "Remind me in Dayline".
 
 ### Changed
+- Notes show formatted; tap them (or the pencil) to edit. The Edit / Preview switch is gone.
+- Priority in a task's details is four buttons, the chosen one in its colour.
+- Undo after checking a task off also works in the Agenda, and with ⌘Z on the Mac (or shake on iPhone).
+- Selecting several tasks on Mac or iPad shows Complete, Today, Tomorrow, Move to, More and Delete as buttons.
+- The morning "unfinished tasks" sheet opens at half height when there are only a few.
+- An empty Today offers **Plan from Upcoming** and **Check the Inbox**.
 - iPhone: the smart lists are now a grid of coloured tiles with counts (and how many are late on Today), so your
   folders and lists start on the first screen.
 - A collapsed folder shows how many open tasks its lists hold.

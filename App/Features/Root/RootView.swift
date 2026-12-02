@@ -27,7 +27,7 @@ struct RootView: View {
                 NavigationSplitView {
                     SidebarView()
                 } detail: {
-                    NavigationStack { AgendaView() }
+                    NavigationStack { AgendaView().completionToast() }
                         .inspector(isPresented: isInspectingTask) { TaskDetailColumn() }
                 }
             } else {

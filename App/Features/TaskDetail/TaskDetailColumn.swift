@@ -37,8 +37,11 @@ private struct TaskDetailLoader: View {
     }
 }
 
+/// Several tasks selected (Mac, iPad): the common actions as buttons, one click each, with everything else in More.
 private struct MultipleSelectionView: View {
     let ids: Set<UUID>
+    @Environment(AppServices.self) private var services
+    @Query(filter: #Predicate<TaskList> { !$0.isArchived }, sort: \TaskList.sortOrder) private var lists: [TaskList]
 
     var body: some View {
         ContentUnavailableView {
@@ -46,10 +49,31 @@ private struct MultipleSelectionView: View {
         } description: {
             Text("Apply an action to all of them.")
         } actions: {
-            Menu("Actions") { TaskActionsMenu(ids: ids) }
+            VStack(spacing: 10) {
+                Button("Complete", systemImage: "checkmark.circle") { services.toggleCompletion(ids) }
+                    .buttonStyle(.borderedProminent)
+                HStack {
+                    Button(QuickSchedule.today.title, systemImage: QuickSchedule.today.symbolName) {
+                        services.schedule(ids, .today)
+                    }
+                    Button(QuickSchedule.tomorrow.title, systemImage: QuickSchedule.tomorrow.symbolName) {
+                        services.schedule(ids, .tomorrow)
+                    }
+                }
+                HStack {
+                    Menu("Move to", systemImage: "folder") {
+                        Button("Inbox", systemImage: "tray") { services.move(ids, toListWithID: nil) }
+                        ForEach(lists) { list in
+                            Button(NameIcon.split(list.name).title) { services.move(ids, toListWithID: list.id) }
+                        }
+                    }
+                    Menu("More", systemImage: "ellipsis.circle") { TaskActionsMenu(ids: ids) }
+                }
                 .menuStyle(.button)
-                .buttonStyle(.borderedProminent)
-                .fixedSize()
+                Button("Delete", systemImage: "trash", role: .destructive) { services.delete(ids) }
+            }
+            .buttonStyle(.bordered)
+            .fixedSize()
         }
     }
 }

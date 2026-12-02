@@ -176,7 +176,9 @@ private struct TaskListContent: View {
         .overlay {
             // Completed shows its stats even before anything's in the list.
             if visible.isEmpty, selection != .smart(.completed) || isSearching {
-                emptyState.allowsHitTesting(false)
+                // Only an empty state with buttons takes touches; the rest let taps reach the list (its New Task
+                // row) underneath.
+                emptyState.allowsHitTesting(emptyStateHasActions)
             }
         }
         #if os(macOS)
@@ -413,6 +415,10 @@ private struct TaskListContent: View {
         }
     }
 
+    private var emptyStateHasActions: Bool {
+        !isSearching && tagFilter == nil && selection == .smart(.today)
+    }
+
     @ViewBuilder
     private var emptyState: some View {
         if isSearching {
@@ -426,8 +432,17 @@ private struct TaskListContent: View {
                 ContentUnavailableView(
                     "Inbox Is Empty", systemImage: "tray", description: Text("New tasks without a list land here."))
             case .smart(.today):
-                ContentUnavailableView(
-                    "Nothing Due Today", systemImage: "sun.max", description: Text("Enjoy the calm."))
+                // The usual next step from an empty Today is to pull something in.
+                ContentUnavailableView {
+                    Label("Nothing Due Today", systemImage: "sun.max")
+                } description: {
+                    Text("Enjoy the calm, or pick something to do.")
+                } actions: {
+                    Button("Plan from Upcoming", systemImage: "calendar") { appState.selection = .smart(.upcoming) }
+                        .buttonStyle(.bordered)
+                    Button("Check the Inbox", systemImage: "tray") { appState.selection = .smart(.inbox) }
+                        .buttonStyle(.borderless)
+                }
             case .smart(.upcoming):
                 ContentUnavailableView(
                     "Nothing Upcoming", systemImage: "calendar",

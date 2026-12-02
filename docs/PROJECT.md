@@ -152,11 +152,11 @@ Notes:
 
 ### 5.2 Tasks
 - Row: checkbox (priority-tinted ring), title, compact metadata line (date/time, repeat glyph, list, tags, subtask count `2/5`), trailing priority glyph (`!`–`!!!`, so priority never relies on colour). Under a header that names the due day (Today's "Today" section, an Upcoming day) the row shows only the time, in secondary colour. The list's colour is the leading bar only (no dot beside the name).
-- Completing shows a toast with Undo for 4 s (and a success haptic). Undo restores the task exactly, including a repeating task's previous occurrence and checked subtasks, and takes back its completion record (D44).
+- Completing shows a toast with Undo for 4 s (and a success haptic), in task lists and the Agenda; the completion is also registered with the window undo manager, so ⌘Z / shake undoes it. Undo restores the task exactly, including a repeating task's previous occurrence and checked subtasks, and takes back its completion record (D44).
 - Swipe (iOS) / context menu (both): complete, schedule (Today/Tomorrow/Next week/Pick…), priority, move, delete. On iOS the leading swipe completes; the trailing swipe is Tomorrow (the full-swipe action), Schedule…, Delete, so a long swipe defers rather than deletes.
 - Fewer taps: tapping a row's date opens the schedule picker for that task; the Overdue section header has a Reschedule menu (Today/Tomorrow/Next Week/Pick a Date…) for all overdue tasks at once.
 - Completing a parent task does **not** auto-complete subtasks unless all done; completing all subtasks does not auto-complete the parent.
-- Detail (no repeated title in the iPhone navigation bar; tags are one row of chips with the add field): title, then Date with one-tap chips (Today/Tomorrow/Next Week/None; the matching one is filled), Markdown notes (edit ↔ rendered preview), list picker, tags (token field, create inline), priority, date/time/duration, repeat, reminders, subtasks (reorderable, Return adds next).
+- Detail (no repeated title in the iPhone navigation bar; tags are one row of chips with the add field): title, then Date with one-tap chips (Today/Tomorrow/Next Week/None; the matching one is filled), Markdown notes (shown formatted; tap or the pencil to edit, leaving the field shows them formatted again), priority as four buttons (the chosen one filled in its colour), list picker, tags (token field, create inline), priority, date/time/duration, repeat, reminders, subtasks (reorderable, Return adds next).
 
 ### 5.3 Date/time picker (clean & simple)
 - "Type a date…" field at the top (quick-add grammar, schedule part only, live preview; Return applies).

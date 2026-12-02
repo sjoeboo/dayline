@@ -20,6 +20,9 @@ struct CompletionToastOverlay: ViewModifier {
     @Environment(AppState.self) private var appState
     @Environment(AppServices.self) private var services
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// The window's: registering here makes ⌘Z (Edit → Undo Complete) and shake-to-undo reverse a completion too.
+    @Environment(\.undoManager) private var undoManager
+    private static let actionName = String(localized: "Complete")
 
     private static let visibleFor = Duration.seconds(4)
 
@@ -40,6 +43,14 @@ struct CompletionToastOverlay: ViewModifier {
             }
             .animation(.snappy, value: appState.completionToast?.id)
             .sensoryFeedback(.success, trigger: appState.completionToast?.id) { _, new in new != nil }
+            .onChange(of: appState.completionToast?.id) { _, new in
+                guard new != nil, let toast = appState.completionToast, let undoManager else { return }
+                let services = services
+                undoManager.registerUndo(withTarget: services) { services in
+                    MainActor.assumeIsolated { services.undoCompletion(toast) }
+                }
+                undoManager.setActionName(Self.actionName)
+            }
     }
 
     private func toastView(_ toast: CompletionToast) -> some View {
@@ -51,7 +62,7 @@ struct CompletionToastOverlay: ViewModifier {
                 .lineLimit(1)
                 .truncationMode(.middle)
             Spacer(minLength: 8)
-            Button("Undo") { withAnimation { services.undoCompletion(toast) } }
+            Button("Undo") { withAnimation { undo(toast) } }
                 .fontWeight(.semibold)
                 .buttonStyle(.borderless)
                 .accessibilityIdentifier("completionUndo")
@@ -62,7 +73,17 @@ struct CompletionToastOverlay: ViewModifier {
         .frame(maxWidth: 440)
         .glassEffect(.regular, in: .capsule)
         .accessibilityElement(children: .combine)
-        .accessibilityAction(named: "Undo") { services.undoCompletion(toast) }
+        .accessibilityAction(named: "Undo") { undo(toast) }
+    }
+
+    /// Through the undo manager when this completion is the newest undo, so ⌘Z afterwards doesn't run it a second
+    /// time (which would delete a later completion record); directly otherwise.
+    private func undo(_ toast: CompletionToast) {
+        if let undoManager, undoManager.canUndo, undoManager.undoActionName == Self.actionName {
+            undoManager.undo()
+        } else {
+            services.undoCompletion(toast)
+        }
     }
 }
 
