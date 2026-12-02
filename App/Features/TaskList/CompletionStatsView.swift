@@ -21,10 +21,18 @@ struct CompletionStatsView: View {
     var body: some View {
         let stats = stats
         VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 10) {
-                tile("Today", value: stats.today)
-                tile("This Week", value: stats.thisWeek)
-                tile("Streak", value: stats.currentStreak, unit: stats.currentStreak == 1 ? "day" : "days")
+            // Three tiles where there's room; one line in a narrow column (the Mac's list column).
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 10) {
+                    tile("Today", value: stats.today)
+                    tile("This Week", value: stats.thisWeek)
+                    tile("Streak", value: stats.currentStreak, unit: stats.currentStreak == 1 ? "day" : "days")
+                }
+                .frame(minWidth: 300)
+                Text(
+                    "**\(stats.today)** today · **\(stats.thisWeek)** this week · **\(stats.currentStreak)**-day streak"
+                )
+                .font(.callout)
             }
             Chart(stats.recentDays) { day in
                 BarMark(
@@ -42,6 +50,7 @@ struct CompletionStatsView: View {
             .chartYAxis {
                 AxisMarks(position: .leading, values: .automatic(desiredCount: 3))
             }
+            .chartYScale(domain: 0...max(stats.recentDays.map(\.count).max() ?? 0, 2))
             .frame(height: 110)
             .accessibilityLabel("Completed per day, last two weeks")
             if !stats.habits.isEmpty {
@@ -74,7 +83,7 @@ struct CompletionStatsView: View {
 
     private func tile(_ title: LocalizedStringKey, value: Int, unit: String? = nil) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(title).font(.caption).foregroundStyle(.secondary)
+            Text(title).font(.caption).foregroundStyle(.secondary).lineLimit(1)
             HStack(alignment: .firstTextBaseline, spacing: 3) {
                 Text("\(value)").font(.title2.weight(.semibold)).monospacedDigit()
                 if let unit { Text(unit).font(.caption).foregroundStyle(.secondary) }
