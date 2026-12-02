@@ -76,7 +76,7 @@ release() {
   out="build/release/$name"
   rm -rf "$out"
   mkdir -p "$out"
-  echo "→ Archiving for $name…"
+  echo "→ Archiving for ${name}…"
   xcodebuild archive \
     -scheme Dayline \
     -configuration Release \
@@ -85,18 +85,19 @@ release() {
     -allowProvisioningUpdates "$@" \
     CURRENT_PROJECT_VERSION="$build_number" \
     -quiet
-  echo "→ Exporting for $name ($destination)…"
+  echo "→ Exporting for ${name} (${destination})…"
   xcodebuild -exportArchive \
     -archivePath "$out/Dayline.xcarchive" \
     -exportOptionsPlist "$options" \
     -exportPath "$out" \
     -allowProvisioningUpdates "$@" \
     -quiet
-  echo "✓ $name done: $out"
+  echo "✓ ${name} done: ${out}"
 }
 
-[ "$platform" = ios ] || [ "$platform" = all ] && release ios 'generic/platform=iOS'
-[ "$platform" = mac ] || [ "$platform" = all ] && release mac 'generic/platform=macOS'
+# `if`, not `[ … ] && release`: a failure inside an &&-list doesn't stop a `set -e` script.
+if [ "$platform" = ios ] || [ "$platform" = all ]; then release ios 'generic/platform=iOS'; fi
+if [ "$platform" = mac ] || [ "$platform" = all ]; then release mac 'generic/platform=macOS'; fi
 
 if [ "$upload" = yes ]; then
   echo "Uploaded. App Store Connect processes the build in 10–30 minutes, then it appears in TestFlight."
