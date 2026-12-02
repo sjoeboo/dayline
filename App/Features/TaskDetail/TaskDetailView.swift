@@ -32,6 +32,23 @@ struct TaskDetailView: View {
                 }
             }
 
+            // Date first: it's the field that changes most. The chips cover the common moves without the picker.
+            Section {
+                Button {
+                    isPickingDate = true
+                } label: {
+                    LabeledContent {
+                        Text(dateSummary).foregroundStyle(task.dueDay == nil ? .secondary : .primary)
+                    } label: {
+                        Label("Date", systemImage: "calendar")
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .schedulePicker(isPresented: $isPickingDate, taskIDs: [task.id])
+                QuickDateChips(task: task)
+            }
+
             Section {
                 Picker("List", selection: listBinding) {
                     Label("Inbox", systemImage: "tray").tag(UUID?.none)
@@ -60,18 +77,6 @@ struct TaskDetailView: View {
                     .labelsHidden()
                     .frame(maxWidth: 220)
                 }
-                Button {
-                    isPickingDate = true
-                } label: {
-                    LabeledContent {
-                        Text(dateSummary).foregroundStyle(task.dueDay == nil ? .secondary : .primary)
-                    } label: {
-                        Label("Date", systemImage: "calendar")
-                    }
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .schedulePicker(isPresented: $isPickingDate, taskIDs: [task.id])
                 TagTokenField(task: task, focus: $focus)
             }
 
@@ -149,4 +154,37 @@ enum DetailField: Hashable {
     case newSubtask
     case tag
     case notes
+}
+
+/// Today / Tomorrow / Next Week / No Date in one tap; the chip matching the task's date is filled. Times, repeats
+/// and anything else stay in the full picker (the Date row above).
+private struct QuickDateChips: View {
+    let task: TodoTask
+    @Environment(AppState.self) private var appState
+    @Environment(AppServices.self) private var services
+
+    var body: some View {
+        let current = QuickSchedule.matching(
+            task.dueLocalDay, today: appState.today, firstWeekday: appState.calendar.firstWeekday)
+        // Text-only chips in a FlowLayout: four with icons overflowed an iPhone row, and large text sizes wrap.
+        FlowLayout(spacing: 6) {
+            ForEach(QuickSchedule.menuChoices) { choice in
+                let isCurrent = choice == current
+                Button {
+                    services.schedule([task.id], choice)
+                } label: {
+                    Text(choice == .noDate ? String(localized: "None") : choice.title)
+                        .font(.footnote.weight(isCurrent ? .semibold : .regular))
+                        .fixedSize()
+                }
+                // Bordered, not the default style: several default buttons in one Form row all fire on a tap.
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.capsule)
+                .controlSize(.small)
+                .tint(isCurrent ? Color.accentColor : .secondary)
+                .accessibilityAddTraits(isCurrent ? .isSelected : [])
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
 }

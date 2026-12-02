@@ -235,6 +235,16 @@ struct TaskPresentationTests {
         #expect(QuickSchedule.menuChoices == [.today, .tomorrow, .nextWeek, .noDate])
     }
 
+    @Test(
+        arguments: [
+            ("2026-12-01", QuickSchedule.today), ("2026-12-02", .tomorrow), ("2026-12-07", .nextWeek), (nil, .noDate),
+            ("2026-12-03", nil),  // Thursday: no chip
+            ("2026-11-30", nil),  // overdue: no chip, not "Today"
+        ] as [(String?, QuickSchedule?)])
+    func matchingChip(_ due: String?, _ expected: QuickSchedule?) {
+        #expect(QuickSchedule.matching(due.flatMap(LocalDay.init), today: today, firstWeekday: 2) == expected)
+    }
+
     @Test func noDateIsNil() {
         #expect(QuickSchedule.noDate.day(today: today, firstWeekday: 1) == nil)
     }

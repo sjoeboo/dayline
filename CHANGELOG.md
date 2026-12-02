@@ -6,6 +6,8 @@ follow [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Fewer taps: **Reschedule** on the Overdue heading moves every overdue task at once; tap a task's date to
+  reschedule it without opening it; a task's details have Today / Tomorrow / Next Week / None buttons under the date.
 - Undo after checking a task off: a "Completed … Undo" bar appears for a few seconds. A repeating task goes back to
   the occurrence you checked, with its subtasks as they were.
 - Widgets: tap a task to open it, tap **+** to add one, and see "+3 more" when a list doesn't fit. Checking a task
@@ -48,6 +50,7 @@ follow [Semantic Versioning](https://semver.org/).
   "Complete a task in Dayline". "Add a task in Dayline" (voice) also answers to "Remind me in Dayline".
 
 ### Changed
+- iPhone: a full swipe left on a task now moves it to tomorrow. Delete is still in the swipe, one tap away.
 - Task rows are calmer: under a "Today" or day heading a task shows just its time, the list colour is the bar at the
   row's edge (no extra dot), priority shows as `!`–`!!!` as well as colour, and rows are a little tighter on iPhone.
 - The Lock Screen Today widget shows each task's time.
