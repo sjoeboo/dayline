@@ -84,4 +84,46 @@ struct RecurringCompletionTests {
         try f.tasks.complete(task)
         #expect(task.isCompleted)
     }
+
+    @Test func undoingARepeatingCompletionRestoresTheOccurrence() throws {
+        let f = try Fixture(clock: TestClock(instant("2026-12-01T10:00:00-05:00")))
+        let task = try f.tasks.create(
+            title: "Standup", dueDay: LocalDay("2026-12-01"), dueTime: TimeOfDay(hour: 9, minute: 30),
+            recurrence: .everyWeekday)
+        let notes = try f.tasks.addSubtask("Notes", to: task)
+        let agenda = try f.tasks.addSubtask("Agenda", to: task)
+        try f.tasks.setSubtask(notes, completed: true)
+
+        let snapshots = try f.tasks.completeUndoably([task])
+        #expect(task.dueDay == "2026-12-02")
+        #expect(try f.count(Completion.self) == 1)
+
+        f.clock.advance()
+        try f.tasks.undoCompletion(snapshots)
+        #expect(task.dueDay == "2026-12-01")
+        #expect(task.dueMinute == 570)
+        #expect(!task.isCompleted)
+        #expect(notes.isCompleted, "checked subtasks come back")
+        #expect(!agenda.isCompleted)
+        #expect(try f.count(Completion.self) == 0, "the recorded completion is taken back")
+        #expect(task.updatedAt == f.clock.now)
+    }
+
+    @Test func undoingAnOrdinaryCompletionReopensAndSkipsAlreadyDoneTasks() throws {
+        let f = try Fixture(clock: TestClock(instant("2026-12-01T10:00:00-05:00")))
+        let once = try f.tasks.create(title: "Once", dueDay: LocalDay("2026-12-01"))
+        let done = try f.tasks.create(title: "Done")
+        try f.tasks.complete(done)
+
+        let snapshots = try f.tasks.completeUndoably([once, done])
+        #expect(snapshots.map(\.title) == ["Once"])
+        #expect(once.isCompleted)
+
+        try f.tasks.undoCompletion(snapshots)
+        #expect(!once.isCompleted)
+        #expect(once.completedAt == nil)
+        #expect(once.dueDay == "2026-12-01")
+        #expect(done.isCompleted, "a task that was already done stays done")
+        #expect(try f.count(Completion.self) == 1)
+    }
 }

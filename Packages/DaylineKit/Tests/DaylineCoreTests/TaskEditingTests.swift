@@ -335,6 +335,27 @@ struct RowMetadataAndTagTests {
         #expect(TaskRowMetadata(task: bare, today: today, contextListID: nil).isEmpty)
     }
 
+    @Test func rowUnderItsDayHeaderShowsOnlyTheTime() throws {
+        let f = try Fixture()
+        let allDay = try f.tasks.create(title: "all day", dueDay: today)
+        let timed = try f.tasks.create(title: "timed", dueDay: today, dueTime: TimeOfDay(hour: 9))
+
+        let underHeader = TaskRowMetadata(task: allDay, today: today, contextListID: nil, contextDay: today)
+        #expect(underHeader.hidesDueDay)
+        #expect(!underHeader.showsDue)
+        #expect(underHeader.isEmpty)
+
+        let timedUnderHeader = TaskRowMetadata(task: timed, today: today, contextListID: nil, contextDay: today)
+        #expect(timedUnderHeader.hidesDueDay)
+        #expect(timedUnderHeader.showsDue)
+
+        // A different header day (or none) keeps the date.
+        let elsewhere = TaskRowMetadata(
+            task: allDay, today: today, contextListID: nil, contextDay: today.adding(days: 1))
+        #expect(!elsewhere.hidesDueDay)
+        #expect(TaskRowMetadata(task: allDay, today: today, contextListID: nil).showsDue)
+    }
+
     @Test func completedTasksAreNeverOverdue() throws {
         let f = try Fixture()
         let task = try f.tasks.create(title: "x", dueDay: today.adding(days: -5))

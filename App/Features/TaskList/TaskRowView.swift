@@ -3,12 +3,14 @@ import DaylineModels
 import DaylineRecurrence
 import SwiftUI
 
-/// A task row (PROJECT.md §5.2): priority-tinted checkbox, title, and a compact metadata line.
+/// A task row (PROJECT.md §5.2): priority-tinted checkbox, title, a compact metadata line, and the priority glyph.
 struct TaskRowView: View {
     let task: TodoTask
     let today: LocalDay
     /// The list being shown, so the row doesn't repeat its own list name.
     let contextListID: UUID?
+    /// The day the row's section header already shows (Today, an Upcoming day), so the row shows only the time.
+    var contextDay: LocalDay?
 
     @Environment(AppState.self) private var appState
     @Environment(AppServices.self) private var services
@@ -17,7 +19,9 @@ struct TaskRowView: View {
     /// Shows the completed look briefly before the write, since completed tasks then leave the list.
     @State private var isCompleting = false
 
-    private var metadata: TaskRowMetadata { TaskRowMetadata(task: task, today: today, contextListID: contextListID) }
+    private var metadata: TaskRowMetadata {
+        TaskRowMetadata(task: task, today: today, contextListID: contextListID, contextDay: contextDay)
+    }
     private var looksCompleted: Bool { task.isCompleted || isCompleting }
 
     /// The list's colour as a bar on the row's leading edge (setting "Show list color in rows"). None in the list's
@@ -36,11 +40,18 @@ struct TaskRowView: View {
                 if !metadata.isEmpty {
                     MetadataLine(
                         metadata: metadata, today: today, calendar: appState.calendar,
-                        showsListColor: settings.settings.showListColorInRows,
                         isSelected: appState.selectedTaskIDs.contains(task.id) || appState.selectedTaskID == task.id)
                 }
             }
             .opacity(isCompleting ? 0.5 : 1)
+            Spacer(minLength: 0)
+            // The glyph as well as the ring's colour, so priority never relies on colour alone.
+            if task.priorityLevel != .none, !looksCompleted {
+                Image(systemName: task.priorityLevel.symbolName)
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(task.priorityLevel.color)
+                    .accessibilityHidden(true)
+            }
         }
         .font(settings.settings.compactRows ? .callout : .body)
         .padding(.vertical, settings.settings.compactRows ? 0 : 2)
@@ -54,7 +65,6 @@ struct TaskRowView: View {
                     .accessibilityHidden(true)
             }
         }
-        .environment(\.defaultMinListRowHeight, settings.settings.compactRows ? 30 : 44)
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityLabel)
@@ -121,7 +131,6 @@ private struct MetadataLine: View {
     let metadata: TaskRowMetadata
     let today: LocalDay
     let calendar: Calendar
-    var showsListColor = true
     /// A selected row sits on the accent colour, so the accent-coloured "today" date would vanish into it.
     var isSelected = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -133,20 +142,19 @@ private struct MetadataLine: View {
 
     var body: some View {
         layout {
-            if let day = metadata.dueDay {
-                Text(dueText(day))
-                    .foregroundStyle(dueColor)
+            if metadata.showsDue, let day = metadata.dueDay {
+                if let dueColor {
+                    Text(dueText(day)).foregroundStyle(dueColor)
+                } else {
+                    Text(dueText(day))
+                }
             }
             if metadata.isRepeating {
                 Image(systemName: "repeat").accessibilityHidden(true)
             }
+            // The list's colour is the row's leading bar, so the name goes without a dot.
             if let list = metadata.listName {
-                HStack(spacing: 3) {
-                    if showsListColor {
-                        Circle().fill(Color(dayline: metadata.listColorHex) ?? .secondary).frame(width: 6, height: 6)
-                    }
-                    Text(list)
-                }
+                Text(list)
             }
             ForEach(Array(zip(metadata.tagNames, metadata.tagColors)), id: \.0) { name, color in
                 TagChip(name: name, colorHex: color)
@@ -167,16 +175,21 @@ private struct MetadataLine: View {
     }
 
     private func dueText(_ day: LocalDay) -> String {
+        if metadata.hidesDueDay, let time = metadata.dueTime { return DueText.time(time, on: day, calendar: calendar) }
         let text = DueText.day(day, today: today, calendar: calendar)
         guard let time = metadata.dueTime else { return text }
         return "\(text), \(DueText.time(time, on: day, calendar: calendar))"
     }
 
-    private var dueColor: AnyShapeStyle {
-        switch metadata.dueState {
+    /// Nil keeps the line's own secondary style. (Setting `.secondary` again here would nest it, a level fainter
+    /// than the list name and tags beside it.)
+    private var dueColor: AnyShapeStyle? {
+        // Under its own day's header the time is plain detail; the header carries "today".
+        if metadata.hidesDueDay { return nil }
+        return switch metadata.dueState {
         case .overdue: AnyShapeStyle(.red)
         case .today: isSelected ? AnyShapeStyle(.primary) : AnyShapeStyle(.tint)
-        default: AnyShapeStyle(.secondary)
+        default: nil
         }
     }
 }

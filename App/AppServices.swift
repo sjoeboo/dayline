@@ -77,11 +77,20 @@ final class AppServices {
         let targets = tasks(withIDs: ids)
         // Several: complete them all unless all are already complete, then reopen.
         let reopen = targets.allSatisfy(\.isCompleted)
-        perform("Toggle completion") {
-            for task in targets {
-                if reopen { try tasks.uncomplete(task) } else if !task.isCompleted { try tasks.complete(task) }
-            }
+        if reopen {
+            perform("Reopen") { for task in targets { try tasks.uncomplete(task) } }
+            return
         }
+        perform("Complete") {
+            let undo = try tasks.completeUndoably(targets)
+            if !undo.isEmpty { appState.completionToast = CompletionToast(undo: undo) }
+        }
+    }
+
+    /// The toast's Undo: puts the tasks back as they were, repeating ones on their previous occurrence.
+    func undoCompletion(_ toast: CompletionToast) {
+        if appState.completionToast?.id == toast.id { appState.completionToast = nil }
+        perform("Undo completion") { try tasks.undoCompletion(toast.undo) }
     }
 
     func schedule(_ ids: Set<UUID>, _ choice: QuickSchedule) {
