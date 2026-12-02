@@ -46,7 +46,7 @@ struct RootView: View {
             }
         }
         .sheet(isPresented: $appState.isQuickAddPresented) { QuickAddSheet() }
-        .sheet(item: $appState.organizationEditor) { OrganizationEditor(request: $0) }
+        .sheet(item: $appState.organizationEditor) { OrganizationEditor(request: $0).sheetGrabber() }
         .focusedSceneValue(\.appServices, services)
         .focusedSceneValue(\.appState, appState)
         .task { if !showsOnboarding { services.checkRollover() } }
@@ -74,6 +74,7 @@ struct RootView: View {
                 hasSeenOnboarding = true
                 showsOnboarding = false
             }
+            .sheetGrabber()
         }
         .onChange(of: appState.selection) {
             appState.selectedTaskID = nil

@@ -6,6 +6,9 @@ follow [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Agenda paging follows your finger: swipe and the range slides off as the next slides in (‹ › and Today slide
+  too; Reduce Motion crossfades). Switching views crossfades.
+- Every sheet shows its grabber, so it's clear it can be swiped down; Settings on iPhone has a Done button.
 - Task rows show their list's colour as a bar on the left edge in Today, Upcoming, Inbox, All, tags and search
   (not in the list's own view). Turn it off with Settings → Appearance → Show list color in rows.
 - Agenda **Timeline** view: your day as one vertical line, with free time between items (tap it to add a task

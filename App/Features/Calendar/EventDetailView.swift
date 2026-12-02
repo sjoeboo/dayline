@@ -73,7 +73,7 @@ struct EventDetailView: View {
         #if os(macOS)
             .frame(width: 400, height: 420)
         #else
-            .presentationDetents([.medium, .large])
+            .presentationDetents([.medium, .large]).sheetGrabber()
         #endif
     }
 }

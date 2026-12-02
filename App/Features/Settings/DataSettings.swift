@@ -72,6 +72,7 @@ struct DataSettings: View {
                     message = error.localizedDescription
                 }
             }
+            .sheetGrabber()
         }
         .alert(
             "Couldn't Import or Export",

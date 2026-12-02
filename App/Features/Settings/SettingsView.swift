@@ -6,6 +6,8 @@ import SwiftUI
 /// Settings (PROJECT.md §5.12): a tabbed window on macOS, a list of sections on iOS. Every control writes through
 /// `SettingsStore`, which decides (via `SettingsRegistry`) whether the value syncs or stays on this device.
 struct SettingsView: View {
+    @Environment(\.dismiss) private var dismiss
+
     var body: some View {
         #if os(macOS)
             TabView {
@@ -24,6 +26,9 @@ struct SettingsView: View {
                     }
                 }
                 .navigationTitle("Settings")
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+                }
             }
         #endif
     }

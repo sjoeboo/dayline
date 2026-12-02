@@ -15,6 +15,12 @@ struct AgendaView: View {
     private var showDismissed: Bool { settings.settings.showDismissedEvents }
     @State private var anchor: LocalDay?
     @State private var isJumping = false
+    /// Horizontal offset of the visible range while it follows a swipe or slides to the next one.
+    @State private var pageOffset: CGFloat = 0
+    @State private var pageWidth: CGFloat = 400
+    /// Set once a drag is clearly horizontal, so vertical scrolling isn't hijacked.
+    @State private var isPaging = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     #if os(iOS)
         @Environment(\.horizontalSizeClass) private var horizontalSizeClass
         /// iPhone (and narrow iPad windows): the view switcher is the title menu and paging is in the bottom bar.
@@ -31,14 +37,27 @@ struct AgendaView: View {
 
     var body: some View {
         @Bindable var appState = appState
-        AgendaContent(
-            mode: mode, days: days, showDismissed: showDismissed,
-            onOpenDay: { tapped in
-                anchor = tapped
-                appState.agendaMode = .day
-            }
-        )
-        .id(mode)
+        Group {
+            AgendaContent(
+                mode: mode, days: days, showDismissed: showDismissed,
+                onOpenDay: { tapped in
+                    anchor = tapped
+                    appState.agendaMode = .day
+                }
+            )
+            .id(mode)
+            .transition(.opacity)
+        }
+        // Switching views crossfades instead of jumping.
+        .animation(.easeInOut(duration: 0.2), value: mode)
+        .offset(x: pageOffset)
+        .opacity(1 - 0.35 * min(abs(pageOffset) / pageWidth, 1))
+        .onGeometryChange(for: CGFloat.self) {
+            $0.size.width
+        } action: {
+            pageWidth = max($0, 1)
+        }
+        .clipped()
         .navigationTitle(title)
         #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -60,12 +79,9 @@ struct AgendaView: View {
         #endif
         .task { await calendars.requestAccessIfNeeded() }
         #if os(iOS)
-            .gesture(
-                DragGesture(minimumDistance: 40).onEnded { value in
-                    // Horizontal swipes page through periods; the grid's own drags start on task blocks.
-                    guard abs(value.translation.width) > 2 * abs(value.translation.height) else { return }
-                    move(value.translation.width < 0 ? 1 : -1)
-                }, including: .gesture)
+            // The range follows the finger and then slides on or springs back. Task blocks' own drags win, since
+            // they're child gestures.
+            .gesture(pagingGesture, including: .gesture)
         #endif
     }
 
@@ -120,7 +136,7 @@ struct AgendaView: View {
     #endif
 
     private var todayButton: some View {
-        Button("Today") { withAnimation(.snappy) { anchor = nil } }
+        Button("Today") { page(to: nil) }
             .disabled(anchor == nil || anchor == appState.today)
     }
 
@@ -130,7 +146,58 @@ struct AgendaView: View {
     }
 
     private func move(_ direction: Int) {
-        withAnimation(.snappy) { anchor = AgendaRange.step(mode, anchor: day, by: direction) }
+        page(to: AgendaRange.step(mode, anchor: day, by: direction))
+    }
+
+    #if os(iOS)
+        private var pagingGesture: some Gesture {
+            DragGesture(minimumDistance: 15)
+                .onChanged { value in
+                    let width = value.translation.width
+                    if !isPaging {
+                        guard abs(width) > 1.5 * abs(value.translation.height), abs(width) > 15 else { return }
+                        isPaging = true
+                    }
+                    pageOffset = width
+                }
+                .onEnded { value in
+                    guard isPaging else { return }
+                    isPaging = false
+                    let predicted = value.predictedEndTranslation.width
+                    if abs(predicted) > pageWidth / 3 || abs(value.translation.width) > pageWidth / 4 {
+                        move(predicted < 0 ? 1 : -1)
+                    } else {
+                        withAnimation(.snappy(duration: 0.25)) { pageOffset = 0 }
+                    }
+                }
+        }
+    #endif
+
+    /// Slides the current range off toward the direction of travel and the new one in from the other side. Reduce
+    /// Motion: a short crossfade instead.
+    private func page(to newAnchor: LocalDay?) {
+        let target = newAnchor ?? appState.today
+        guard target != day || pageOffset != 0 else { return }
+        let forward = target > day || (target == day && pageOffset < 0)
+        guard !reduceMotion else {
+            withAnimation(.easeInOut(duration: 0.15)) {
+                anchor = newAnchor
+                pageOffset = 0
+            }
+            return
+        }
+        let out = forward ? -pageWidth : pageWidth
+        withAnimation(.easeIn(duration: 0.14)) {
+            pageOffset = out
+        } completion: {
+            var instant = Transaction()
+            instant.disablesAnimations = true
+            withTransaction(instant) {
+                anchor = newAnchor
+                pageOffset = -out
+            }
+            withAnimation(.snappy(duration: 0.3)) { pageOffset = 0 }
+        }
     }
 
     private var title: String {

@@ -83,7 +83,7 @@ struct SidebarView: View {
         }
         .navigationTitle("Dayline")
         #if os(iOS)
-            .sheet(isPresented: $showsSettings) { SettingsView() }
+            .sheet(isPresented: $showsSettings) { SettingsView().sheetGrabber() }
         #endif
         .confirmationDialog(
             deletionTitle, isPresented: isConfirmingDeletion, titleVisibility: .visible, presenting: pendingDeletion

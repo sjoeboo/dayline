@@ -72,7 +72,7 @@ struct RolloverSheet: View {
         #if os(macOS)
             .frame(minWidth: 460, minHeight: 420)
         #else
-            .presentationDetents([.large])
+            .presentationDetents([.large]).sheetGrabber()
         #endif
         .interactiveDismissDisabled()
     }
@@ -193,7 +193,7 @@ private struct DayOnlyPicker: View {
         #if os(macOS)
             .frame(width: 340, height: 380)
         #else
-            .presentationDetents([.medium])
+            .presentationDetents([.medium]).sheetGrabber()
         #endif
     }
 }

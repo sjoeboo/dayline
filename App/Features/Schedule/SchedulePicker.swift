@@ -334,7 +334,7 @@ extension View {
             popover(isPresented: isPresented, arrowEdge: arrowEdge) { ScheduleEditor(taskIDs: taskIDs) }
         #else
             sheet(isPresented: isPresented) {
-                ScheduleEditor(taskIDs: taskIDs).presentationDetents([.medium, .large])
+                ScheduleEditor(taskIDs: taskIDs).presentationDetents([.medium, .large]).sheetGrabber()
             }
         #endif
     }
@@ -344,7 +344,9 @@ extension View {
         #if os(macOS)
             popover(item: request, arrowEdge: arrowEdge) { ScheduleEditor(taskIDs: $0.taskIDs) }
         #else
-            sheet(item: request) { ScheduleEditor(taskIDs: $0.taskIDs).presentationDetents([.medium, .large]) }
+            sheet(item: request) {
+                ScheduleEditor(taskIDs: $0.taskIDs).presentationDetents([.medium, .large]).sheetGrabber()
+            }
         #endif
     }
 }
