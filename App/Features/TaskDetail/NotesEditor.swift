@@ -2,22 +2,19 @@ import DaylineCore
 import DaylineModels
 import SwiftUI
 
-/// Markdown notes with an Edit / Preview toggle.
+/// Markdown notes, shown formatted. Tapping them (or the pencil) edits the source; leaving the field shows them
+/// formatted again. Empty notes are always an editor, so there's somewhere to type.
 struct NotesEditor: View {
     let task: TodoTask
     var focus: FocusState<DetailField?>.Binding
     @Environment(AppServices.self) private var services
-    @State private var mode: Mode = .preview
+    @State private var isEditing = false
 
-    enum Mode: String, CaseIterable, Identifiable {
-        case edit = "Edit"
-        case preview = "Preview"
-        var id: String { rawValue }
-    }
+    private var showsEditor: Bool { isEditing || task.notesMarkdown.isEmpty }
 
     var body: some View {
         Section {
-            if mode == .edit || task.notesMarkdown.isEmpty {
+            if showsEditor {
                 TextEditor(text: notes)
                     .focused(focus, equals: .notes)
                     .font(.body.monospaced())
@@ -27,23 +24,34 @@ struct NotesEditor: View {
                 MarkdownView(source: task.notesMarkdown)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(Rectangle())
-                    .onTapGesture(count: 2) { mode = .edit }
+                    // Links in the text still open on tap; anywhere else starts editing.
+                    .onTapGesture(perform: startEditing)
+                    .accessibilityAction(named: "Edit Notes", startEditing)
             }
         } header: {
             HStack {
                 Text("Notes")
                 Spacer()
-                Picker("Mode", selection: $mode) {
-                    ForEach(Mode.allCases) { Text($0.rawValue).tag($0) }
+                if !task.notesMarkdown.isEmpty {
+                    Button(isEditing ? "Done" : "Edit", systemImage: isEditing ? "checkmark" : "pencil") {
+                        if isEditing { focus.wrappedValue = nil } else { startEditing() }
+                    }
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(.borderless)
+                    .help(isEditing ? "Show formatted" : "Edit notes")
                 }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .fixedSize()
             }
         }
         .onChange(of: focus.wrappedValue) { _, field in
-            if field == .notes { mode = .edit }
+            // Back to formatted once the cursor leaves the notes.
+            if field == .notes { isEditing = true } else { isEditing = false }
         }
+    }
+
+    private func startEditing() {
+        isEditing = true
+        // The editor appears with this state change; focus it on the next pass, once it exists.
+        Task { @MainActor in focus.wrappedValue = .notes }
     }
 
     private var notes: Binding<String> {

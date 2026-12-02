@@ -64,18 +64,7 @@ struct TaskDetailView: View {
                     }
                 }
                 LabeledContent("Priority") {
-                    Picker("Priority", selection: binding(\.priorityLevel)) {
-                        ForEach(Priority.allCases, id: \.self) { priority in
-                            Label(priority.label, systemImage: priority.symbolName)
-                                .labelStyle(.iconOnly)
-                                .foregroundStyle(priority.color)
-                                .accessibilityLabel(priority.label)
-                                .tag(priority)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-                    .frame(maxWidth: 220)
+                    PriorityButtons(selection: binding(\.priorityLevel))
                 }
                 TagTokenField(task: task, focus: $focus)
             }
@@ -190,5 +179,39 @@ private struct QuickDateChips: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// None / Low / Medium / High as four buttons; the chosen one is filled in its priority colour, which a segmented
+/// control can't do per segment. Each keeps its glyph, so the choice never relies on colour alone.
+private struct PriorityButtons: View {
+    @Binding var selection: Priority
+
+    var body: some View {
+        HStack(spacing: 6) {
+            ForEach(Priority.allCases, id: \.self) { priority in
+                let isSelected = priority == selection
+                Button {
+                    selection = priority
+                } label: {
+                    Image(systemName: priority.symbolName)
+                        .font(.footnote.weight(.bold))
+                        .frame(width: 28, height: 16)
+                }
+                // Bordered, not the default style: several default buttons in one Form row all fire on a tap.
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.capsule)
+                .controlSize(.small)
+                .tint(
+                    isSelected ? (priority == .none ? Color.secondary : priority.color) : Color.secondary.opacity(0.4)
+                )
+                .foregroundStyle(
+                    isSelected
+                        ? AnyShapeStyle(priority == .none ? .primary : priority.color) : AnyShapeStyle(.secondary)
+                )
+                .accessibilityLabel(priority.label)
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+            }
+        }
     }
 }

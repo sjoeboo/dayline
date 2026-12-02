@@ -90,8 +90,14 @@ final class AppServices {
     /// The toast's Undo: puts the tasks back as they were, repeating ones on their previous occurrence.
     func undoCompletion(_ toast: CompletionToast) {
         if appState.completionToast?.id == toast.id { appState.completionToast = nil }
+        // Once per completion: the toast and ⌘Z can both reach this, and a second run would delete a newer
+        // completion record of the same task.
+        guard undoneCompletions.insert(toast.id).inserted else { return }
         perform("Undo completion") { try tasks.undoCompletion(toast.undo) }
     }
+
+    /// Toasts whose completion was already undone (see `undoCompletion`).
+    @ObservationIgnored private var undoneCompletions: Set<UUID> = []
 
     func schedule(_ ids: Set<UUID>, _ choice: QuickSchedule) {
         let day = choice.day(today: appState.today, firstWeekday: appState.calendar.firstWeekday)

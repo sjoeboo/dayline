@@ -72,7 +72,8 @@ struct RolloverSheet: View {
         #if os(macOS)
             .frame(minWidth: 460, minHeight: 420)
         #else
-            .presentationDetents([.large]).sheetGrabber()
+            // Half height for a few tasks (a full-screen sheet for one task was a lot); full height for more.
+            .presentationDetents(taskIDs.count <= 3 ? [.medium, .large] : [.large]).sheetGrabber()
         #endif
         .interactiveDismissDisabled()
     }
