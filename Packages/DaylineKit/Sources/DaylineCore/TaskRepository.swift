@@ -335,6 +335,24 @@ extension TaskRepository {
         try context.save()
     }
 
+    /// Adds `tag` to (`present: true`) or removes it from every task, whatever they had before. Unlike `toggleTag`,
+    /// the result doesn't depend on the current state, which is what Siri and Shortcuts ("Tag Task") need. Tasks
+    /// already in the asked-for state aren't touched.
+    public func setTag(_ tag: Tag, on tasks: [TodoTask], present: Bool) throws {
+        let stamp = now()
+        var changed = false
+        for task in tasks where task.hasTag(tag) != present {
+            if present {
+                task.tags = (task.tags ?? []) + [tag]
+            } else {
+                task.tags?.removeAll { $0.persistentModelID == tag.persistentModelID }
+            }
+            task.updatedAt = stamp
+            changed = true
+        }
+        if changed { try context.save() }
+    }
+
     /// Replaces a task's tags.
     public func setTags(_ tags: [Tag], on task: TodoTask) throws {
         task.tags = tags

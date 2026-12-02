@@ -55,6 +55,28 @@ struct TaskEditingTests {
         #expect(try f.count(DaylineModels.Tag.self) == 1)
     }
 
+    @Test func setTagAddsOrRemovesRegardlessOfCurrentState() throws {
+        let f = try Fixture()
+        let tag = try f.organization.tag(named: "work")
+        let a = try f.tasks.create(title: "a", tags: [tag])
+        let b = try f.tasks.create(title: "b")
+        let stampA = a.updatedAt
+        f.clock.advance()
+        try f.tasks.setTag(tag, on: [a, b], present: true)
+        #expect(a.hasTag(tag) && b.hasTag(tag))
+        #expect(a.tags?.count == 1, "no duplicate tag on a task that already had it")
+        #expect(a.updatedAt == stampA, "a task already tagged isn't touched")
+        #expect(b.updatedAt == f.clock.now)
+        // Adding again is a no-op, not a toggle.
+        try f.tasks.setTag(tag, on: [a, b], present: true)
+        #expect(a.hasTag(tag) && b.hasTag(tag))
+        try f.tasks.setTag(tag, on: [a], present: false)
+        #expect(!a.hasTag(tag) && b.hasTag(tag))
+        try f.tasks.setTag(tag, on: [a], present: false)
+        #expect(!a.hasTag(tag))
+        #expect(try f.count(DaylineModels.Tag.self) == 1)
+    }
+
     @Test func duplicateCopiesEverythingAndLandsRightAfter() throws {
         let f = try Fixture()
         let tag = try f.organization.tag(named: "x")
