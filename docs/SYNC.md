@@ -29,21 +29,22 @@ DAYLINE_ICLOUD_CONTAINER = iCloud.com.example.dayline
    ```
    open -n <DerivedData>/Build/Products/Debug/Dayline.app --args -DaylineInitializeCloudKitSchema
    ```
-   (DEBUG only: builds a throwaway `NSPersistentCloudKitContainer` from `SchemaV1.models` and calls
+   (DEBUG only: builds a throwaway `NSPersistentCloudKitContainer` from `CurrentSchema.models` and calls
    `initializeCloudKitSchema()`.) Check the log:
    `/usr/bin/log show --last 5m --info --predicate 'subsystem == "dev.dayline.Dayline"'` (in zsh, plain `log` is a
    shell builtin). A `badContainer` (CKError 5) right after the container is first created goes away on a retry.
 3. In the CloudKit Console (icloud.developer.apple.com) → the container → Development → Schema, confirm the record
-   types `CD_Folder`, `CD_TaskList`, `CD_Tag`, `CD_TodoTask`, `CD_Subtask`, `CD_DismissedEvent` exist.
+   types `CD_Folder`, `CD_TaskList` (with `CD_kind`), `CD_Tag`, `CD_TodoTask`, `CD_Subtask`, `CD_DismissedEvent`,
+   `CD_Completion` exist.
 
 ## Deploy Schema to Production (before any TestFlight/App Store build)
 
 - [ ] All model changes are additive (new optional/defaulted properties, new entities). No renames, no deletions, no
-      type changes (§4.1). A schema change means `SchemaV2` + a migration stage.
+      type changes (§4.1). A schema change means a new `SchemaVn` + a migration stage.
 - [ ] Re-ran `-DaylineInitializeCloudKitSchema` on the final model.
 - [ ] CloudKit Console → Development → **Deploy Schema Changes…** → review the diff → Deploy to Production.
 - [ ] `aps-environment` is `production` in the release entitlements (Xcode sets it when archiving).
-- [ ] Smoke test a TestFlight build on two devices with a production iCloud account.
+- [ ] Smoke test a TestFlight build on two devices with a production iCloud account. Releasing: docs/RELEASING.md.
 
 ## What happens at runtime
 

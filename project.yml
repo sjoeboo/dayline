@@ -50,6 +50,8 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleDisplayName: Dayline
         LSApplicationCategoryType: public.app-category.productivity
+        # Only Apple's built-in encryption (HTTPS/CloudKit): skips App Store Connect's export-compliance question.
+        ITSAppUsesNonExemptEncryption: false
         UILaunchScreen: {}
         UIBackgroundModes: [remote-notification]
         DaylineAppGroup: $(DAYLINE_APP_GROUP)
