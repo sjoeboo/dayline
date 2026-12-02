@@ -1,13 +1,19 @@
 name: CI
 
+# Every push to main that passes build-and-test is archived and uploaded to TestFlight (the release job). Setup and
+# the secrets it needs: docs/RELEASING.md → "Automatic TestFlight uploads". Put [skip testflight] in a commit message
+# to build and test without uploading. "Run workflow" (workflow_dispatch) on any branch uploads that branch.
 on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
+# Only pull requests cancel an older run of the same branch: on main every push must finish, or rapid pushes would
+# never reach TestFlight.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build-and-test:
@@ -42,3 +48,79 @@ jobs:
         run: >
           xcodebuild -scheme Dayline -destination 'generic/platform=iOS Simulator'
           -xcconfig Config/NoSigning.xcconfig build
+
+  testflight:
+    needs: build-and-test
+    if: >
+      (github.event_name == 'push' && github.ref == 'refs/heads/main'
+       && !contains(github.event.head_commit.message, '[skip testflight]'))
+      || github.event_name == 'workflow_dispatch'
+    runs-on: macos-26
+    timeout-minutes: 60
+    # One upload at a time, in order; a newer push waits rather than cancelling one mid-upload.
+    concurrency:
+      group: testflight
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          # The build number is the commit count (scripts/release.sh); a shallow clone would make it 1.
+          fetch-depth: 0
+
+      - name: Select latest Xcode
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Check release settings
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          DEVELOPMENT_TEAM: ${{ vars.DEVELOPMENT_TEAM }}
+          DAYLINE_BUNDLE_ID: ${{ vars.DAYLINE_BUNDLE_ID }}
+          DAYLINE_APP_GROUP: ${{ vars.DAYLINE_APP_GROUP }}
+          DAYLINE_ICLOUD_CONTAINER: ${{ vars.DAYLINE_ICLOUD_CONTAINER }}
+        run: |
+          missing=""
+          for name in ASC_KEY_P8 ASC_KEY_ID ASC_ISSUER_ID DEVELOPMENT_TEAM DAYLINE_BUNDLE_ID DAYLINE_APP_GROUP \
+            DAYLINE_ICLOUD_CONTAINER; do
+            [ -n "${!name}" ] || missing="$missing $name"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Missing repository secrets/variables:$missing (docs/RELEASING.md → Automatic TestFlight uploads)"
+            exit 1
+          fi
+
+      # Config/Local.xcconfig is git-ignored; on a developer Mac it holds the team and identifiers.
+      - name: Write signing config
+        run: |
+          cat > Config/Local.xcconfig <<EOF
+          DEVELOPMENT_TEAM = ${{ vars.DEVELOPMENT_TEAM }}
+          DAYLINE_BUNDLE_ID = ${{ vars.DAYLINE_BUNDLE_ID }}
+          DAYLINE_APP_GROUP = ${{ vars.DAYLINE_APP_GROUP }}
+          DAYLINE_ICLOUD_CONTAINER = ${{ vars.DAYLINE_ICLOUD_CONTAINER }}
+          EOF
+
+      # Outside the checkout, so the release script's clean-tree check passes and the key is never in the repo.
+      - name: Install App Store Connect API key
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          key="$RUNNER_TEMP/AuthKey.p8"
+          printf '%s\n' "$ASC_KEY_P8" > "$key"
+          chmod 600 "$key"
+          echo "ASC_KEY_PATH=$key" >> "$GITHUB_ENV"
+
+      - name: Archive and upload to TestFlight
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: scripts/release.sh all --upload
+
+      - name: Remove API key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/AuthKey.p8"

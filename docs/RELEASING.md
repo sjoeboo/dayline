@@ -22,6 +22,50 @@ syncs with **Development**. They're separate databases: data from one doesn't ap
      and set `ASC_KEY_PATH`, `ASC_KEY_ID` (the key's ID) and `ASC_ISSUER_ID` (shown above the keys list) in your shell
      profile. Never commit the key.
 
+## Automatic TestFlight uploads
+
+The `testflight` job in `.github/workflows/ci.yml` runs after `build-and-test` passes on every push to `main` and
+runs `scripts/release.sh all --upload` on a GitHub macOS runner, so merging a PR is all a release takes. Builds land
+in TestFlight 10–30 minutes after the job finishes.
+
+- Skip an upload: put `[skip testflight]` in the commit message (the merge commit's, for a merged PR).
+- Upload a branch, or re-run after fixing a setting: Actions → CI → **Run workflow**.
+- Still manual: deploying a CloudKit schema change to Production (step 2 above), bumping `MARKETING_VERSION`, and
+  the CHANGELOG.
+
+### One-time setup
+
+An App Store Connect API key with the **Admin** role (step 5 above; the runner has no certificates, so it relies on
+Apple's cloud signing, which needs Admin). Then, from the repo, with your values:
+
+```bash
+gh secret set ASC_KEY_P8 < ~/.appstoreconnect/AuthKey_XXXXXXXXXX.p8   # the key file's contents
+gh secret set ASC_KEY_ID --body XXXXXXXXXX
+gh secret set ASC_ISSUER_ID --body 00000000-0000-0000-0000-000000000000
+```
+
+The identifiers aren't secret, so they're repository variables (visible in logs). These copy them from your
+`Config/Local.xcconfig`:
+
+```bash
+for name in DEVELOPMENT_TEAM DAYLINE_BUNDLE_ID DAYLINE_APP_GROUP DAYLINE_ICLOUD_CONTAINER; do
+  gh variable set "$name" --body "$(sed -n "s/^ *$name *= *//p" Config/Local.xcconfig)"
+done
+```
+
+If one is missing, the job's first step fails and names it.
+
+### If the job fails
+
+- **"Cloud signing permission error"** or **"No Accounts"**: the key isn't Admin, or `ASC_KEY_ID` / `ASC_ISSUER_ID`
+  don't match the `.p8`.
+- **"The bundle version must be higher"**: a build with that number already exists (for example, one uploaded by hand
+  from a commit that's ahead of `main`). Push another commit, or run the workflow after setting a higher
+  `BUILD_NUMBER`.
+- Signing on a fresh runner creates an *Apple Development* certificate through the API key on each run. If they pile
+  up under Certificates, Identifiers & Profiles, revoke the old ones; they're only used to sign the archive before
+  export re-signs it for distribution.
+
 ## Each release
 
 ```bash

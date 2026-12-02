@@ -165,3 +165,5 @@ xcrun simctl io booted screenshot shot.png
 - Sort is per view and synced (D43): `DaylineSettings.viewSorts` (`ViewSorts`, keyed by `SidebarSelection`), not
   `AppState`. Defaults: by date for Today/Upcoming/All, manual for Inbox/lists/tags.
 - Releasing: `scripts/release.sh [ios|mac|all] [--upload]` (docs/RELEASING.md). Build number = commit count.
+  CI uploads every green push to `main` to TestFlight (`testflight` job; `[skip testflight]` in the message skips it).
+- `PerformanceTests` budgets are enforced only off CI (`CI` unset); runners are ~10× slower. Timings still print.
