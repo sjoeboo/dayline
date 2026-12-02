@@ -62,7 +62,7 @@ struct TaskEntityQuery: EntityQuery, EntityStringQuery {
     func entities(matching string: String) async throws -> [TaskEntity] {
         let open = try SharedStore.container.mainContext
             .fetch(FetchDescriptor<TodoTask>(predicate: #Predicate { !$0.isCompleted }))
-        return TaskSearch.filter(open, query: string).prefix(50).map(TaskEntity.init)
+        return TaskSearch.filter(open, query: string, today: SharedStore.today).prefix(50).map(TaskEntity.init)
     }
 }
 
