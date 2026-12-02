@@ -11,7 +11,10 @@ final class RolloverUITests: XCTestCase {
         let shown = app.buttons["Reschedule"].waitForExistence(timeout: 10)
         if !shown { print("TREE-START\n\(app.debugDescription)\nTREE-END") }
         XCTAssertTrue(shown, "rollover sheet")
-        app.buttons["Not Now"].tap()
-        XCTAssertFalse(app.buttons["Reschedule"].waitForExistence(timeout: 2))
+        let notNow = app.buttons["Not Now"]
+        notNow.tap()
+        // The sheet's own button, not "Reschedule": Today's Overdue header has a Reschedule menu too.
+        let dismissed = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: notNow)
+        wait(for: [dismissed], timeout: 5)
     }
 }

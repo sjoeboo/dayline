@@ -96,9 +96,13 @@ struct TaskDetailView: View {
             }
         }
         .formStyle(.grouped)
-        .navigationTitle(task.title)
         #if os(iOS)
+            // The title field is the first thing on screen; repeating it in the bar above was noise.
+            .navigationTitle("")
             .navigationBarTitleDisplayMode(.inline)
+        #else
+            // The Mac window title and inspector still name the task.
+            .navigationTitle(task.title)
         #endif
         .confirmationDialog("Delete “\(task.title)”?", isPresented: $isConfirmingDelete) {
             Button("Delete Task", role: .destructive) { services.delete([task.id]) }

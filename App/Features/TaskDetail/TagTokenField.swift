@@ -13,33 +13,41 @@ struct TagTokenField: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Label("Tags", systemImage: "tag")
-            FlowLayout {
-                ForEach(task.orderedTags) { tag in
-                    Button {
-                        services.toggleTag(tag, on: [task.id])
-                    } label: {
-                        HStack(spacing: 3) {
-                            Text("@\(tag.name)")
-                            Image(systemName: "xmark").font(.caption2)
+            // One row: the icon, the task's tags as removable chips, then the field (it wraps when full). Before,
+            // a "Tags" label row sat above a separate "Add tag" row.
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Image(systemName: "tag")
+                    .foregroundStyle(.tint)
+                    .accessibilityHidden(true)
+                FlowLayout(spacing: 6) {
+                    ForEach(task.orderedTags) { tag in
+                        Button {
+                            services.toggleTag(tag, on: [task.id])
+                        } label: {
+                            HStack(spacing: 3) {
+                                Text("@\(tag.name)")
+                                Image(systemName: "xmark").font(.caption2)
+                            }
+                            .font(.caption)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background((Color(dayline: tag.colorHex) ?? .secondary).opacity(0.15), in: Capsule())
                         }
-                        .font(.caption)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 4)
-                        .background((Color(dayline: tag.colorHex) ?? .secondary).opacity(0.15), in: Capsule())
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Remove tag \(tag.name)")
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Remove tag \(tag.name)")
+                    TextField("Tags", text: $query, prompt: Text(task.orderedTags.isEmpty ? "Add tags" : "Add"))
+                        .labelsHidden()
+                        .frame(minWidth: 90)
+                        .fixedSize()
+                        .focused(focus, equals: .tag)
+                        .onSubmit(commit)
+                        #if os(iOS)
+                            .textInputAutocapitalization(.never)
+                        #endif
+                        .autocorrectionDisabled()
                 }
             }
-            TextField("Add tag", text: $query, prompt: Text("Add tag"))
-                .labelsHidden()
-                .focused(focus, equals: .tag)
-                .onSubmit(commit)
-                #if os(iOS)
-                    .textInputAutocapitalization(.never)
-                #endif
-                .autocorrectionDisabled()
             if focus.wrappedValue == .tag, !suggestions.isEmpty || creatableName != nil {
                 FlowLayout {
                     ForEach(suggestions) { tag in

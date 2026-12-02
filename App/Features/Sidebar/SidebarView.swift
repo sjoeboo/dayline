@@ -24,6 +24,19 @@ struct SidebarView: View {
     @Query(sort: \Tag.sortOrder) private var tags: [Tag]
 
     @AppStorage(SettingsKey.sidebarArchivedExpanded) private var showsArchived = false
+    #if os(iOS)
+        @Environment(\.horizontalSizeClass) private var sizeClass
+    #endif
+
+    /// iPhone (compact width): smart lists as a grid of tiles, like Reminders, so folders and lists start on the
+    /// first screen. Mac and iPad keep sidebar rows.
+    private var usesTiles: Bool {
+        #if os(iOS)
+            sizeClass == .compact
+        #else
+            false
+        #endif
+    }
     @State private var pendingDeletion: OrganizationItem?
     @State private var showsSettings = false
 
@@ -31,12 +44,19 @@ struct SidebarView: View {
         @Bindable var appState = appState
         List(selection: $appState.selection) {
             Section {
-                ForEach(SmartList.allCases) { smart in
-                    SmartListRow(smart: smart, today: appState.today)
-                        .tag(SidebarSelection.smart(smart))
+                if usesTiles {
+                    SmartListGrid(today: appState.today)
+                        .listRowInsets(EdgeInsets())
+                        .listRowBackground(Color.clear)
+                        .selectionDisabled()
+                } else {
+                    ForEach(SmartList.allCases) { smart in
+                        SmartListRow(smart: smart, today: appState.today)
+                            .tag(SidebarSelection.smart(smart))
+                    }
+                    Label("Agenda", systemImage: "calendar.day.timeline.left")
+                        .tag(SidebarSelection.agenda)
                 }
-                Label("Agenda", systemImage: "calendar.day.timeline.left")
-                    .tag(SidebarSelection.agenda)
             }
             if !folders.isEmpty {
                 Section("Folders") {
@@ -156,6 +176,8 @@ struct SidebarView: View {
             } icon: {
                 NameIconView(name: folder.name, colorHex: folder.colorHex, fallbackSymbol: "folder")
             }
+            // Collapsed, the lists' counts are hidden, so the folder shows their total (0 hides the badge).
+            .badge(folder.isCollapsed ? folder.visibleLists.reduce(0) { $0 + $1.openTaskCount } : 0)
             .dropDestination(for: String.self) { items, _ in
                 let ids = items.compactMap(ListDrag.listID)
                 for id in ids { if let list = services.list(withID: id) { services.move(list, toFolder: folder) } }
@@ -342,4 +364,120 @@ struct NameIconView: View {
             Image(systemName: fallbackSymbol).foregroundStyle(Color(dayline: colorHex) ?? .accentColor)
         }
     }
+}
+
+// MARK: - iPhone tiles
+
+/// Inbox, Today, Upcoming, All, Completed and Agenda as two columns of tiles. Tapping one selects it, which the
+/// collapsed split view turns into a push, the same as tapping a row.
+private struct SmartListGrid: View {
+    let today: LocalDay
+
+    var body: some View {
+        LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+            ForEach(SmartList.allCases) { smart in
+                SmartListTile(
+                    selection: .smart(smart), title: smart.title, symbol: smart.symbolName, color: smart.tileColor,
+                    counts: smart.tileCounts ? smart : nil, today: today)
+            }
+            SmartListTile(
+                selection: .agenda, title: String(localized: "Agenda"), symbol: "calendar.day.timeline.left",
+                color: .purple, counts: nil, today: today)
+        }
+        .padding(.vertical, 4)
+    }
+}
+
+private struct SmartListTile: View {
+    let selection: SidebarSelection
+    let title: String
+    let symbol: String
+    let color: Color
+    /// The smart list to count, or nil for no count (All, Completed, Agenda).
+    let counts: SmartList?
+    let today: LocalDay
+    @Environment(AppState.self) private var appState
+
+    var body: some View {
+        Button {
+            appState.selection = selection
+        } label: {
+            if let counts {
+                CountedTileLabel(smart: counts, today: today) { count, late in label(count: count, late: late) }
+            } else {
+                label(count: nil, late: 0)
+            }
+        }
+        .buttonStyle(.plain)
+    }
+
+    /// Icon and count on top, title (and "N late") below: two lines for every tile, so the grid rows line up.
+    private func label(count: Int?, late: Int) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .center) {
+                Image(systemName: symbol)
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 32, height: 32)
+                    .background(color, in: Circle())
+                Spacer(minLength: 4)
+                if let count {
+                    Text("\(count)")
+                        .font(.title2.weight(.bold))
+                        .fontDesign(.rounded)
+                        .monospacedDigit()
+                }
+            }
+            HStack(alignment: .firstTextBaseline) {
+                Text(title)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                Spacer(minLength: 4)
+                if late > 0 {
+                    Text("\(late) late").font(.caption.weight(.semibold)).foregroundStyle(.red)
+                }
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        #if os(iOS)
+            .background(Color(uiColor: .secondarySystemGroupedBackground), in: .rect(cornerRadius: 14))
+        #endif
+        .contentShape(.rect(cornerRadius: 14))
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Owns the count query, so only counted tiles fetch; hands the open and overdue counts to the tile's layout.
+private struct CountedTileLabel<Content: View>: View {
+    let today: LocalDay
+    let content: (_ count: Int, _ late: Int) -> Content
+    @Query private var tasks: [TodoTask]
+
+    init(smart: SmartList, today: LocalDay, @ViewBuilder content: @escaping (Int, Int) -> Content) {
+        self.today = today
+        self.content = content
+        _tasks = Query(TaskQueries.descriptor(for: .smart(smart), today: today))
+    }
+
+    var body: some View {
+        content(tasks.count, tasks.count { $0.dueLocalDay.map { $0 < today } ?? false })
+    }
+}
+
+extension SmartList {
+    /// Each smart list's tile colour (iPhone sidebar).
+    fileprivate var tileColor: Color {
+        switch self {
+        case .inbox: .blue
+        case .today: .orange
+        case .upcoming: .red
+        case .all: .gray
+        case .completed: .green
+        }
+    }
+
+    /// Counted tiles. All is left out: counting it means loading every task, and 10k is a supported size.
+    fileprivate var tileCounts: Bool { self == .inbox || self == .today || self == .upcoming }
 }
