@@ -283,7 +283,7 @@ private struct TaskListContent: View {
         switch isSearching ? .smart(.all) : selection {
         case .smart(.today):
             let split = TaskGrouping.splitToday(parts.open, today: today)
-            section("Overdue", sort.sorted(split.overdue))
+            overdueSection(sort.sorted(split.overdue))
             section("Today", sort.sorted(split.today), day: today)
         case .smart(.upcoming):
             ForEach(TaskGrouping.byDay(parts.open)) { group in
@@ -320,6 +320,41 @@ private struct TaskListContent: View {
     private func section(_ title: String, _ tasks: [TodoTask], day: LocalDay? = nil) -> some View {
         if !tasks.isEmpty {
             Section(title) { rows(tasks, day: day) }
+        }
+    }
+
+    /// Overdue tasks with a header menu that reschedules all of them at once (Today, Tomorrow, Next Week, or the
+    /// picker), instead of selecting each one.
+    @ViewBuilder
+    private func overdueSection(_ tasks: [TodoTask]) -> some View {
+        if !tasks.isEmpty {
+            let ids = Set(tasks.map(\.id))
+            Section {
+                rows(tasks)
+            } header: {
+                HStack {
+                    Text("Overdue")
+                    Spacer()
+                    Menu {
+                        ForEach(QuickSchedule.menuChoices.filter { $0 != .noDate }) { choice in
+                            Button(choice.title, systemImage: choice.symbolName) {
+                                withAnimation { services.schedule(ids, choice) }
+                            }
+                        }
+                        Button("Pick a Date…", systemImage: "calendar") {
+                            appState.scheduleRequest = ScheduleRequest(taskIDs: ids)
+                        }
+                    } label: {
+                        Label("Reschedule", systemImage: "calendar.badge.clock")
+                            .labelStyle(.titleAndIcon)
+                    }
+                    .menuStyle(.button)
+                    .buttonStyle(.borderless)
+                    .fixedSize()
+                    .accessibilityHint("Moves all \(tasks.count) overdue tasks")
+                }
+                .textCase(nil)
+            }
         }
     }
 
@@ -363,10 +398,16 @@ private struct TaskListContent: View {
                         }
                         .tint(.green)
                     }
-                    .swipeActions(edge: .trailing) {
-                        Button("Delete", systemImage: "trash", role: .destructive) { services.delete([task.id]) }
-                        Button("Schedule", systemImage: "calendar") { scheduleTarget = task.id }
+                    // A full swipe defers to tomorrow, the most common reschedule. Delete stays a deliberate tap,
+                    // so a long swipe can't lose a task.
+                    .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                        Button("Tomorrow", systemImage: "sunrise") {
+                            withAnimation { services.schedule([task.id], .tomorrow) }
+                        }
                         .tint(.orange)
+                        Button("Schedule", systemImage: "calendar") { scheduleTarget = task.id }
+                        .tint(.indigo)
+                        Button("Delete", systemImage: "trash", role: .destructive) { services.delete([task.id]) }
                     }
                 #endif
         }

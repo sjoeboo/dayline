@@ -40,7 +40,8 @@ struct TaskRowView: View {
                 if !metadata.isEmpty {
                     MetadataLine(
                         metadata: metadata, today: today, calendar: appState.calendar,
-                        isSelected: appState.selectedTaskIDs.contains(task.id) || appState.selectedTaskID == task.id)
+                        isSelected: appState.selectedTaskIDs.contains(task.id) || appState.selectedTaskID == task.id,
+                        onScheduleTap: schedule)
                 }
             }
             .opacity(isCompleting ? 0.5 : 1)
@@ -70,7 +71,13 @@ struct TaskRowView: View {
         .accessibilityLabel(accessibilityLabel)
         .accessibilityAddTraits(task.isCompleted ? .isSelected : [])
         .accessibilityAction(named: task.isCompleted ? "Mark Incomplete" : "Complete", toggle)
+        .accessibilityAction(named: "Schedule", schedule)
         .accessibilityAction(named: "Delete") { services.delete([task.id]) }
+    }
+
+    /// Opens the schedule picker for this task (a sheet on iOS, a popover on the row on Mac).
+    private func schedule() {
+        appState.scheduleRequest = ScheduleRequest(taskIDs: [task.id])
     }
 
     private func toggle() {
@@ -133,6 +140,8 @@ private struct MetadataLine: View {
     let calendar: Calendar
     /// A selected row sits on the accent colour, so the accent-coloured "today" date would vanish into it.
     var isSelected = false
+    /// Tapping the date opens the schedule picker, without opening the task first.
+    var onScheduleTap: (() -> Void)?
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     /// One line normally; at accessibility text sizes the parts wrap instead of each truncating to "…".
@@ -143,11 +152,20 @@ private struct MetadataLine: View {
     var body: some View {
         layout {
             if metadata.showsDue, let day = metadata.dueDay {
-                if let dueColor {
-                    Text(dueText(day)).foregroundStyle(dueColor)
-                } else {
-                    Text(dueText(day))
+                // A plain button: inside a List row it takes only its own taps, so the rest of the row still
+                // selects the task.
+                Button {
+                    onScheduleTap?()
+                } label: {
+                    if let dueColor {
+                        Text(dueText(day)).foregroundStyle(dueColor)
+                    } else {
+                        Text(dueText(day))
+                    }
                 }
+                .buttonStyle(.plain)
+                .disabled(onScheduleTap == nil)
+                .help("Schedule…")
             }
             if metadata.isRepeating {
                 Image(systemName: "repeat").accessibilityHidden(true)

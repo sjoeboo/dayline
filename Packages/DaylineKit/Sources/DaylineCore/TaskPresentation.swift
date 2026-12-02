@@ -166,6 +166,14 @@ public enum QuickSchedule: String, CaseIterable, Sendable, Identifiable {
         }
     }
 
+    /// The first of `choices` that lands on `dueDay`, so a chip row can show which one the task is set to. Nil when
+    /// none does (a task due Thursday matches no chip). An undated task matches `.noDate`.
+    public static func matching(
+        _ dueDay: LocalDay?, among choices: [QuickSchedule] = menuChoices, today: LocalDay, firstWeekday: Int
+    ) -> QuickSchedule? {
+        choices.first { $0.day(today: today, firstWeekday: firstWeekday) == dueDay }
+    }
+
     /// The day this choice means. "Next week" is the first day of next week, like the quick-add parser (D23).
     /// "This weekend" is the coming Saturday, or today when today is already Saturday or Sunday.
     public func day(today: LocalDay, firstWeekday: Int) -> LocalDay? {
