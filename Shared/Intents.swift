@@ -554,8 +554,7 @@ struct GetListTasksIntent: AppIntent {
 struct SearchTasksIntent: AppIntent {
     static let title: LocalizedStringResource = "Search Tasks"
     static let description = IntentDescription(
-        "Finds Dayline tasks by title or notes. Understands #list, @tag, !high, due:today/tomorrow/overdue/week and "
-            + "is:done, as in the app's search field.")
+        "Finds Dayline tasks by title or notes. Understands #list, @tag, !high, due:… and is:done, like in-app search.")
 
     @Parameter(title: "Search", requestValueDialog: "What are you looking for?") var query: String
     @Parameter(title: "Include Completed", default: false) var includeCompleted: Bool
