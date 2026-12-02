@@ -6,8 +6,10 @@ follow [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- A user guide in the README, with screenshots of iPhone and iPad in light and dark.
 - Checklist lists for groceries, packing or gift ideas (a list's Type in Edit List). They stay out of the agenda's
-  Unscheduled drawer and your stats, and checked items stay at the bottom with **Uncheck All** to reuse the list.
+  Unscheduled drawer, Completed and your stats, and checked items stay at the bottom with **Uncheck All** to reuse
+  the list.
 - iPhone Action button, Control Center and Lock Screen: a **New Task** control opens Quick Add ready to type
   (Settings → Action Button → Controls → Dayline).
 - Mac and iPad: Open in New Window for any list (its own search, sort and selection).
@@ -44,6 +46,10 @@ follow [Semantic Versioning](https://semver.org/).
   one after another.
 
 ### Fixed
+- The week and day grids open at the current time again instead of midnight.
+- iPad and Mac: a selected row's "today" date no longer disappears into the selection colour.
+- iPad: the agenda's views are in the title menu; the toolbar no longer shows a second calendar button.
+- Checked checklist items no longer fill the Completed list.
 - Mac and iPad: the agenda's view switcher disappeared when the window was narrow. It's now a View menu next to
   the paging buttons (it folds into the toolbar's overflow menu instead of vanishing); ⌘1–⌘6 still work.
 - Agenda grid: short tasks sharing a column with another item showed no title. The title now takes priority, the
