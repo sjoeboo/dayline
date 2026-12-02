@@ -40,7 +40,7 @@ during the audit (marked *fixed*). Follow-ups are prompt stubs in [ROADMAP.md](R
 - ✅ List, Day, 3-Day, Week, Month; last view remembered; ⌘1–5.
 - ✅ Tasks and calendar events; all-day row; month drill-in; complete and dismiss in place.
 - ✅ Drag to reschedule and resize with 15-minute snapping; calendar selection per device.
-- ⚠️ Unscheduled drawer and dragging across week boundaries — deferred (drag works within the visible range). Roadmap 19.
+- ✅ Unscheduled tray and dragging across week boundaries (edge pockets) — *done after v1*.
 - ✅ VoiceOver: agenda items read as "Task/Calendar event, title, time or all day, …" with Complete/Dismiss actions — *fixed*.
 
 ## 5.8 Organization & appearance

@@ -16,6 +16,15 @@ public enum TaskQueries {
     ]
 
     /// Open tasks with no list.
+    /// Open tasks with no date, for the agenda's Unscheduled tray (newest first, capped).
+    public static func unscheduled(limit: Int = 200) -> FetchDescriptor<TodoTask> {
+        var descriptor = FetchDescriptor<TodoTask>(
+            predicate: #Predicate { !$0.isCompleted && $0.dueDay == nil },
+            sortBy: [SortDescriptor(\.createdAt, order: .reverse)])
+        descriptor.fetchLimit = limit
+        return descriptor
+    }
+
     public static func inbox() -> FetchDescriptor<TodoTask> {
         FetchDescriptor(predicate: #Predicate { !$0.isCompleted && $0.list == nil }, sortBy: manualOrder)
     }

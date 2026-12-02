@@ -48,10 +48,24 @@ struct TimelineDayView: View {
                     } else {
                         emptyDay(day.day)
                     }
-                    if !timeline.anytime.isEmpty {
-                        section("Anytime") {
-                            ForEach(timeline.anytime) { TimelineItemRow(item: $0, isAllDay: true) }
+                    // Also a drop target: a task dropped here gets this day, with no time.
+                    section("Anytime") {
+                        if timeline.anytime.isEmpty {
+                            Text("Drop a task here to do it sometime this day.")
+                                .font(.footnote)
+                                .foregroundStyle(.tertiary)
                         }
+                        ForEach(timeline.anytime) { TimelineItemRow(item: $0, isAllDay: true) }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
+                    .dropDestination(for: String.self) { payloads, _ in
+                        let ids = payloads.compactMap(TaskDrag.taskID)
+                        for id in ids {
+                            guard let task = services.task(withID: id) else { continue }
+                            services.place(task, on: day.day, minute: nil, durationMinutes: task.durationMinutes)
+                        }
+                        return !ids.isEmpty
                     }
                     addButton(day.day)
                 }

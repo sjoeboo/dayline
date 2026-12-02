@@ -31,6 +31,7 @@ struct AgendaListView: View {
 
 /// Month mode: up to three items per day and "+N more"; tapping a day opens it in Day view.
 struct MonthAgendaView: View {
+    @Environment(AppServices.self) private var services
     let days: [AgendaDay]
     let onOpenDay: (LocalDay) -> Void
     @Environment(AppState.self) private var appState
@@ -55,6 +56,17 @@ struct MonthAgendaView: View {
                         ForEach(days[(week * 7)..<(week * 7 + 7)]) { day in
                             MonthCell(day: day, inMonth: month?.contains(day.day) ?? true)
                                 .onTapGesture { onOpenDay(day.day) }
+                                // A dropped task gets this day (keeping any time it had).
+                                .dropDestination(for: String.self) { payloads, _ in
+                                    let ids = payloads.compactMap(TaskDrag.taskID)
+                                    for id in ids {
+                                        guard let task = services.task(withID: id) else { continue }
+                                        services.place(
+                                            task, on: day.day, minute: task.dueMinute,
+                                            durationMinutes: task.durationMinutes)
+                                    }
+                                    return !ids.isEmpty
+                                }
                         }
                     }
                 }

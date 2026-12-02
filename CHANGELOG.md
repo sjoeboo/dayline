@@ -6,6 +6,8 @@ follow [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Agenda **Unscheduled** tray: undated tasks as chips to drag onto a time slot, the all-day row, a month day, a
+  Timeline gap or Anytime. While it's open, hold a dragged task at either edge to change weeks.
 - Timeline drag: long-press a task's node and drag to move it, or start on the grip at its bottom to change its
   length (15-minute steps, live time readout). Drag an Anytime task onto free time to schedule it there.
 - Agenda paging follows your finger: swipe and the range slides off as the next slides in (‹ › and Today slide

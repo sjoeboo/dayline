@@ -136,6 +136,20 @@ struct GroupingAndQueryTests {
         #expect(groups[1].tasks.map(\.title) == ["today b", "today a"])
     }
 
+    @Test func unscheduledIsOpenUndatedNewestFirst() throws {
+        let f = try Fixture()
+        let old = try f.tasks.create(title: "old undated")
+        old.createdAt = Date(timeIntervalSince1970: 0)
+        try f.tasks.create(title: "new undated")
+        try f.tasks.create(title: "dated", dueDay: today)
+        let done = try f.tasks.create(title: "done undated")
+        done.isCompleted = true
+        try f.context.save()
+        let titles = try f.context.fetch(TaskQueries.unscheduled()).map(\.title)
+        #expect(titles == ["new undated", "old undated"])
+        #expect(try f.context.fetch(TaskQueries.unscheduled(limit: 1)).count == 1)
+    }
+
     @Test func filterByTag() throws {
         let f = try Fixture()
         let work = DaylineModels.Tag(name: "work")

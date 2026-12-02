@@ -20,6 +20,7 @@ struct AgendaView: View {
     @State private var pageWidth: CGFloat = 400
     /// Set once a drag is clearly horizontal, so vertical scrolling isn't hijacked.
     @State private var isPaging = false
+    @State private var isTrayExpanded = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     #if os(iOS)
         @Environment(\.horizontalSizeClass) private var horizontalSizeClass
@@ -58,6 +59,19 @@ struct AgendaView: View {
             pageWidth = max($0, 1)
         }
         .clipped()
+        // While the tray is open, holding a dragged task at either edge changes weeks (or days/months).
+        .overlay {
+            if isTrayExpanded, mode != .list {
+                HStack {
+                    AgendaEdgePocket(forward: false) { move(-1) }
+                    Spacer()
+                    AgendaEdgePocket(forward: true) { move(1) }
+                }
+            }
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if mode != .list { UnscheduledTray(isExpanded: $isTrayExpanded) }
+        }
         .navigationTitle(title)
         #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
