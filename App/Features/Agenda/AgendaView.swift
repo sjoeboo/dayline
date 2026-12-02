@@ -21,6 +21,8 @@ struct AgendaView: View {
     /// Set once a drag is clearly horizontal, so vertical scrolling isn't hijacked.
     @State private var isPaging = false
     @State private var isTrayExpanded = false
+    /// The day a running page animation will land on; further taps retarget it instead of stacking animations.
+    @State private var pendingDay: LocalDay?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     #if os(iOS)
         @Environment(\.horizontalSizeClass) private var horizontalSizeClass
@@ -160,7 +162,7 @@ struct AgendaView: View {
     }
 
     private func move(_ direction: Int) {
-        page(to: AgendaRange.step(mode, anchor: day, by: direction))
+        page(to: AgendaRange.step(mode, anchor: pendingDay ?? day, by: direction))
     }
 
     #if os(iOS)
@@ -200,14 +202,21 @@ struct AgendaView: View {
             }
             return
         }
+        if pendingDay != nil {
+            pendingDay = target
+            return
+        }
+        pendingDay = target
         let out = forward ? -pageWidth : pageWidth
         withAnimation(.easeIn(duration: 0.14)) {
             pageOffset = out
         } completion: {
+            let landing = pendingDay ?? target
+            pendingDay = nil
             var instant = Transaction()
             instant.disablesAnimations = true
             withTransaction(instant) {
-                anchor = newAnchor
+                anchor = landing == appState.today && newAnchor == nil ? nil : landing
                 pageOffset = -out
             }
             withAnimation(.snappy(duration: 0.3)) { pageOffset = 0 }
@@ -308,11 +317,15 @@ private struct AgendaContent: View {
             let interval = DateInterval(
                 start: first.startDate(in: calendar), end: last.adding(days: 1).startDate(in: calendar))
             let events = await calendars.events(in: interval, calendar: calendar)
-            merged = await Task.detached {
+            guard !Task.isCancelled else { return }
+            let result = await Task.detached {
                 AgendaMerge.days(
                     inputs.days, tasks: inputs.tasks, events: events, dismissed: inputs.dismissed,
                     showDismissed: inputs.showDismissed, defaultDuration: inputs.defaultDuration, calendar: calendar)
             }.value
+            // A newer range may have started while this one merged; don't overwrite it.
+            guard !Task.isCancelled else { return }
+            merged = result
         }
     }
 }

@@ -279,7 +279,8 @@ private struct TaskListContent: View {
             QuickAddField(placement: NewTaskPlacement.for(selection, today: today, settings: settings.settings))
                 .selectionDisabled()
         }
-        if selection != .smart(.completed) {
+        // While searching, results come from every task, so completed matches show here even in Completed (M3).
+        if selection != .smart(.completed) || isSearching {
             section("Completed", parts.completed)
         }
     }

@@ -63,6 +63,8 @@ struct TaskRowView: View {
     }
 
     private func toggle() {
+        // A second tap while the completing animation runs would queue a second toggle.
+        guard !isCompleting else { return }
         guard !task.isCompleted, !reduceMotion else {
             services.toggleCompletion([task.id])
             return

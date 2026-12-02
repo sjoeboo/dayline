@@ -8,9 +8,18 @@ import SwiftUI
 /// The summary at the top of Completed (D36): today, this week, the streak, the last two weeks as bars, and the
 /// repeating tasks done most often.
 struct CompletionStatsView: View {
+    /// The last year only: enough for the chart, habits and streaks, without materialising all history (m1).
     @Query private var completions: [Completion]
     @Environment(AppState.self) private var appState
+    @Environment(AppServices.self) private var services
     @Environment(SettingsStore.self) private var settings
+
+    init() {
+        _completions = Query(CompletionStats.descriptor(since: AppClock.now().addingTimeInterval(-366 * 86_400)))
+    }
+
+    /// All-time total, counted rather than fetched.
+    private var allTime: Int { (try? services.context.fetchCount(FetchDescriptor<Completion>())) ?? 0 }
 
     private var stats: CompletionStats {
         CompletionStats(
@@ -71,11 +80,11 @@ struct CompletionStatsView: View {
                 }
             }
             if stats.bestStreak > stats.currentStreak, stats.bestStreak > 1 {
-                Text("Best streak: \(stats.bestStreak) days · \(stats.total) completed in all")
+                Text("Best streak: \(stats.bestStreak) days · \(allTime) completed in all")
                     .font(.caption)
                     .foregroundStyle(.secondary)
-            } else if stats.total > 0 {
-                Text("\(stats.total) completed in all").font(.caption).foregroundStyle(.secondary)
+            } else if allTime > 0 {
+                Text("\(allTime) completed in all").font(.caption).foregroundStyle(.secondary)
             }
         }
         .padding(.vertical, 6)

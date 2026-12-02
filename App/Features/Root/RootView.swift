@@ -11,6 +11,7 @@ import SwiftUI
 struct RootView: View {
     @Environment(AppState.self) private var appState
     @Environment(AppServices.self) private var services
+    @Environment(NotificationScheduler.self) private var notifications
     /// Device-local (SettingsRegistry); not a synced key, so `@AppStorage` is fine here.
     @AppStorage(SettingsKey.hasSeenOnboarding) private var hasSeenOnboarding = false
     /// Decided once at launch; in-memory runs are UI tests and demos.
@@ -54,6 +55,8 @@ struct RootView: View {
         .onReceive(NotificationCenter.default.publisher(for: Self.didBecomeActive)) { _ in
             appState.refreshToday()
             if !showsOnboarding { services.checkRollover() }
+            // The widget, Siri and the share extension change tasks from other processes; catch up on reminders.
+            notifications.scheduleReconcile()
         }
         // The logical day ticked over while the app was open.
         .onChange(of: appState.today) { services.checkRollover() }

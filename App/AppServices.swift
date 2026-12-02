@@ -197,7 +197,9 @@ final class AppServices {
         appState.selectedTaskIDs = []
         appState.selection = .smart(.inbox)
         perform("Reset local data") {
-            for model in [TodoTask.self, Subtask.self, TaskList.self, Folder.self, Tag.self, DismissedEvent.self]
+            for model in [
+                TodoTask.self, Subtask.self, TaskList.self, Folder.self, Tag.self, DismissedEvent.self, Completion.self,
+            ] as [any PersistentModel.Type]
                 as [any PersistentModel.Type]
             {
                 try context.delete(model: model)
@@ -267,7 +269,8 @@ final class AppServices {
         func eraseAllData() {
             appState.selectedTaskIDs = []
             perform("Erase") {
-                for model in [TodoTask.self, Subtask.self, TaskList.self, Folder.self, Tag.self]
+                for model in [TodoTask.self, Subtask.self, TaskList.self, Folder.self, Tag.self, Completion.self]
+                    as [any PersistentModel.Type]
                     as [any PersistentModel.Type]
                 {
                     try context.delete(model: model)

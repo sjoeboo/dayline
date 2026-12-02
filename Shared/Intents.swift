@@ -5,6 +5,7 @@ import DaylineParsing
 import DaylineRecurrence
 import Foundation
 import SwiftData
+import UserNotifications
 import WidgetKit
 
 // App Intents (PROJECT.md §5.10, D31): entities for Shortcuts pickers, and the actions widgets and Siri run.
@@ -147,14 +148,25 @@ struct CompleteTaskIntent: AppIntent {
             let model = try repository.context.fetch(FetchDescriptor<TodoTask>(predicate: #Predicate { $0.id == id }))
                 .first
         else { return .result(dialog: "That task no longer exists.") }
-        try repository.toggleCompletion(model)
+        // Complete only: a stale widget showing a task finished elsewhere must not reopen it.
+        guard !model.isCompleted else { return .result(dialog: "“\(model.title)” is already done.") }
+        try repository.complete(model)
         WidgetCenter.shared.reloadAllTimelines()
+        // This runs outside the app, whose scheduler won't notice; drop the task's pending reminders now. A repeating
+        // task's next reminders are scheduled when the app is next active.
+        await Self.removePendingReminders(for: id)
         if model.isCompleted { return .result(dialog: "Completed “\(model.title)”.") }
-        if model.isRepeating, let day = model.dueLocalDay {
-            let when = DueText.day(day, today: SharedStore.today, calendar: SharedStore.calendar)
-            return .result(dialog: "Done. “\(model.title)” is next due \(when).")
-        }
-        return .result(dialog: "Reopened “\(model.title)”.")
+        let when = model.dueLocalDay.map { DueText.day($0, today: SharedStore.today, calendar: SharedStore.calendar) }
+        return .result(dialog: "Done. “\(model.title)” is next due \(when ?? "later").")
+    }
+
+    /// Requests are named `task-<uuid>-<offset>` and snoozes `snooze-<uuid>-…` (NotificationPlanner).
+    private static func removePendingReminders(for id: UUID) async {
+        let center = UNUserNotificationCenter.current()
+        let prefixes = ["task-\(id.uuidString)", "snooze-\(id.uuidString)"]
+        let ids = await center.pendingNotificationRequests().map(\.identifier)
+            .filter { identifier in prefixes.contains { identifier.hasPrefix($0) } }
+        center.removePendingNotificationRequests(withIdentifiers: ids)
     }
 }
 
