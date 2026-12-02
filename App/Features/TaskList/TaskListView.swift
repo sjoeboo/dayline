@@ -19,7 +19,8 @@ struct TaskListView: View {
         @Bindable var appState = appState
         TaskListContent(
             selection: selection, today: appState.today, search: appState.searchText, sort: appState.sort,
-            showCompleted: settings.settings.showCompleted, tagFilter: canFilterByTag ? appState.tagFilter : nil
+            showCompleted: settings.settings.showCompleted || isChecklist,
+            tagFilter: canFilterByTag ? appState.tagFilter : nil, isChecklist: isChecklist
         )
         .navigationTitle(title)
         .searchable(
@@ -35,7 +36,8 @@ struct TaskListView: View {
                     Picker("Sort By", selection: $appState.sort) {
                         ForEach(TaskSort.allCases) { Text($0.title).tag($0) }
                     }
-                    Toggle("Show Completed", isOn: showCompleted)
+                    // A checklist always shows what's checked (D42).
+                    if !isChecklist { Toggle("Show Completed", isOn: showCompleted) }
                     if canFilterByTag, !tags.isEmpty {
                         Picker("Filter by Tag", selection: $appState.tagFilter) {
                             Text("All Tags").tag(UUID?.none)
@@ -72,6 +74,11 @@ struct TaskListView: View {
         }
     }
 
+    private var isChecklist: Bool {
+        if case .list(let id) = selection { return services.list(withID: id)?.isChecklist == true }
+        return false
+    }
+
     /// A tag view is already filtered by its tag.
     private var canFilterByTag: Bool {
         if case .tag = selection { return false }
@@ -100,7 +107,9 @@ private struct TaskListContent: View {
     let sort: TaskSort
     let showCompleted: Bool
     let tagFilter: UUID?
+    let isChecklist: Bool
     @Query private var tasks: [TodoTask]
+    @State private var isConfirmingClear = false
     @Environment(AppState.self) private var appState
     @Environment(AppServices.self) private var services
     @State private var scheduleTarget: UUID?
@@ -111,9 +120,10 @@ private struct TaskListContent: View {
 
     init(
         selection: SidebarSelection, today: LocalDay, search: String, sort: TaskSort, showCompleted: Bool,
-        tagFilter: UUID?
+        tagFilter: UUID?, isChecklist: Bool
     ) {
         self.tagFilter = tagFilter
+        self.isChecklist = isChecklist
         self.selection = selection
         self.today = today
         self.search = search
@@ -187,6 +197,14 @@ private struct TaskListContent: View {
             }
             .onDeleteCommand { services.deleteSelection() }
         #endif
+        // On the list, not the section header: presentations attached inside a section are unreliable.
+        .confirmationDialog(
+            "Delete the checked items?", isPresented: $isConfirmingClear, titleVisibility: .visible
+        ) {
+            Button("Delete Checked Items", role: .destructive) {
+                if let listID = contextListID { withAnimation { services.clearChecked(inListWithID: listID) } }
+            }
+        }
         .confirmationDialog(
             "Schedule", isPresented: Binding(get: { scheduleTarget != nil }, set: { if !$0 { scheduleTarget = nil } })
         ) {
@@ -280,7 +298,9 @@ private struct TaskListContent: View {
                 .selectionDisabled()
         }
         // While searching, results come from every task, so completed matches show here even in Completed (M3).
-        if selection != .smart(.completed) || isSearching {
+        if isChecklist, !isSearching {
+            checkedSection(parts.completed)
+        } else if selection != .smart(.completed) || isSearching {
             section("Completed", parts.completed)
         }
     }
@@ -289,6 +309,27 @@ private struct TaskListContent: View {
     private func section(_ title: String, _ tasks: [TodoTask]) -> some View {
         if !tasks.isEmpty {
             Section(title) { rows(tasks) }
+        }
+    }
+
+    /// A checklist's checked items stay put until unchecked (to buy again) or cleared.
+    @ViewBuilder
+    private func checkedSection(_ checked: [TodoTask]) -> some View {
+        if !checked.isEmpty, let listID = contextListID {
+            Section {
+                rows(checked)
+            } header: {
+                HStack {
+                    Text("Checked (\(checked.count))")
+                    Spacer()
+                    Button("Uncheck All") {
+                        withAnimation { services.uncheckAll(inListWithID: listID) }
+                    }
+                    Button("Clear", role: .destructive) { isConfirmingClear = true }
+                }
+                .buttonStyle(.borderless)
+                .textCase(nil)
+            }
         }
     }
 

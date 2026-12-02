@@ -17,6 +17,7 @@ struct OrganizationEditor: View {
     @State private var colorHex: String?
     @State private var symbolName: String?
     @State private var folderID: UUID?
+    @State private var listKind: ListKind = .tasks
     @State private var useEmojiAsIcon = true
     @State private var loaded = false
     @FocusState private var nameFocused: Bool
@@ -114,6 +115,24 @@ struct OrganizationEditor: View {
                         }
                     }
                 }
+                if kind == .list {
+                    Section {
+                        Picker("Type", selection: $listKind) {
+                            Text("Tasks").tag(ListKind.tasks)
+                            Text("Checklist").tag(ListKind.checklist)
+                        }
+                        .pickerStyle(.segmented)
+                        .labelsHidden()
+                    } header: {
+                        Text("Type")
+                    } footer: {
+                        Text(
+                            listKind == .checklist
+                                ? "For things to check off without dates, like groceries or gift ideas. Stays out of the agenda's Unscheduled drawer and your stats, and checked items stay in the list until you uncheck or clear them."
+                                : "For things to do, usually with a date. Undated tasks wait in the agenda's Unscheduled drawer."
+                        )
+                    }
+                }
                 Section("Color") {
                     ColorChooser(colorHex: $colorHex)
                 }
@@ -150,7 +169,7 @@ struct OrganizationEditor: View {
             }
         }
         #if os(macOS)
-            .frame(width: 420, height: kind == .list ? 560 : 340)
+            .frame(width: 420, height: kind == .list ? 680 : 340)
         #endif
         .onAppear(perform: load)
     }
@@ -172,7 +191,8 @@ struct OrganizationEditor: View {
             } else if let emoji = leadingEmoji, kind == .folder || useEmojiAsIcon {
                 Text(emoji)
             } else {
-                Image(systemName: symbolName ?? (kind == .folder ? "folder" : "list.bullet")).foregroundStyle(tint)
+                Image(systemName: symbolName ?? (kind == .folder ? "folder" : listKind.defaultSymbol))
+                    .foregroundStyle(tint)
             }
         }
         .font(.title3)
@@ -196,6 +216,7 @@ struct OrganizationEditor: View {
                 colorHex = list.colorHex
                 symbolName = list.symbolName
                 folderID = list.folder?.id
+                listKind = list.listKind
                 useEmojiAsIcon = list.symbolName == nil
             }
         case .tag(let id):
@@ -217,7 +238,7 @@ struct OrganizationEditor: View {
             services.createFolder(name: trimmedName, colorHex: colorHex)
         case .newList:
             if let list = services.createList(
-                name: trimmedName, folderID: folderID, colorHex: colorHex, symbolName: symbol)
+                name: trimmedName, folderID: folderID, colorHex: colorHex, symbolName: symbol, kind: listKind)
             {
                 appState.selection = .list(list.id)
             }
@@ -229,7 +250,8 @@ struct OrganizationEditor: View {
             }
         case .list(let id):
             if let list = services.list(withID: id) {
-                services.update(list, name: trimmedName, folderID: folderID, colorHex: colorHex, symbolName: symbol)
+                services.update(
+                    list, name: trimmedName, folderID: folderID, colorHex: colorHex, symbolName: symbol, kind: listKind)
             }
         case .tag(let id):
             if let tag = services.tag(withID: id) { services.update(tag, name: trimmedName, colorHex: colorHex) }
@@ -280,5 +302,15 @@ struct ColorChooser: View {
         Binding(
             get: { Color(dayline: colorHex) ?? .gray },
             set: { colorHex = $0.hexString(in: environment) })
+    }
+}
+
+extension ListKind {
+    /// The icon a list of this kind shows when it has no emoji or symbol of its own.
+    var defaultSymbol: String {
+        switch self {
+        case .tasks: "list.bullet"
+        case .checklist: "checklist"
+        }
     }
 }

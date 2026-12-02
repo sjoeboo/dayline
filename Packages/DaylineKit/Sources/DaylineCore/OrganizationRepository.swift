@@ -55,13 +55,15 @@ public final class OrganizationRepository {
 
     @discardableResult
     public func createList(
-        name: String, folder: Folder? = nil, colorHex: String? = nil, symbolName: String? = nil
+        name: String, folder: Folder? = nil, colorHex: String? = nil, symbolName: String? = nil,
+        kind: ListKind = .tasks
     ) throws -> TaskList {
         let siblings = try lists(in: folder)
         let list = TaskList(
             name: Self.uniqueName(NameNormalization.clean(name), taken: try allNames(in: folder)), colorHex: colorHex,
             symbolName: symbolName, folder: folder,
             sortOrder: SortOrder.after(siblings.map(\.sortOrder)), now: now())
+        list.listKind = kind
         context.insert(list)
         try context.save()
         return list
@@ -85,6 +87,7 @@ public final class OrganizationRepository {
             colorHex: list.colorHex, symbolName: list.symbolName,
             folder: list.folder, sortOrder: SortOrder.between(list.sortOrder, next) ?? list.sortOrder + SortOrder.step,
             now: now())
+        copy.listKind = list.listKind
         context.insert(copy)
         let open = (list.tasks ?? []).filter { !$0.isCompleted }.sorted { $0.sortOrder < $1.sortOrder }
         for task in open {

@@ -6,6 +6,8 @@ follow [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Checklist lists for groceries, packing or gift ideas (a list's Type in Edit List). They stay out of the agenda's
+  Unscheduled drawer and your stats, and checked items stay at the bottom with **Uncheck All** to reuse the list.
 - iPhone Action button, Control Center and Lock Screen: a **New Task** control opens Quick Add ready to type
   (Settings → Action Button → Controls → Dayline).
 - Mac and iPad: Open in New Window for any list (its own search, sort and selection).

@@ -398,3 +398,24 @@ private func seed(_ context: ModelContext) -> (task: TodoTask, tag: DaylineModel
     #expect(result.taskIDs.count == 1)
     #expect(try store.fetchCount(FetchDescriptor<TodoTask>()) == 1)
 }
+
+/// D42: a checklist exports its kind and imports as a checklist; ordinary lists leave `kind` out.
+@MainActor
+@Test func exportCarriesListKind() throws {
+    let source = try makeContainer()
+    let groceries = TaskList(name: "Groceries", now: now)
+    groceries.listKind = .checklist
+    source.mainContext.insert(groceries)
+    source.mainContext.insert(TaskList(name: "Work", now: now))
+    try source.mainContext.save()
+    let document = try DaylineExporter.document(from: source.mainContext, exportedAt: now)
+    #expect(document.lists.first { $0.name == "Groceries" }?.kind == "checklist")
+    #expect(document.lists.first { $0.name == "Work" }?.kind == nil)
+
+    let restored = try makeContainer()
+    let plan = try ImportDetector.plan(try document.encoded(), context: context(fileName: "export.json"))
+    _ = try ImportApplier.apply(plan, to: restored.mainContext, now: now)
+    let lists = try restored.mainContext.fetch(FetchDescriptor<TaskList>())
+    #expect(lists.first { $0.name == "Groceries" }?.isChecklist == true)
+    #expect(lists.first { $0.name == "Work" }?.listKind == .tasks)
+}

@@ -197,24 +197,3 @@ public enum SchemaV2: VersionedSchema {
         }
     }
 }
-
-// The current schema's types. A new version adds its new types here and keeps these pointing at the latest.
-public typealias Folder = SchemaV1.Folder
-public typealias TaskList = SchemaV1.TaskList
-public typealias Tag = SchemaV1.Tag
-public typealias TodoTask = SchemaV1.TodoTask
-public typealias Subtask = SchemaV1.Subtask
-public typealias DismissedEvent = SchemaV1.DismissedEvent
-public typealias Completion = SchemaV2.Completion
-
-/// The schema the app runs on.
-public typealias CurrentSchema = SchemaV2
-
-/// Migration plan: every version, oldest first, with a stage between each pair. V1 → V2 only adds an entity, so it's
-/// lightweight.
-public enum DaylineMigrationPlan: SchemaMigrationPlan {
-    public static var schemas: [any VersionedSchema.Type] { [SchemaV1.self, SchemaV2.self] }
-    public static var stages: [MigrationStage] {
-        [.lightweight(fromVersion: SchemaV1.self, toVersion: SchemaV2.self)]
-    }
-}

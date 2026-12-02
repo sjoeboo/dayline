@@ -138,13 +138,16 @@ private struct QuickAddEditor: View {
             .focused($isFocused)
             .overlay(alignment: .leading) {
                 if draft.text.isEmpty {
-                    Text("New Task")
-                        .foregroundStyle(.tertiary)
-                        #if os(iOS)
-                            .padding(.leading, 5)  // the text view's line fragment padding
-                        #endif
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
+                    // Only looked up while empty, so typing doesn't fetch the list on every keystroke.
+                    Text(
+                        placement.listID.flatMap(services.list(withID:))?.isChecklist == true ? "New Item" : "New Task"
+                    )
+                    .foregroundStyle(.tertiary)
+                    #if os(iOS)
+                        .padding(.leading, 5)  // the text view's line fragment padding
+                    #endif
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
                 }
             }
             .onKeyPress(.return, phases: .down) { press in

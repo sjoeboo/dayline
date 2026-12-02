@@ -28,6 +28,8 @@ public enum PreviewData {
         let projects = try organization.createList(
             name: "Projects", folder: work, colorHex: DaylinePalette.indigo.key, symbolName: "hammer")
         let reading = try organization.createList(name: "📚 Reading", colorHex: DaylinePalette.purple.key)
+        let shopping = try organization.createList(
+            name: "🛒 Groceries", folder: home, colorHex: DaylinePalette.yellow.key, kind: .checklist)
 
         let urgent = try organization.tag(named: "urgent", colorHex: DaylinePalette.red.key)
         let party = try organization.tag(named: "🎉")
@@ -53,6 +55,19 @@ public enum PreviewData {
             title: "Plan birthday party 🎂", dueDay: today.adding(days: 10), tags: [party],
             recurrence: .yearly(month: today.adding(days: 10).month, day: today.adding(days: 10).day))
         try tasks.create(title: "Finish the novel", list: reading, priority: .low)
+        try tasks.create(
+            title: "Write the release notes", list: projects, dueDay: today, dueTime: TimeOfDay(hour: 10, minute: 0),
+            durationMinutes: 90, tags: [workTag])
+        try tasks.create(
+            title: "Gym", dueDay: today, dueTime: TimeOfDay(hour: 7, minute: 0), durationMinutes: 60,
+            recurrence: .daily)
+        try tasks.create(title: "Book flights for spring", priority: .medium)
+        for item in ["Avocados", "Oat milk", "Sourdough", "Lemons", "Basil", "Parmesan"] {
+            try tasks.create(title: item, list: shopping)
+        }
+        for item in (shopping.tasks ?? []).filter({ ["Lemons", "Basil"].contains($0.title) }) {
+            try tasks.complete(item)
+        }
         let done = try tasks.create(title: "Water plants", list: chores, dueDay: today.adding(days: -1))
         try tasks.complete(done)
     }

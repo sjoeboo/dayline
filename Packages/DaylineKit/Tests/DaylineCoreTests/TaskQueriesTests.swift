@@ -94,11 +94,14 @@ struct ContainerAndPreviewTests {
             now: instant("2026-12-01T10:00:00-05:00"), calendar: calendar("America/New_York"))
         let context = container.mainContext
         #expect(try context.fetchCount(FetchDescriptor<Folder>()) == 2)
-        #expect(try context.fetchCount(FetchDescriptor<TaskList>()) == 4)
+        #expect(try context.fetchCount(FetchDescriptor<TaskList>()) == 5)
         #expect(try context.fetchCount(FetchDescriptor<DaylineModels.Tag>()) == 3)
-        #expect(try context.fetchCount(FetchDescriptor<TodoTask>()) == 9)
+        #expect(try context.fetchCount(FetchDescriptor<TodoTask>()) == 18)
         #expect(try context.fetchCount(FetchDescriptor<Subtask>()) == 5)
         let today = try context.fetch(TaskQueries.today(LocalDay("2026-12-01")!)).map(\.title)
-        #expect(today == ["Pay rent", "Call the dentist", "Groceries"])
+        #expect(today == ["Pay rent", "Call the dentist", "Gym", "Write the release notes", "Groceries"])
+        // The groceries checklist (D42) stays out of the agenda's Unscheduled tray.
+        let unscheduled = Set(try context.fetch(TaskQueries.unscheduled()).map(\.title))
+        #expect(unscheduled == ["Process inbox", "Finish the novel", "Book flights for spring"])
     }
 }

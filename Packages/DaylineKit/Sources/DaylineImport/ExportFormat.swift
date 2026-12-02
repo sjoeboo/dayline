@@ -154,13 +154,16 @@ public struct ListRecord: Codable, Equatable, Sendable, Identifiable {
     public var folderID: UUID?
     public var sortOrder: Double
     public var isArchived: Bool
+    /// `"tasks"` or `"checklist"` (D42); absent = tasks. Unknown values import as tasks.
+    public var kind: String?
     public var createdAt: Date
     public var updatedAt: Date
 
     public init(
         id: UUID, name: String, colorHex: String? = nil, symbolName: String? = nil, folderID: UUID? = nil,
-        sortOrder: Double = 0, isArchived: Bool = false, createdAt: Date, updatedAt: Date
+        sortOrder: Double = 0, isArchived: Bool = false, kind: String? = nil, createdAt: Date, updatedAt: Date
     ) {
+        self.kind = kind
         self.id = id
         self.name = name
         self.colorHex = colorHex

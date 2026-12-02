@@ -15,11 +15,14 @@ public enum TaskQueries {
         SortDescriptor(\TodoTask.dueDay), SortDescriptor(\TodoTask.dueMinute), SortDescriptor(\TodoTask.sortOrder),
     ]
 
-    /// Open tasks with no list.
-    /// Open tasks with no date, for the agenda's Unscheduled tray (newest first, capped).
+    /// Open tasks with no date, for the agenda's Unscheduled tray (newest first, capped). Checklists (D42) are left
+    /// out: groceries aren't waiting for a slot in the day.
     public static func unscheduled(limit: Int = 200) -> FetchDescriptor<TodoTask> {
+        let checklist = ListKind.checklist.rawValue
         var descriptor = FetchDescriptor<TodoTask>(
-            predicate: #Predicate { !$0.isCompleted && $0.dueDay == nil },
+            predicate: #Predicate { task in
+                !task.isCompleted && task.dueDay == nil && (task.list == nil || task.list?.kind != checklist)
+            },
             sortBy: [SortDescriptor(\.createdAt, order: .reverse)])
         descriptor.fetchLimit = limit
         return descriptor

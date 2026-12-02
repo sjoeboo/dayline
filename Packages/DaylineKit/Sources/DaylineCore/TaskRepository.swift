@@ -114,11 +114,14 @@ public final class TaskRepository {
     public func complete(_ task: TodoTask) throws {
         guard !task.isCompleted else { return }
         let stamp = now()
-        // History (D36): every completion, each occurrence of a repeating task included.
-        context.insert(
-            Completion(
-                taskID: task.id, title: task.title, listID: task.list?.id, completedAt: stamp,
-                wasRepeating: task.isRepeating))
+        // History (D36): every completion, each occurrence of a repeating task included. Checking off groceries
+        // isn't progress worth charting, so checklists (D42) don't record any.
+        if task.list?.isChecklist != true {
+            context.insert(
+                Completion(
+                    taskID: task.id, title: task.title, listID: task.list?.id, completedAt: stamp,
+                    wasRepeating: task.isRepeating))
+        }
         if !(task.isRepeating && recurrence.advance(task, completedAt: stamp)) {
             task.isCompleted = true
             task.completedAt = stamp
@@ -129,16 +132,34 @@ public final class TaskRepository {
 
     public func uncomplete(_ task: TodoTask) throws {
         guard task.isCompleted else { return }
-        // Reopening takes back the completion it recorded.
-        let id = task.id
-        var latest = FetchDescriptor<Completion>(
-            predicate: #Predicate { $0.taskID == id }, sortBy: [SortDescriptor(\.completedAt, order: .reverse)])
-        latest.fetchLimit = 1
-        if let completion = try context.fetch(latest).first { context.delete(completion) }
+        // Reopening takes back the completion it recorded (checklists record none).
+        if task.list?.isChecklist != true {
+            let id = task.id
+            var latest = FetchDescriptor<Completion>(
+                predicate: #Predicate { $0.taskID == id }, sortBy: [SortDescriptor(\.completedAt, order: .reverse)])
+            latest.fetchLimit = 1
+            if let completion = try context.fetch(latest).first { context.delete(completion) }
+        }
         task.isCompleted = false
         task.completedAt = nil
         task.updatedAt = now()
         try context.save()
+    }
+
+    /// Unchecks every checked item in `list`, for reusing a checklist (next week's groceries). Returns the items it
+    /// reopened, so the caller can offer undo.
+    @discardableResult
+    public func uncheckAll(in list: TaskList) throws -> [TodoTask] {
+        let checked = (list.tasks ?? []).filter(\.isCompleted)
+        guard !checked.isEmpty else { return [] }
+        let stamp = now()
+        for task in checked {
+            task.isCompleted = false
+            task.completedAt = nil
+            task.updatedAt = stamp
+        }
+        try context.save()
+        return checked
     }
 
     /// Deletes a task and (by cascade) its subtasks.

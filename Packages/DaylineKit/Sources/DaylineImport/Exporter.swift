@@ -18,7 +18,8 @@ public enum DaylineExporter {
         let lists = try context.fetch(FetchDescriptor<TaskList>()).map {
             ListRecord(
                 id: $0.id, name: $0.name, colorHex: $0.colorHex, symbolName: $0.symbolName, folderID: $0.folder?.id,
-                sortOrder: $0.sortOrder, isArchived: $0.isArchived, createdAt: r($0.createdAt),
+                sortOrder: $0.sortOrder, isArchived: $0.isArchived,
+                kind: $0.listKind == .tasks ? nil : $0.kind, createdAt: r($0.createdAt),
                 updatedAt: r($0.updatedAt))
         }
         let tags = try context.fetch(FetchDescriptor<Tag>()).map {

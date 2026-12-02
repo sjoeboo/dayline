@@ -216,6 +216,7 @@ public enum ImportApplier {
         list.folder = record.folderID.flatMap { folders[$0] }
         list.sortOrder = record.sortOrder
         list.isArchived = record.isArchived
+        list.listKind = record.kind.flatMap(ListKind.init(rawValue:)) ?? .tasks
         list.createdAt = record.createdAt
         list.updatedAt = record.updatedAt
     }

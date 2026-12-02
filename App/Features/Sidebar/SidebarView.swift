@@ -310,7 +310,7 @@ struct ListRow: View {
             if let symbol = list.symbolName {
                 Image(systemName: symbol).foregroundStyle(Color(dayline: list.colorHex) ?? .accentColor)
             } else {
-                NameIconView(name: list.name, colorHex: list.colorHex, fallbackSymbol: "list.bullet")
+                NameIconView(name: list.name, colorHex: list.colorHex, fallbackSymbol: list.listKind.defaultSymbol)
             }
         }
         .badge(list.openTaskCount)

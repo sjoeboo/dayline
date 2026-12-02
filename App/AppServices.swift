@@ -129,6 +129,20 @@ final class AppServices {
 
     func deleteSelection() { delete(appState.selectedTaskIDs) }
 
+    // MARK: - Checklists (D42)
+
+    /// Unchecks every checked item in a checklist, ready to use again.
+    func uncheckAll(inListWithID id: UUID) {
+        guard let list = list(withID: id) else { return }
+        perform("Uncheck all") { try tasks.uncheckAll(in: list) }
+    }
+
+    /// Deletes a list's checked items.
+    func clearChecked(inListWithID id: UUID) {
+        guard let list = list(withID: id) else { return }
+        delete(Set((list.tasks ?? []).filter(\.isCompleted).map(\.id)))
+    }
+
     /// Drag-to-reorder within a manually sorted list. `destination` uses SwiftUI's `onMove` convention.
     func move(_ source: IndexSet, to destination: Int, in visible: [TodoTask]) {
         guard let from = source.first, source.count == 1, visible.indices.contains(from) else { return }

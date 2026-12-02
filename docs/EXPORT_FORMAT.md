@@ -43,7 +43,7 @@ informational.
 `createdAt`, `updatedAt`.
 
 **List:** `id`, `name` (may start with an emoji used as its icon), `colorHex?`, `symbolName?` (SF Symbol),
-`folderID?` (absent = not in a folder), `sortOrder`, `isArchived`, `createdAt`, `updatedAt`.
+`folderID?` (absent = not in a folder), `sortOrder`, `isArchived`, `kind?` (`"checklist"`; absent = an ordinary task list), `createdAt`, `updatedAt`.
 
 **Tag:** `id`, `name` (without `@`), `colorHex?`, `sortOrder`.
 

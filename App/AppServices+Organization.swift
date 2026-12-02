@@ -17,11 +17,14 @@ extension AppServices {
     }
 
     @discardableResult
-    func createList(name: String, folderID: UUID?, colorHex: String?, symbolName: String?) -> TaskList? {
+    func createList(
+        name: String, folderID: UUID?, colorHex: String?, symbolName: String?, kind: ListKind = .tasks
+    ) -> TaskList? {
         var created: TaskList?
         perform("Create list") {
             created = try organization.createList(
-                name: name, folder: folderID.flatMap(folder(withID:)), colorHex: colorHex, symbolName: symbolName)
+                name: name, folder: folderID.flatMap(folder(withID:)), colorHex: colorHex, symbolName: symbolName,
+                kind: kind)
         }
         return created
     }
@@ -46,12 +49,15 @@ extension AppServices {
         }
     }
 
-    func update(_ list: TaskList, name: String, folderID: UUID?, colorHex: String?, symbolName: String?) {
+    func update(
+        _ list: TaskList, name: String, folderID: UUID?, colorHex: String?, symbolName: String?, kind: ListKind
+    ) {
         perform("Edit list") {
             try organization.update(list) {
                 $0.name = name
                 $0.colorHex = colorHex
                 $0.symbolName = symbolName
+                $0.listKind = kind
             }
             try organization.move(list, to: folderID.flatMap(folder(withID:)))
         }
