@@ -197,6 +197,9 @@ public struct TaskRowMetadata: Equatable {
     public var dueDay: LocalDay?
     public var dueTime: TimeOfDay?
     public var dueState: DueState?
+    /// The row sits under a header that already names its due day (Today's "Today" section, an Upcoming day), so
+    /// only the time is worth showing.
+    public var hidesDueDay: Bool
     public var isRepeating: Bool
     /// The task's list, unless the row is already shown inside that list (or the task is in the Inbox).
     public var listName: String?
@@ -207,10 +210,13 @@ public struct TaskRowMetadata: Equatable {
     public var subtasks: SubtaskProgress?
     public var hasNotes: Bool
 
-    /// - Parameter contextListID: The list being displayed, if any.
-    public init(task: TodoTask, today: LocalDay, contextListID: UUID?) {
+    /// - Parameters:
+    ///   - contextListID: The list being displayed, if any.
+    ///   - contextDay: The day the row's section header shows, if any.
+    public init(task: TodoTask, today: LocalDay, contextListID: UUID?, contextDay: LocalDay? = nil) {
         dueDay = task.dueLocalDay
         dueTime = task.dueTime
+        hidesDueDay = dueDay != nil && dueDay == contextDay
         if let day = dueDay, !task.isCompleted {
             dueState = day < today ? .overdue : (day == today ? .today : .later)
         } else if dueDay != nil {
@@ -230,8 +236,11 @@ public struct TaskRowMetadata: Equatable {
         hasNotes = !task.notesMarkdown.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
+    /// Whether the line shows a date or time: a hidden day with no time shows nothing.
+    public var showsDue: Bool { dueDay != nil && (!hidesDueDay || dueTime != nil) }
+
     public var isEmpty: Bool {
-        dueDay == nil && !isRepeating && listName == nil && tagNames.isEmpty && subtasks == nil && !hasNotes
+        !showsDue && !isRepeating && listName == nil && tagNames.isEmpty && subtasks == nil && !hasNotes
     }
 }
 

@@ -42,6 +42,8 @@ final class AppState {
     }
     /// Set to open the schedule picker for these tasks ("Schedule…" in menus and swipe actions).
     var scheduleRequest: ScheduleRequest?
+    /// The "Completed … Undo" toast after checking tasks off; replaced by the next completion.
+    var completionToast: CompletionToast?
     /// View Options → Filter by Tag; cleared when the sidebar selection changes.
     var tagFilter: UUID?
     /// Set to show and focus the search field (⌘F).

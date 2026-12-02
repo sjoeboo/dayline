@@ -172,6 +172,7 @@ private struct TaskListContent: View {
         selectableList {
             listRows(visible: visible, parts: parts)
         }
+        .completionToast()
         .overlay {
             // Completed shows its stats even before anything's in the list.
             if visible.isEmpty, selection != .smart(.completed) || isSearching {
@@ -283,10 +284,12 @@ private struct TaskListContent: View {
         case .smart(.today):
             let split = TaskGrouping.splitToday(parts.open, today: today)
             section("Overdue", sort.sorted(split.overdue))
-            section("Today", sort.sorted(split.today))
+            section("Today", sort.sorted(split.today), day: today)
         case .smart(.upcoming):
             ForEach(TaskGrouping.byDay(parts.open)) { group in
-                section(DueText.day(group.day, today: today, calendar: appState.calendar), sort.sorted(group.tasks))
+                section(
+                    DueText.day(group.day, today: today, calendar: appState.calendar), sort.sorted(group.tasks),
+                    day: group.day)
             }
         case .smart(.completed):
             if !isSearching, tagFilter == nil {
@@ -314,9 +317,9 @@ private struct TaskListContent: View {
     }
 
     @ViewBuilder
-    private func section(_ title: String, _ tasks: [TodoTask]) -> some View {
+    private func section(_ title: String, _ tasks: [TodoTask], day: LocalDay? = nil) -> some View {
         if !tasks.isEmpty {
-            Section(title) { rows(tasks) }
+            Section(title) { rows(tasks, day: day) }
         }
     }
 
@@ -341,10 +344,15 @@ private struct TaskListContent: View {
         }
     }
 
-    private func rows(_ tasks: [TodoTask]) -> some DynamicViewContent {
+    /// - Parameter day: The day the section header names, if any (see `TaskRowView.contextDay`).
+    private func rows(_ tasks: [TodoTask], day: LocalDay? = nil) -> some DynamicViewContent {
         ForEach(tasks) { task in
-            TaskRowView(task: task, today: today, contextListID: contextListID)
+            TaskRowView(task: task, today: today, contextListID: contextListID, contextDay: day)
                 .tag(task.id)
+                #if os(iOS)
+                    // Tighter than the default inset: two-line rows were roomier than Reminders or Things.
+                    .listRowInsets(.vertical, settings.settings.compactRows ? 4 : 7)
+                #endif
                 #if os(macOS)
                     .schedulePicker(request: rowRequest(for: task.id), arrowEdge: .trailing)
                 #endif

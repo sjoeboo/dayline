@@ -146,6 +146,41 @@ public final class TaskRepository {
         try context.save()
     }
 
+    /// Completes `tasks` and returns what the undo toast needs to put each one back exactly: for a repeating task,
+    /// its previous due day, rule and checked subtasks, which `uncomplete` can't restore once the series advanced.
+    /// Tasks that were already completed are skipped.
+    public func completeUndoably(_ tasks: [TodoTask]) throws -> [CompletionUndo] {
+        let snapshots = tasks.filter { !$0.isCompleted }.map(CompletionUndo.init(task:))
+        for task in tasks { try complete(task) }
+        return snapshots
+    }
+
+    /// Puts tasks back as they were before `completeUndoably`, taking back the completions it recorded (D36).
+    public func undoCompletion(_ snapshots: [CompletionUndo]) throws {
+        let stamp = now()
+        for snapshot in snapshots {
+            let id = snapshot.taskID
+            guard let task = try context.fetch(FetchDescriptor<TodoTask>(predicate: #Predicate { $0.id == id })).first
+            else { continue }
+            if snapshot.recordedCompletion {
+                var latest = FetchDescriptor<Completion>(
+                    predicate: #Predicate { $0.taskID == id },
+                    sortBy: [SortDescriptor(\.completedAt, order: .reverse)])
+                latest.fetchLimit = 1
+                if let completion = try context.fetch(latest).first { context.delete(completion) }
+            }
+            task.isCompleted = false
+            task.completedAt = nil
+            task.dueDay = snapshot.dueDay
+            task.recurrence = snapshot.recurrence
+            for subtask in task.subtasks ?? [] {
+                subtask.isCompleted = snapshot.completedSubtaskIDs.contains(subtask.id)
+            }
+            task.updatedAt = stamp
+        }
+        try context.save()
+    }
+
     /// Unchecks every checked item in `list`, for reusing a checklist (next week's groceries). Returns the items it
     /// reopened, so the caller can offer undo.
     @discardableResult
@@ -378,5 +413,26 @@ extension TaskRepository {
 extension TodoTask {
     public func hasTag(_ tag: Tag) -> Bool {
         (tags ?? []).contains { $0.persistentModelID == tag.persistentModelID }
+    }
+}
+
+/// A task's state just before it was completed, for undo (see `TaskRepository.completeUndoably`).
+public struct CompletionUndo: Hashable, Sendable {
+    public let taskID: UUID
+    public let title: String
+    let dueDay: String?
+    let recurrence: Data?
+    let completedSubtaskIDs: Set<UUID>
+    /// Checklist items record no completion history (D42).
+    let recordedCompletion: Bool
+
+    @MainActor
+    init(task: TodoTask) {
+        taskID = task.id
+        title = task.title
+        dueDay = task.dueDay
+        recurrence = task.recurrence
+        completedSubtaskIDs = Set((task.subtasks ?? []).filter(\.isCompleted).map(\.id))
+        recordedCompletion = task.list?.isChecklist != true
     }
 }
