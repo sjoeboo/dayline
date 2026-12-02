@@ -1,6 +1,6 @@
 name: CI
 
-# Every push to main that passes build-and-test is archived and uploaded to TestFlight (the release job). Setup and
+# Every push to main that passes build-and-test (lint, package tests, macOS build, iOS UI tests) is archived and uploaded to TestFlight (the release job). Setup and
 # the secrets it needs: docs/RELEASING.md → "Automatic TestFlight uploads". Put [skip testflight] in a commit message
 # to build and test without uploading. "Run workflow" (workflow_dispatch) on any branch uploads that branch.
 on:
@@ -18,7 +18,8 @@ concurrency:
 jobs:
   build-and-test:
     runs-on: macos-26
-    timeout-minutes: 30
+    # Includes booting a simulator and the UI tests; hosted macOS runners can also queue for a while.
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
 
@@ -44,10 +45,19 @@ jobs:
           xcodebuild -scheme Dayline -destination 'platform=macOS'
           -xcconfig Config/NoSigning.xcconfig build
 
-      - name: Build iOS Simulator
-        run: >
-          xcodebuild -scheme Dayline -destination 'generic/platform=iOS Simulator'
-          -xcconfig Config/NoSigning.xcconfig build
+      # Builds the iOS app and runs the UI tests (UITests/, in-memory store) on a simulator. The runner image's
+      # simulator models change between Xcode releases, so take the first available iPhone instead of naming one.
+      - name: Build iOS and run UI tests
+        run: |
+          # iPhone 17 if the image has it, else the first plain iPhone (not a foldable Duo).
+          udid=$(xcrun simctl list devices available --json | jq -r '
+            [.devices[][] | select(.name | startswith("iPhone")) | select(.name | contains("Duo") | not)]
+            | (map(select(.name == "iPhone 17")) + .)[0].udid')
+          if [ -z "$udid" ] || [ "$udid" = null ]; then
+            echo "::error::No iPhone simulator on this runner"; xcrun simctl list devices available; exit 1
+          fi
+          echo "Simulator: $(xcrun simctl list devices available | grep "$udid")"
+          xcodebuild test -scheme Dayline -destination "id=$udid" -xcconfig Config/NoSigning.xcconfig
 
   testflight:
     needs: build-and-test

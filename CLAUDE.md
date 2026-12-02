@@ -166,4 +166,5 @@ xcrun simctl io booted screenshot shot.png
   `AppState`. Defaults: by date for Today/Upcoming/All, manual for Inbox/lists/tags.
 - Releasing: `scripts/release.sh [ios|mac|all] [--upload]` (docs/RELEASING.md). Build number = commit count.
   CI uploads every green push to `main` to TestFlight (`testflight` job; `[skip testflight]` in the message skips it).
+  `build-and-test` runs the iOS UI tests (first non-Duo iPhone simulator, iPhone 17 preferred), so they gate uploads.
 - `PerformanceTests` budgets are enforced only off CI (`CI` unset); runners are ~10× slower. Timings still print.
