@@ -96,6 +96,46 @@ public enum RecurrenceEngine {
         return firstOccurrence(onOrAfter: today, startingFrom: next, rule: rule, calendar: calendar)
     }
 
+    /// What completing a repeating task does, honouring `mode` and `end` (D9, extended in D35).
+    public enum Step: Equatable, Sendable {
+        /// The task moves to `day`; `rule` is the rule to store (a `.count` end counts down).
+        case next(day: LocalDay, rule: RecurrenceRule)
+        /// The series is over: the task just stays completed.
+        case ended
+    }
+
+    /// - `.fromSchedule`: `advance` (next occurrence by the calendar, skipping an overdue backlog).
+    /// - `.fromCompletion`: one interval after the completion day (`today`): days, weeks, months or years. Weekday,
+    ///   day-of-month and date parts are ignored, as "every! 3 days" means "3 days after I last did it".
+    /// - `.until(day)`: ends once the next occurrence would be after `day`.
+    /// - `.count(n)`: `n` occurrences left, this one included; ends at the last, otherwise stores `n - 1`.
+    public static func step(
+        dueDay: LocalDay?, rule: RecurrenceRule, today: LocalDay, calendar: Calendar
+    ) -> Step {
+        var nextRule = rule
+        if case .count(let remaining) = rule.end {
+            guard remaining > 1 else { return .ended }
+            nextRule.end = .count(remaining - 1)
+        }
+        let next: LocalDay
+        switch rule.mode {
+        case .fromSchedule: next = advance(dueDay: dueDay, rule: rule, today: today, calendar: calendar)
+        case .fromCompletion: next = afterCompletion(today, rule: rule)
+        }
+        if case .until(let last) = rule.end, next > last { return .ended }
+        return .next(day: next, rule: nextRule)
+    }
+
+    /// One interval after `day`, for `.fromCompletion`.
+    public static func afterCompletion(_ day: LocalDay, rule: RecurrenceRule) -> LocalDay {
+        switch rule.frequency {
+        case .daily: day.adding(days: rule.interval)
+        case .weekly: day.adding(days: 7 * rule.interval)
+        case .monthly: day.adding(months: rule.interval)
+        case .yearly: day.adding(months: 12 * rule.interval)
+        }
+    }
+
     // MARK: - Weekly
 
     private static func nextWeekly(after day: LocalDay, rule: RecurrenceRule, firstWeekday: Int) -> LocalDay {

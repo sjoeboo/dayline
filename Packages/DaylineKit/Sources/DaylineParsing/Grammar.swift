@@ -376,8 +376,34 @@ struct Grammar {
 
     // MARK: - Recurrence
 
+    /// A repeat phrase, then optionally "until <date>" or "(for) N times". `every!` (no space) repeats after
+    /// completion instead of by schedule.
     func matchRecurrence(at index: Int) -> (RecurrenceRule, Int)? {
+        guard var (rule, end) = matchBaseRecurrence(at: index) else { return nil }
+        if word(end) == "until", let (day, _, after) = matchDate(at: end + 1), day > today {
+            rule.end = .until(day)
+            end = after
+        } else {
+            var cursor = end
+            if word(cursor) == "for" { cursor += 1 }
+            if let count = Vocabulary.cardinal(word(cursor)), count >= 1, ["times", "time"].contains(word(cursor + 1)) {
+                rule.end = .count(count)
+                end = cursor + 2
+            }
+        }
+        return (rule, end)
+    }
+
+    private func matchBaseRecurrence(at index: Int) -> (RecurrenceRule, Int)? {
         guard let first = word(index) else { return nil }
+        // "every!": the "!" is lexed as its own word, touching "every".
+        if ["every", "each"].contains(first), word(index + 1) == "!",
+            words[index].range.upperBound == words[index + 1].range.lowerBound,
+            var (rule, end) = matchEvery(at: index + 2)
+        {
+            rule.mode = .fromCompletion
+            return (rule, end)
+        }
         switch first {
         case "daily": return (.daily, index + 1)
         case "weekly": return weeklySuffix(RecurrenceRule(frequency: .weekly), at: index + 1)

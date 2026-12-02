@@ -25,6 +25,21 @@ struct ParseCase: Sendable, CustomTestStringConvertible {
 private let mwf: Set<Weekday> = [.monday, .wednesday, .friday]
 
 struct QuickAddParserTests {
+    static func rule(
+        _ frequency: RecurrenceRule.Frequency, every interval: Int, weekdays: Set<Weekday>? = nil,
+        mode: RecurrenceRule.Mode
+    ) -> RecurrenceRule {
+        var rule = RecurrenceRule(frequency: frequency, interval: interval, weekdays: weekdays)
+        rule.mode = mode
+        return rule
+    }
+
+    static func ended(_ rule: RecurrenceRule, _ end: RecurrenceRule.End) -> RecurrenceRule {
+        var rule = rule
+        rule.end = end
+        return rule
+    }
+
     static let specExamples: [ParseCase] = [
         ParseCase(input: "make coffee 6am tomorrow", title: "make coffee", due: "2026-12-02", time: "06:00"),
         ParseCase(
@@ -39,6 +54,21 @@ struct QuickAddParserTests {
         ParseCase(
             input: "water plants every other week", title: "water plants", due: "2026-12-01",
             rule: .weekly(on: [.tuesday], every: 2)),
+        // Repeat after completion, and end conditions (D35).
+        ParseCase(
+            input: "water ferns every! 3 days", title: "water ferns", due: "2026-12-01",
+            rule: Self.rule(.daily, every: 3, mode: .fromCompletion)),
+        ParseCase(
+            input: "haircut every! 6 weeks", title: "haircut", due: "2026-12-01",
+            rule: Self.rule(.weekly, every: 6, weekdays: [.tuesday], mode: .fromCompletion)),
+        ParseCase(
+            input: "standup every weekday until dec 31", title: "standup", due: "2026-12-01",
+            rule: Self.ended(.everyWeekday, .until(LocalDay(year: 2026, month: 12, day: 31)!))),
+        ParseCase(
+            input: "antibiotics every day for 10 times", title: "antibiotics", due: "2026-12-01",
+            rule: Self.ended(.daily, .count(10))),
+        ParseCase(
+            input: "stretch daily 5 times", title: "stretch", due: "2026-12-01", rule: Self.ended(.daily, .count(5))),
         ParseCase(input: "call mom next sunday", title: "call mom", due: "2026-12-06"),
         ParseCase(input: "renew passport in 3 weeks", title: "renew passport", due: "2026-12-22"),
         ParseCase(

@@ -36,11 +36,17 @@ struct RepeatEditor: View {
                 customControls(rule)
             }
 
+            if let rule = draft.recurrence {
+                modeAndEnd(rule)
+            }
+
             if draft.recurrence != nil {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(ScheduleText.repeatSummary(draft, calendar: calendar))
                         .font(.callout.weight(.medium))
-                    if let next = ScheduleText.upcoming(
+                    if draft.recurrence?.mode == .fromCompletion {
+                        Text("Counts from the day you complete it.").font(.caption).foregroundStyle(.secondary)
+                    } else if let next = ScheduleText.upcoming(
                         draft.upcomingOccurrences(calendar: calendar), calendar: calendar)
                     {
                         Text(next).font(.caption).foregroundStyle(.secondary)
@@ -53,6 +59,81 @@ struct RepeatEditor: View {
     }
 
     private var anchor: LocalDay { draft.dueDay ?? today }
+
+    // MARK: - Repeat from / ends (D35)
+
+    private enum EndKind: Hashable { case never, onDate, afterCount }
+
+    @ViewBuilder
+    private func modeAndEnd(_ rule: RecurrenceRule) -> some View {
+        Picker("Repeat From", selection: modeBinding) {
+            Text("Schedule").tag(RecurrenceRule.Mode.fromSchedule)
+            Text("Completion").tag(RecurrenceRule.Mode.fromCompletion)
+        }
+        .pickerStyle(.segmented)
+        Picker("Ends", selection: endKind) {
+            Text("Never").tag(EndKind.never)
+            Text("On Date").tag(EndKind.onDate)
+            Text("After").tag(EndKind.afterCount)
+        }
+        switch rule.end {
+        case .never:
+            EmptyView()
+        case .until:
+            DatePicker(
+                "End Date", selection: untilDate, in: (anchor.startDate(in: calendar))..., displayedComponents: .date)
+        case .count(let left):
+            Stepper(left == 1 ? "1 time" : "\(left) times", value: countBinding, in: 1...999)
+        }
+    }
+
+    private func update(_ change: (inout RecurrenceRule) -> Void) {
+        guard var rule = draft.recurrence else { return }
+        change(&rule)
+        draft.setRecurrence(rule, today: today, calendar: calendar)
+    }
+
+    private var modeBinding: Binding<RecurrenceRule.Mode> {
+        Binding(get: { draft.recurrence?.mode ?? .fromSchedule }, set: { mode in update { $0.mode = mode } })
+    }
+
+    private var endKind: Binding<EndKind> {
+        Binding(
+            get: {
+                switch draft.recurrence?.end ?? .never {
+                case .never: .never
+                case .until: .onDate
+                case .count: .afterCount
+                }
+            },
+            set: { kind in
+                update { rule in
+                    switch kind {
+                    case .never: rule.end = .never
+                    case .onDate: rule.end = .until(anchor.adding(months: 1))
+                    case .afterCount: rule.end = .count(10)
+                    }
+                }
+            })
+    }
+
+    private var untilDate: Binding<Date> {
+        Binding(
+            get: {
+                if case .until(let day) = draft.recurrence?.end { return day.startDate(in: calendar) }
+                return anchor.startDate(in: calendar)
+            },
+            set: { date in update { $0.end = .until(LocalDay(date, calendar: calendar)) } })
+    }
+
+    private var countBinding: Binding<Int> {
+        Binding(
+            get: {
+                if case .count(let left) = draft.recurrence?.end { return left }
+                return 1
+            },
+            set: { left in update { $0.end = .count(left) } })
+    }
 
     private var choice: Binding<Choice> {
         Binding(

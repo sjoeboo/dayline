@@ -6,6 +6,9 @@ follow [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Repeats can count from completion ("water ferns every! 3 days") and end on a date ("until dec 31") or after a
+  number of times ("5 times"); the repeat editor has Repeat From and Ends rows. TickTick imports keep their
+  end dates and counts.
 - Agenda **Unscheduled** tray: undated tasks as chips to drag onto a time slot, the all-day row, a month day, a
   Timeline gap or Anytime. While it's open, hold a dragged task at either edge to change weeks.
 - Timeline drag: long-press a task's node and drag to move it, or start on the grip at its bottom to change its

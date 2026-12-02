@@ -32,8 +32,12 @@ public enum RecurrencePreset: String, CaseIterable, Sendable {
     }
 
     /// The preset that produces exactly `rule` for `dueDay`, or `.custom`.
+    /// The preset with this pattern. Mode and end don't count: "weekly, after completion, 5 times" is still Weekly.
     public static func matching(_ rule: RecurrenceRule, dueDay: LocalDay) -> RecurrencePreset {
-        allCases.first { $0.rule(for: dueDay) == rule } ?? .custom
+        var pattern = rule
+        pattern.mode = .fromSchedule
+        pattern.end = .never
+        return allCases.first { $0.rule(for: dueDay) == pattern } ?? .custom
     }
 
     /// Which occurrence of its weekday `day` is in its month: 1…4, or -1 for a 5th.

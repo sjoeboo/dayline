@@ -10,7 +10,8 @@ public protocol RecurrenceAdvancing {
     func advance(_ task: TodoTask, completedAt: Date) -> Bool
 }
 
-/// The v1 advancer: next occurrence by schedule (`every`), skipping forward past an overdue backlog.
+/// The advancer: next occurrence by schedule (`every`, skipping an overdue backlog) or after completion (`every!`),
+/// until an end date or count (`RecurrenceEngine.step`).
 ///
 /// Keeps the due time and duration. Un-checks subtasks when `resetSubtasksOnRepeat` (a setting, default on).
 public struct ScheduleRecurrenceAdvancer: RecurrenceAdvancing {
@@ -30,8 +31,14 @@ public struct ScheduleRecurrenceAdvancer: RecurrenceAdvancing {
         // Unreadable rule data completes the task rather than guessing at a schedule.
         guard let rule = task.recurrenceRule else { return false }
         let today = LogicalDay.today(now: completedAt, calendar: calendar, dayEndsAtHour: dayEndsAtHour)
-        task.dueLocalDay = RecurrenceEngine.advance(
-            dueDay: task.dueLocalDay, rule: rule, today: today, calendar: calendar)
+        switch RecurrenceEngine.step(dueDay: task.dueLocalDay, rule: rule, today: today, calendar: calendar) {
+        case .ended:
+            // Last occurrence (end date or count reached): an ordinary completion.
+            return false
+        case .next(let day, let nextRule):
+            task.dueLocalDay = day
+            if nextRule != rule { task.recurrenceRule = nextRule }
+        }
         task.isCompleted = false
         task.completedAt = nil
         if resetSubtasksOnRepeat {

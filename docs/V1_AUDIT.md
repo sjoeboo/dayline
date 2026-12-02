@@ -30,7 +30,7 @@ during the audit (marked *fixed*). Follow-ups are prompt stubs in [ROADMAP.md](R
 ## 5.5 Recurrence
 - ✅ Presets and custom rules; next-occurrence on complete, skip-forward when overdue, subtask reset setting.
 - ✅ Month-end and Feb 29 clamping; human-readable summaries.
-- ⚠️ `mode: fromCompletion` and end conditions are stored but not honoured — M2 by design (D9). Roadmap 20.
+- ✅ Repeat from completion and end conditions (D35) — *done after v1*.
 
 ## 5.6 Rollover
 - ✅ Logical day, prompt on launch/activation/day change/sync import, per-row choices, settings.

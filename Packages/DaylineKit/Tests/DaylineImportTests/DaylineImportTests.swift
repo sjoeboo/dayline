@@ -138,7 +138,7 @@ func todoistPriorityRunsP1High(value: String, expected: Int) {
 
     let rent = try task(plan, "Pay rent")
     #expect(rent.recurrence?.monthly == .dayOfMonth(1))
-    #expect(rent.notes.contains("ends after 12 times"))
+    #expect(rent.recurrence?.end == .count(12))
 
     let odd = try task(plan, "Odd repeat")
     #expect(odd.recurrence == nil)
@@ -154,7 +154,6 @@ func todoistPriorityRunsP1High(value: String, expected: Int) {
 
     let messages = plan.warnings.map(\.message).joined(separator: "\n")
     #expect(messages.contains("can't be represented"))
-    #expect(messages.contains("end date or count"))
     #expect(messages.contains("keep only the name"))
 }
 

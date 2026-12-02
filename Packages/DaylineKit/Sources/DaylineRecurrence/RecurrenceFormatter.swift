@@ -7,6 +7,30 @@ import Foundation
 public enum RecurrenceFormatter {
     /// - Parameter anchor: Fills parts the rule leaves to the due day (see `RecurrenceRule.resolved`).
     public static func summary(for rule: RecurrenceRule, anchor: LocalDay? = nil, calendar: Calendar) -> String {
+        var text =
+            rule.mode == .fromCompletion ? afterCompletionSummary(rule) : base(rule, anchor: anchor, calendar: calendar)
+        switch rule.end {
+        case .never: break
+        case .until(let day): text += ", until \(monthNames[day.month - 1]) \(day.day), \(day.year)"
+        case .count(let n): text += n == 1 ? ", 1 more time" : ", \(n) more times"
+        }
+        return text
+    }
+
+    /// "Every 3 days after completion", "Every week after completion".
+    private static func afterCompletionSummary(_ rule: RecurrenceRule) -> String {
+        let n = rule.interval
+        let unit: String
+        switch rule.frequency {
+        case .daily: unit = n == 1 ? "day" : "\(n) days"
+        case .weekly: unit = n == 1 ? "week" : "\(n) weeks"
+        case .monthly: unit = n == 1 ? "month" : "\(n) months"
+        case .yearly: unit = n == 1 ? "year" : "\(n) years"
+        }
+        return "Every \(unit) after completion"
+    }
+
+    private static func base(_ rule: RecurrenceRule, anchor: LocalDay?, calendar: Calendar) -> String {
         let rule = anchor.map(rule.resolved(anchor:)) ?? rule
         let n = rule.interval
         switch rule.frequency {

@@ -73,7 +73,7 @@ informational.
 ```json
 { "version": 1, "frequency": "monthly", "interval": 2,
   "monthly": { "ordinalWeekday": { "ordinal": -1, "weekday": "fri" } },
-  "mode": "fromSchedule", "end": "never" }
+  "mode": "fromSchedule", "end": { "kind": "never" } }
 ```
 
 - `frequency`: `daily`, `weekly`, `monthly`, `yearly`; `interval` ≥ 1.
@@ -81,7 +81,9 @@ informational.
 - `monthly`: `{ "dayOfMonth": 31 }` (clamps to the month's last day) or
   `{ "ordinalWeekday": { "ordinal": 1…4 or -1, "weekday": "fri" } }`.
 - `yearly`: `{ "month": 3, "day": 14 }`.
-- `mode` and `end` are reserved: only `fromSchedule` and `never` are honoured today.
+- `mode`: `fromSchedule` (by the calendar) or `fromCompletion` (one interval after the day it's completed).
+- `end`: `{ "kind": "never" }`, `{ "kind": "until", "until": "yyyy-MM-dd" }` or `{ "kind": "count", "count": n }`
+  (occurrences left, counting down as each is completed).
 
 **Dismissed event:** `id`, `eventExternalID` (EventKit's external identifier), `occurrenceDay` (`yyyy-MM-dd`),
 `dismissedAt`. Calendar events themselves are never exported; they live in the calendar.
@@ -129,7 +131,7 @@ TickTick" folder; TickTick's Inbox goes to Dayline's Inbox.
 | `Status` 1 or 2 | Completed (`Completed Time` kept). |
 | `Due Date`, `Start Date`, `Timezone`, `Is All Day` | Floating due day in that time zone; time unless all day. A start–end block on one day becomes start time + duration. |
 | `Reminder` (`TRIGGER:-PT15M`, …) | Reminder offsets before the due time; others dropped with a warning. |
-| `Repeat` (RRULE) | Mapped when Dayline can repeat that way (daily/weekly/monthly/yearly, intervals, weekdays, day of month incl. last day, nth weekday, yearly date). `COUNT`/`UNTIL` are noted and ignored. Anything else is kept in the notes. |
+| `Repeat` (RRULE) | Mapped when Dayline can repeat that way (daily/weekly/monthly/yearly, intervals, weekdays, day of month incl. last day, nth weekday, yearly date). `COUNT`/`UNTIL` become the rule's end. Anything else is kept in the notes. |
 | `Created Time` | Created date. |
 | `Order` | Sort order. |
 | Dropped | `Kind` = NOTE becomes an ordinary task; `Column Name`, `Column Order`, `View Mode`, `Is Floating`. |

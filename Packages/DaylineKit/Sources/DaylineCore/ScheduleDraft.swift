@@ -57,7 +57,11 @@ public struct ScheduleDraft: Equatable, Sendable {
     public mutating func setDay(_ day: LocalDay?) {
         if let day, let rule = recurrence, let old = dueDay, old != day {
             let preset = RecurrencePreset.matching(rule, dueDay: old)
-            if let rebuilt = preset.rule(for: day) { recurrence = rebuilt }
+            if var rebuilt = preset.rule(for: day) {
+                rebuilt.mode = rule.mode
+                rebuilt.end = rule.end
+                recurrence = rebuilt
+            }
         }
         dueDay = day
         normalize()
@@ -90,7 +94,12 @@ public struct ScheduleDraft: Equatable, Sendable {
 
     /// Applies a repeat preset anchored on the current day (or `today`).
     public mutating func applyPreset(_ preset: RecurrencePreset, today: LocalDay, calendar: Calendar) {
-        guard let rule = preset.rule(for: dueDay ?? today) else { return }
+        guard var rule = preset.rule(for: dueDay ?? today) else { return }
+        // Switching pattern keeps "repeat from" and the end.
+        if let current = recurrence {
+            rule.mode = current.mode
+            rule.end = current.end
+        }
         setRecurrence(rule, today: today, calendar: calendar)
     }
 
@@ -113,9 +122,18 @@ public struct ScheduleDraft: Equatable, Sendable {
     }
 
     /// The next `count` occurrences after the due day, for the "Next: …" preview.
+    /// The next few dates of the series, honouring its end. Empty for repeats that count from completion (their dates
+    /// depend on when each one is done).
     public func upcomingOccurrences(count: Int = 3, calendar: Calendar) -> [LocalDay] {
-        guard let rule = recurrence, let day = dueDay else { return [] }
-        return RecurrenceEngine.occurrences(after: day, rule: rule, count: count, calendar: calendar)
+        guard let rule = recurrence, let day = dueDay, rule.mode == .fromSchedule else { return [] }
+        var dates = RecurrenceEngine.occurrences(after: day, rule: rule, count: count, calendar: calendar)
+        switch rule.end {
+        case .never: break
+        case .until(let last): dates = dates.filter { $0 <= last }
+        // `n` left includes the current one, so `n - 1` after it.
+        case .count(let left): dates = Array(dates.prefix(max(left - 1, 0)))
+        }
+        return dates
     }
 
     // MARK: - Typed schedules

@@ -26,13 +26,12 @@ public struct RecurrenceRule: Hashable, Sendable {
         }
     }
 
-    /// Which date the next occurrence counts from. Only `.fromSchedule` is implemented (D9);
-    /// `.fromCompletion` is reserved for M2 and is treated as `.fromSchedule`.
+    /// Which date the next occurrence counts from: the calendar (`every`) or the completion day (`every!`, D35).
     public enum Mode: String, Hashable, Sendable {
         case fromSchedule, fromCompletion
     }
 
-    /// When the series stops. Only `.never` is implemented; the others are reserved for M2 and are ignored.
+    /// When the series stops (D35). `.count(n)` is occurrences left, this one included; it counts down on completion.
     public enum End: Hashable, Sendable {
         case never
         case until(LocalDay)

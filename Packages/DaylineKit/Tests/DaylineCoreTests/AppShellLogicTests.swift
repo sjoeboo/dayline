@@ -229,3 +229,43 @@ struct NameIconTests {
         #expect(NameIcon.lastEmoji(in: "") == nil)
     }
 }
+
+struct ScheduleDraftEndTests {
+    let calendar: Calendar = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        return calendar
+    }()
+    let dec1 = LocalDay("2026-12-01")!
+
+    func draft(_ rule: RecurrenceRule) -> ScheduleDraft {
+        ScheduleDraft(dueDay: dec1, recurrence: rule)
+    }
+
+    @Test func upcomingHonoursEnds() {
+        var until = RecurrenceRule.daily
+        until.end = .until(LocalDay("2026-12-03")!)
+        #expect(draft(until).upcomingOccurrences(calendar: calendar).map(\.string) == ["2026-12-02", "2026-12-03"])
+        var count = RecurrenceRule.daily
+        count.end = .count(2)
+        #expect(draft(count).upcomingOccurrences(calendar: calendar).map(\.string) == ["2026-12-02"])
+        var completion = RecurrenceRule.daily
+        completion.mode = .fromCompletion
+        #expect(draft(completion).upcomingOccurrences(calendar: calendar).isEmpty)
+    }
+
+    @Test func presetsAndDayChangesKeepModeAndEnd() {
+        var rule = RecurrenceRule.weekly(on: [.tuesday])
+        rule.mode = .fromCompletion
+        rule.end = .count(5)
+        var schedule = draft(rule)
+        #expect(schedule.preset(today: dec1) == .weekly)
+        schedule.setDay(LocalDay("2026-12-03")!)
+        #expect(schedule.recurrence?.weekdays == [.thursday])
+        #expect(schedule.recurrence?.mode == .fromCompletion)
+        #expect(schedule.recurrence?.end == .count(5))
+        schedule.applyPreset(.daily, today: dec1, calendar: calendar)
+        #expect(schedule.recurrence?.frequency == .daily)
+        #expect(schedule.recurrence?.end == .count(5))
+    }
+}

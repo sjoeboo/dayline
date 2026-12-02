@@ -10,7 +10,8 @@ import Foundation
 /// - "Folder / List" becomes a list in the import folder; TickTick's Inbox goes to Dayline's Inbox.
 /// - Priority 0/1/3/5 (sometimes "p"-prefixed) → none/low/medium/high. Status 1 or 2 = completed.
 /// - Checklist content ("▫ item" / "▪ done") becomes subtasks; tasks with a parentId become subtasks of their parent.
-/// - Repeat (RRULE) maps where Dayline can represent it; otherwise it's kept as a line in the notes.
+/// - Repeat (RRULE) maps where Dayline can represent it, end dates and counts included; otherwise it's kept as a
+///   line in the notes.
 /// - Reminders before the due time become reminder offsets; others are dropped with a warning.
 /// - Dropped: Column Name/Order, View Mode, Is Floating, start-date-only ranges beyond a duration.
 public struct TickTickImporter: Importer {
@@ -35,7 +36,6 @@ public struct TickTickImporter: Importer {
         var children: [(row: CSV.Row, parentID: String)] = []
         var unmappedRepeats = 0
         var droppedReminders = 0
-        var endsIgnored = 0
         var unreadDates = 0
         var notes = 0
 
@@ -128,12 +128,8 @@ public struct TickTickImporter: Importer {
                 let repeatText = header.value("Repeat", in: row)
                 if !repeatText.isEmpty {
                     if let mapping = RRuleMapper.map(repeatText) {
+                        // End dates and counts carry over (D35).
                         task.recurrence = mapping.rule.resolved(anchor: day)
-                        if !mapping.notes.isEmpty {
-                            endsIgnored += 1
-                            task.notes = TodoistImporter.join(
-                                task.notes, "Repeat \(mapping.notes.joined(separator: ", ")) in TickTick.")
-                        }
                     } else {
                         unmappedRepeats += 1
                         task.notes = TodoistImporter.join(task.notes, "TickTick repeat: \(repeatText)")
@@ -181,9 +177,6 @@ public struct TickTickImporter: Importer {
         if unmappedRepeats > 0 {
             builder.warn(
                 "\(unmappedRepeats) repeat rule(s) can't be represented in Dayline; they're kept in the task's notes.")
-        }
-        if endsIgnored > 0 {
-            builder.warn("\(endsIgnored) repeat(s) had an end date or count; Dayline repeats them until you stop.")
         }
         if droppedReminders > 0 {
             builder.warn("\(droppedReminders) task(s) had reminders Dayline can't express (e.g. on all-day tasks).")
