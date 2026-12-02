@@ -49,6 +49,15 @@ public enum WidgetFilter: Hashable, Sendable {
 }
 
 public enum WidgetData {
+    /// Fits `items` into `lines` rows: all of them when they fit, otherwise one row fewer and a "+N more" count in
+    /// the freed row, so the widget never shows a cut-off list without saying so.
+    public static func fit<Item>(_ items: [Item], lines: Int) -> (shown: [Item], more: Int) {
+        guard lines > 0 else { return ([], items.count) }
+        guard items.count > lines else { return (items, 0) }
+        let shown = Array(items.prefix(lines - 1))
+        return (shown, items.count - shown.count)
+    }
+
     /// Overdue (oldest first) and due today (all-day first, then by time, then priority).
     public static func today(_ tasks: [WidgetTask], today: LocalDay) -> (overdue: [WidgetTask], today: [WidgetTask]) {
         let ordered = tasks.sorted(by: order)

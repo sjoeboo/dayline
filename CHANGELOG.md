@@ -6,6 +6,11 @@ follow [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Undo after checking a task off: a "Completed … Undo" bar appears for a few seconds. A repeating task goes back to
+  the occurrence you checked, with its subtasks as they were.
+- Widgets: tap a task to open it, tap **+** to add one, and see "+3 more" when a list doesn't fit. Checking a task
+  off in a widget shows the tick straight away. The small Today widget shows a big count, how many are late, and the
+  next two tasks.
 - Each view remembers its sort, on every device. Today, Upcoming and All now open sorted by date; the Inbox and
   lists keep your manual order.
 - A user guide in the README, with screenshots of iPhone and iPad in light and dark.
@@ -43,6 +48,9 @@ follow [Semantic Versioning](https://semver.org/).
   "Complete a task in Dayline". "Add a task in Dayline" (voice) also answers to "Remind me in Dayline".
 
 ### Changed
+- Task rows are calmer: under a "Today" or day heading a task shows just its time, the list colour is the bar at the
+  row's edge (no extra dot), priority shows as `!`–`!!!` as well as colour, and rows are a little tighter on iPhone.
+- The Lock Screen Today widget shows each task's time.
 - The "+" / ⌘N sheet adds one task: **Add** (or Return) saves it and closes; **Cancel** discards. While there's
   typed text, swiping the sheet down doesn't throw it away. The "New Task" row at the end of each list still adds
   one after another.
