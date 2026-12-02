@@ -50,6 +50,10 @@ follow [Semantic Versioning](https://semver.org/).
   "Complete a task in Dayline". "Add a task in Dayline" (voice) also answers to "Remind me in Dayline".
 
 ### Changed
+- iPhone: the smart lists are now a grid of coloured tiles with counts (and how many are late on Today), so your
+  folders and lists start on the first screen.
+- A collapsed folder shows how many open tasks its lists hold.
+- Task details: the title isn't repeated in the bar above it, and tags sit in one row with the field to add more.
 - iPhone: a full swipe left on a task now moves it to tomorrow. Delete is still in the swipe, one tap away.
 - Task rows are calmer: under a "Today" or day heading a task shows just its time, the list colour is the bar at the
   row's edge (no extra dot), priority shows as `!`–`!!!` as well as colour, and rows are a little tighter on iPhone.

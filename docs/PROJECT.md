@@ -145,7 +145,7 @@ Notes:
 ## 5. Features (v1)
 
 ### 5.1 Navigation
-- **Sidebar (macOS) / root list (iOS):** Smart lists (Inbox, Today, Upcoming, All, Completed), then Folders (collapsible) → Lists, then Tags.
+- **Sidebar (macOS) / root list (iOS):** Smart lists (Inbox, Today, Upcoming, All, Completed), then Folders (collapsible) → Lists, then Tags. On iPhone (compact width) the smart lists and Agenda are a two-column grid of coloured tiles with counts for Inbox, Today and Upcoming (Today also shows how many are late; All isn't counted, since that loads every task). A collapsed folder shows the total of its lists' counts.
 - **Today:** tasks due on the logical today plus overdue (overdue section on top).
 - **Upcoming:** next 14 days grouped by day.
 - Every task list supports sorting by manual order, due date or priority, and filtering by tag (View Options, D33).
@@ -156,7 +156,7 @@ Notes:
 - Swipe (iOS) / context menu (both): complete, schedule (Today/Tomorrow/Next week/Pick…), priority, move, delete. On iOS the leading swipe completes; the trailing swipe is Tomorrow (the full-swipe action), Schedule…, Delete, so a long swipe defers rather than deletes.
 - Fewer taps: tapping a row's date opens the schedule picker for that task; the Overdue section header has a Reschedule menu (Today/Tomorrow/Next Week/Pick a Date…) for all overdue tasks at once.
 - Completing a parent task does **not** auto-complete subtasks unless all done; completing all subtasks does not auto-complete the parent.
-- Detail: title, then Date with one-tap chips (Today/Tomorrow/Next Week/None; the matching one is filled), Markdown notes (edit ↔ rendered preview), list picker, tags (token field, create inline), priority, date/time/duration, repeat, reminders, subtasks (reorderable, Return adds next).
+- Detail (no repeated title in the iPhone navigation bar; tags are one row of chips with the add field): title, then Date with one-tap chips (Today/Tomorrow/Next Week/None; the matching one is filled), Markdown notes (edit ↔ rendered preview), list picker, tags (token field, create inline), priority, date/time/duration, repeat, reminders, subtasks (reorderable, Return adds next).
 
 ### 5.3 Date/time picker (clean & simple)
 - "Type a date…" field at the top (quick-add grammar, schedule part only, live preview; Return applies).
