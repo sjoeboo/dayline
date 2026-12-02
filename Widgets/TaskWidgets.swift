@@ -18,13 +18,33 @@ struct TaskWidgetEntry: TimelineEntry {
     let accent: String
     let showsListColor: Bool
 
+    /// Sample tasks for the widget gallery and redacted placeholders: an overdue one, times, priorities, list
+    /// colours, and more than a medium widget holds, so the gallery shows what the widget does.
     static func placeholder(_ date: Date) -> TaskWidgetEntry {
         let today = LocalDay(date, calendar: .current)
-        let sample = ["Call the dentist", "Groceries", "Review pull request"].enumerated().map { index, title in
-            WidgetTask(id: UUID(), title: title, dueDay: today, dueMinute: index == 1 ? 17 * 60 + 30 : nil)
+        func task(
+            _ title: String, _ day: LocalDay, _ minute: Int? = nil, _ priority: Priority = .none,
+            _ color: DaylinePalette? = nil
+        ) -> WidgetTask {
+            WidgetTask(
+                id: UUID(), title: title, dueDay: day, dueMinute: minute, priority: priority, listColorHex: color?.key)
         }
+        let overdue = [task("Renew passport", today.adding(days: -1), nil, .high, .red)]
+        let dueToday = [
+            task("Gym", today, 7 * 60, .none, .green),
+            task("Call the dentist", today, nil, .medium),
+            task("Write the release notes", today, 10 * 60, .none, .purple),
+            task("Groceries", today, 17 * 60 + 30, .none, .green),
+            task("Water the plants", today),
+            task("Book flights", today, nil, .low, .blue),
+        ]
+        let upcoming: [(day: LocalDay, tasks: [WidgetTask])] = [
+            (today, Array(dueToday.prefix(3))),
+            (today.adding(days: 1), [task("Pay rent", today.adding(days: 1), nil, .high, .red)]),
+            (today.adding(days: 3), [task("Team offsite", today.adding(days: 3), 9 * 60, .none, .purple)]),
+        ]
         return TaskWidgetEntry(
-            date: date, today: today, overdue: [], dueToday: sample, upcoming: [(today, sample)], filterName: nil,
+            date: date, today: today, overdue: overdue, dueToday: dueToday, upcoming: upcoming, filterName: nil,
             accent: "", showsListColor: true)
     }
 }
@@ -90,6 +110,7 @@ struct TodayWidget: Widget {
 struct TodayWidgetView: View {
     let entry: TaskWidgetEntry
     @Environment(\.widgetFamily) private var family
+    @Environment(\.calendar) private var calendar
 
     private var all: [WidgetTask] { entry.overdue + entry.dueToday }
 
@@ -97,64 +118,61 @@ struct TodayWidgetView: View {
         Group {
             switch family {
             case .systemSmall: small
-            case .systemLarge: large
+            case .systemLarge: list(lines: 10)
             #if os(iOS)
                 case .accessoryCircular: circular
                 case .accessoryRectangular: rectangular
                 case .accessoryInline: inline
             #endif
-            default: medium
+            default: list(lines: 5)
             }
         }
         .tint(Color(dayline: entry.accent) ?? .accentColor)
     }
 
-    private var header: some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text(entry.filterName ?? String(localized: "Today")).font(.headline)
-            Spacer()
-            Text("\(all.count)").font(.headline.monospacedDigit()).foregroundStyle(.tint)
-        }
-    }
+    private var title: String { entry.filterName ?? String(localized: "Today") }
 
+    /// A big count to read from across the room, the overdue count if any, and the next two tasks to check off.
     private var small: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            header
-            ForEach(all.prefix(3)) { task in
-                Text(task.title).font(.caption).lineLimit(1)
-                    .foregroundStyle(entry.overdue.contains(task) ? .red : .primary)
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(title).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                Spacer(minLength: 4)
+                if !entry.overdue.isEmpty {
+                    Text("\(entry.overdue.count) late").font(.caption2.weight(.semibold)).foregroundStyle(.red)
+                }
             }
+            Text("\(all.count)")
+                .font(.system(size: 38, weight: .bold, design: .rounded).monospacedDigit())
+                .foregroundStyle(.tint)
+                .widgetAccentable()
+                .contentTransition(.numericText())
             Spacer(minLength: 0)
-            if all.isEmpty { Text("All clear").font(.caption).foregroundStyle(.secondary) }
+            if all.isEmpty {
+                Label("All clear", systemImage: "sun.max").font(.caption).foregroundStyle(.secondary)
+            }
+            ForEach(all.prefix(2)) { task in
+                WidgetTaskRow(task: task, entry: entry, isOverdue: false, showsDetail: false)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private var medium: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            header
+    /// Medium and large: overdue then today, fitted to `lines` rows with a "+N more" row when they don't all fit.
+    private func list(lines: Int) -> some View {
+        let fitted = WidgetData.fit(all, lines: lines)
+        let overdue = fitted.shown.filter { entry.overdue.contains($0) }
+        let dueToday = fitted.shown.filter { !entry.overdue.contains($0) }
+        // Section labels only on the large size, and only when both kinds are showing.
+        let labelled = family == .systemLarge && !overdue.isEmpty
+        return VStack(alignment: .leading, spacing: 4) {
+            WidgetHeader(title: title, count: all.count)
             if all.isEmpty { EmptyDay() }
-            ForEach(all.prefix(5)) { task in
-                WidgetTaskRow(task: task, entry: entry, isOverdue: entry.overdue.contains(task))
-            }
-            Spacer(minLength: 0)
-        }
-    }
-
-    private var large: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            header
-            if all.isEmpty { EmptyDay() }
-            if !entry.overdue.isEmpty {
-                Text("Overdue").font(.caption.weight(.semibold)).foregroundStyle(.red)
-                ForEach(entry.overdue.prefix(4)) { WidgetTaskRow(task: $0, entry: entry, isOverdue: true) }
-                if !entry.dueToday.isEmpty {
-                    Text("Today").font(.caption.weight(.semibold)).foregroundStyle(.secondary).padding(.top, 2)
-                }
-            }
-            ForEach(entry.dueToday.prefix(entry.overdue.isEmpty ? 10 : 6)) {
-                WidgetTaskRow(task: $0, entry: entry, isOverdue: false)
-            }
+            if labelled { SectionLabel(text: String(localized: "Overdue"), color: .red) }
+            ForEach(overdue) { WidgetTaskRow(task: $0, entry: entry, isOverdue: true) }
+            if labelled, !dueToday.isEmpty { SectionLabel(text: String(localized: "Today"), color: .secondary) }
+            ForEach(dueToday) { WidgetTaskRow(task: $0, entry: entry, isOverdue: false) }
+            MoreRow(count: fitted.more)
             Spacer(minLength: 0)
         }
     }
@@ -174,7 +192,14 @@ struct TodayWidgetView: View {
         private var rectangular: some View {
             VStack(alignment: .leading, spacing: 1) {
                 Text("Today · \(all.count)").font(.headline).widgetAccentable()
-                ForEach(all.prefix(2)) { Text($0.title).lineLimit(1) }
+                ForEach(all.prefix(2)) { task in
+                    // The time first: on the Lock Screen "when" is the question.
+                    if let time = WidgetTaskRow.timeText(task, calendar: calendar) {
+                        Text("\(Text(time).monospacedDigit()) \(task.title)").lineLimit(1)
+                    } else {
+                        Text(task.title).lineLimit(1)
+                    }
+                }
                 if all.isEmpty { Text("All clear") }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -208,23 +233,28 @@ struct UpcomingWidgetView: View {
     @Environment(\.calendar) private var calendar
 
     var body: some View {
-        let limit = family == .systemLarge ? 11 : 4
+        let lines = family == .systemLarge ? 11 : 5
+        let total = entry.upcoming.reduce(0) { $0 + $1.tasks.count }
+        let all = Self.rows(entry.upcoming, limit: lines)
+        // When tasks are left out, give up one row for the "+N more" line.
+        let rows = Self.taskCount(all) < total ? Self.rows(entry.upcoming, limit: lines - 1) : all
         VStack(alignment: .leading, spacing: 3) {
-            Text(entry.filterName ?? String(localized: "Upcoming")).font(.headline)
+            WidgetHeader(title: entry.filterName ?? String(localized: "Upcoming"), count: nil)
             if entry.upcoming.isEmpty {
                 Text("Nothing in the next 7 days").font(.caption).foregroundStyle(.secondary)
             }
-            ForEach(Self.rows(entry.upcoming, limit: limit), id: \.id) { row in
+            ForEach(rows, id: \.id) { row in
                 switch row {
                 case .day(let day):
                     Text(DueText.day(day, today: entry.today, calendar: calendar))
                         .font(.caption.weight(.semibold))
-                        .foregroundStyle(day == entry.today ? Color.accentColor : .secondary)
+                        .foregroundStyle(day == entry.today ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
                         .padding(.top, 2)
                 case .task(let task):
                     WidgetTaskRow(task: task, entry: entry, isOverdue: false)
                 }
             }
+            MoreRow(count: total - Self.taskCount(rows))
             Spacer(minLength: 0)
         }
         .tint(Color(dayline: entry.accent) ?? .accentColor)
@@ -242,6 +272,10 @@ struct UpcomingWidgetView: View {
         }
     }
 
+    static func taskCount(_ rows: [Row]) -> Int {
+        rows.count { if case .task = $0 { true } else { false } }
+    }
+
     /// Day headers and tasks, cut at `limit` lines without leaving a header with nothing under it.
     static func rows(_ groups: [(day: LocalDay, tasks: [WidgetTask])], limit: Int) -> [Row] {
         var rows: [Row] = []
@@ -256,32 +290,104 @@ struct UpcomingWidgetView: View {
 
 // MARK: - Shared pieces
 
+/// Title, count and a "+" that opens Quick Add. Tapping elsewhere opens the app (the widget's URL).
+struct WidgetHeader: View {
+    let title: String
+    let count: Int?
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Text(title).font(.headline).widgetAccentable()
+            if let count {
+                Text("\(count)").font(.headline.monospacedDigit()).foregroundStyle(.tint).widgetAccentable()
+            }
+            Spacer(minLength: 4)
+            Link(destination: DeepLink.newTask.url) {
+                Image(systemName: "plus.circle.fill")
+                    .font(.title3)
+                    .foregroundStyle(.tint)
+                    .widgetAccentable()
+            }
+            .accessibilityLabel("New Task")
+        }
+    }
+}
+
+/// A row: the checkbox completes in place; the rest opens the task in Dayline.
 struct WidgetTaskRow: View {
     let task: WidgetTask
     let entry: TaskWidgetEntry
     let isOverdue: Bool
+    /// Time, overdue date and list colour; the small widget has no room for them.
+    var showsDetail = true
     @Environment(\.calendar) private var calendar
 
     var body: some View {
         HStack(spacing: 6) {
-            Button(intent: CompleteTaskIntent(task: TaskEntity(id: task.id, title: task.title))) {
-                Image(systemName: "circle")
-                    .foregroundStyle(task.priority == .none ? Color.secondary : task.priority.color)
+            // A Toggle, not a Button: WidgetKit flips it the moment it's tapped, before the intent finishes, so the
+            // check shows straight away.
+            Toggle(isOn: false, intent: CompleteTaskIntent(task: TaskEntity(id: task.id, title: task.title))) {
+                Text("Complete \(task.title)")
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Complete \(task.title)")
-            Text(task.title).font(.subheadline).lineLimit(1)
-            Spacer(minLength: 4)
-            if let minute = task.dueMinute, let time = TimeOfDay(minutes: minute) {
-                Text(DueText.time(time, on: task.dueDay, calendar: calendar))
-                    .font(.caption2).foregroundStyle(.secondary)
-            } else if isOverdue {
-                Text(DueText.day(task.dueDay, today: entry.today, calendar: calendar))
-                    .font(.caption2).foregroundStyle(.red)
+            .toggleStyle(WidgetCheckboxStyle(color: task.priority == .none ? .secondary : task.priority.color))
+            Link(destination: DeepLink.task(task.id).url) {
+                HStack(spacing: 6) {
+                    Text(task.title).font(.subheadline).lineLimit(1)
+                    Spacer(minLength: 4)
+                    if showsDetail { detail }
+                }
             }
-            if entry.showsListColor, let color = Color(dayline: task.listColorHex) {
-                Circle().fill(color).frame(width: 6, height: 6)
-            }
+        }
+        .invalidatableContent()
+    }
+
+    @ViewBuilder
+    private var detail: some View {
+        if let time = Self.timeText(task, calendar: calendar) {
+            Text(time).font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
+        } else if isOverdue {
+            Text(DueText.day(task.dueDay, today: entry.today, calendar: calendar))
+                .font(.caption2).foregroundStyle(.red)
+        }
+        if entry.showsListColor, let color = Color(dayline: task.listColorHex) {
+            Circle().fill(color).frame(width: 6, height: 6)
+        }
+    }
+
+    static func timeText(_ task: WidgetTask, calendar: Calendar) -> String? {
+        guard let minute = task.dueMinute, let time = TimeOfDay(minutes: minute) else { return nil }
+        return DueText.time(time, on: task.dueDay, calendar: calendar)
+    }
+}
+
+/// The checkbox: a priority-tinted ring that fills with a check when tapped.
+struct WidgetCheckboxStyle: ToggleStyle {
+    let color: Color
+
+    func makeBody(configuration: Configuration) -> some View {
+        Image(systemName: configuration.isOn ? "checkmark.circle.fill" : "circle")
+            .foregroundStyle(configuration.isOn ? AnyShapeStyle(.tint) : AnyShapeStyle(color))
+            .contentTransition(.symbolEffect(.replace))
+            .accessibilityLabel(configuration.isOn ? "Completed" : "Complete")
+    }
+}
+
+private struct SectionLabel: View {
+    let text: String
+    let color: Color
+
+    var body: some View {
+        Text(text).font(.caption.weight(.semibold)).foregroundStyle(color).padding(.top, 2)
+    }
+}
+
+/// "+3 more"; nothing when everything fits.
+private struct MoreRow: View {
+    let count: Int
+
+    var body: some View {
+        if count > 0 {
+            Text("+\(count) more").font(.caption).foregroundStyle(.secondary).padding(.leading, 22)
         }
     }
 }
@@ -290,4 +396,28 @@ private struct EmptyDay: View {
     var body: some View {
         Label("Nothing due today", systemImage: "sun.max").font(.caption).foregroundStyle(.secondary)
     }
+}
+
+#Preview("Today", as: .systemSmall) {
+    TodayWidget()
+} timeline: {
+    TaskWidgetEntry.placeholder(.now)
+}
+
+#Preview("Today", as: .systemMedium) {
+    TodayWidget()
+} timeline: {
+    TaskWidgetEntry.placeholder(.now)
+}
+
+#Preview("Today", as: .systemLarge) {
+    TodayWidget()
+} timeline: {
+    TaskWidgetEntry.placeholder(.now)
+}
+
+#Preview("Upcoming", as: .systemMedium) {
+    UpcomingWidget()
+} timeline: {
+    TaskWidgetEntry.placeholder(.now)
 }

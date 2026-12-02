@@ -15,6 +15,19 @@ struct WidgetDataTests {
         WidgetTask(id: UUID(), title: title, dueDay: LocalDay(day)!, dueMinute: minute, priority: priority)
     }
 
+    @Test(arguments: [
+        (count: 3, lines: 5, shown: 3, more: 0),  // room to spare
+        (count: 5, lines: 5, shown: 5, more: 0),  // exactly full: no footer needed
+        (count: 6, lines: 5, shown: 4, more: 2),  // footer takes the fifth row
+        (count: 2, lines: 1, shown: 0, more: 2),  // only room for the footer
+        (count: 2, lines: 0, shown: 0, more: 2),
+    ])
+    func fitLeavesARowForTheMoreCount(count: Int, lines: Int, shown: Int, more: Int) {
+        let fitted = WidgetData.fit(Array(0..<count), lines: lines)
+        #expect(fitted.shown == Array(0..<shown))
+        #expect(fitted.more == more)
+    }
+
     @Test func todaySplitsOverdueAndOrdersByTimeThenPriority() {
         let tasks = [
             task("late", "2026-11-29"), task("later", "2026-11-30"), task("pm", "2026-12-01", minute: 900),
