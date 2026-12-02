@@ -14,6 +14,12 @@ syncs with **Development**. They're separate databases: data from one doesn't ap
 3. **Move your own data across:** in the current build, Settings → Import & Export → **Export**. After installing the
    TestFlight build, **Import** that file there.
 4. Install **TestFlight** on each device.
+5. **Give the script a way to sign in**, one of:
+   - Xcode → Settings → Accounts → **+** → Apple ID (simplest; the script then just works), or
+   - an App Store Connect API key: App Store Connect → Users and Access → Integrations → **Team Keys** → +, role
+     *App Manager* or *Admin*. Download the `.p8` (once only) somewhere outside the repo, e.g. `~/.appstoreconnect/`,
+     and set `ASC_KEY_PATH`, `ASC_KEY_ID` (the key's ID) and `ASC_ISSUER_ID` (shown above the keys list) in your shell
+     profile. Never commit the key.
 
 ## Each release
 
@@ -25,8 +31,8 @@ scripts/release.sh all --upload     # or: ios / mac; drop --upload to archive an
 - The build number is the commit count, so each new commit gets a higher one. To re-upload the same commit, set
   `BUILD_NUMBER=<higher number>`.
 - Bump `MARKETING_VERSION` in `project.yml` for a new version (1.0.1, 1.1.0, …).
-- Signing is automatic with the Apple account signed in to Xcode. The first run creates an Apple Distribution
-  certificate and App Store profiles if they don't exist.
+- Signing is automatic. The first run creates an Apple Distribution certificate and App Store profiles if they
+  don't exist.
 - Builds show up in App Store Connect → TestFlight 10–30 minutes after uploading. Internal testers (your team, up to
   100) get them without review. External testers need Beta App Review, a beta description and a privacy policy URL.
 

@@ -5,8 +5,9 @@
 #
 # - Build number: the commit count on HEAD (it only grows on main), so every upload from a new commit is accepted.
 #   Override with BUILD_NUMBER=… when re-uploading the same commit. The version (MARKETING_VERSION) is in project.yml.
-# - Signing: automatic, with the team and identifiers in Config/Local.xcconfig and the Apple account signed in to
-#   Xcode (Settings → Accounts). Exporting for App Store Connect switches CloudKit and push to Production.
+# - Signing: automatic, with the team and identifiers in Config/Local.xcconfig. It needs either the Apple account
+#   signed in to Xcode (Settings → Accounts) or an App Store Connect API key in ASC_KEY_PATH (the .p8 file),
+#   ASC_KEY_ID and ASC_ISSUER_ID. Exporting for App Store Connect switches CloudKit and push to Production.
 # - Output: build/release/<platform>/ (git-ignored): the .xcarchive, and the exported .ipa/.pkg without --upload.
 #
 # Before the first upload: create the app in App Store Connect and deploy the CloudKit schema to Production
@@ -33,6 +34,15 @@ fi
 if [ ! -f Config/Local.xcconfig ]; then
   echo "Config/Local.xcconfig is missing (it holds your team and identifiers). See Config/Local.xcconfig.example." >&2
   exit 1
+fi
+
+# An App Store Connect API key, if given, signs and uploads without an Xcode account.
+set --
+if [ -n "${ASC_KEY_PATH:-}" ]; then
+  : "${ASC_KEY_ID:?ASC_KEY_ID is required with ASC_KEY_PATH}" "${ASC_ISSUER_ID:?ASC_ISSUER_ID is required with ASC_KEY_PATH}"
+  [ -f "$ASC_KEY_PATH" ] || { echo "ASC_KEY_PATH doesn't point at a file: $ASC_KEY_PATH" >&2; exit 1; }
+  set -- -authenticationKeyPath "$ASC_KEY_PATH" -authenticationKeyID "$ASC_KEY_ID" \
+    -authenticationKeyIssuerID "$ASC_ISSUER_ID"
 fi
 
 build_number=${BUILD_NUMBER:-$(git rev-list --count HEAD)}
@@ -72,7 +82,7 @@ release() {
     -configuration Release \
     -destination "$sdk_destination" \
     -archivePath "$out/Dayline.xcarchive" \
-    -allowProvisioningUpdates \
+    -allowProvisioningUpdates "$@" \
     CURRENT_PROJECT_VERSION="$build_number" \
     -quiet
   echo "→ Exporting for $name ($destination)…"
@@ -80,7 +90,7 @@ release() {
     -archivePath "$out/Dayline.xcarchive" \
     -exportOptionsPlist "$options" \
     -exportPath "$out" \
-    -allowProvisioningUpdates \
+    -allowProvisioningUpdates "$@" \
     -quiet
   echo "✓ $name done: $out"
 }
