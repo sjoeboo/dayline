@@ -24,6 +24,7 @@ struct SidebarView: View {
     @Query(sort: \Tag.sortOrder) private var tags: [Tag]
 
     @AppStorage(SettingsKey.sidebarArchivedExpanded) private var showsArchived = false
+    @Environment(SettingsStore.self) private var settings
     #if os(iOS)
         @Environment(\.horizontalSizeClass) private var sizeClass
     #endif
@@ -147,10 +148,11 @@ struct SidebarView: View {
                 // Same spot as the task list's "+", so adding a task is one tap from anywhere.
                 ToolbarItem(placement: .bottomBar) { Spacer() }
                 ToolbarItem(placement: .bottomBar) {
+                    // On iPhone this bar can stay up over a pushed list, so add to the list on screen (D46).
                     Button("New Task", systemImage: "plus.circle.fill") {
-                        appState.presentQuickAdd(placement: NewTaskPlacement())
+                        appState.presentQuickAdd(
+                            placement: .sidebarButton(appState.selection, settings: settings.settings))
                     }
-                    .accessibilityHint("Adds to the Inbox")
                 }
             }
         #endif

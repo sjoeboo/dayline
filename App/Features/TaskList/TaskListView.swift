@@ -63,16 +63,21 @@ struct TaskListView: View {
                 } else {
                     ToolbarItem(placement: .bottomBar) { Spacer() }
                     ToolbarItem(placement: .bottomBar) {
-                        Button("New Task", systemImage: "plus.circle.fill") { appState.isQuickAddPresented = true }
+                        Button("New Task", systemImage: "plus.circle.fill") { presentQuickAdd() }
                     }
                 }
             #else
                 ToolbarItem(placement: .primaryAction) {
-                    Button("New Task", systemImage: "plus") { appState.isQuickAddPresented = true }
+                    Button("New Task", systemImage: "plus") { presentQuickAdd() }
                         .help("New Task (⌘N)")
                 }
             #endif
         }
+    }
+
+    /// Into this view's list, tag or day: its own `selection`, not whatever `appState.selection` says (D46).
+    private func presentQuickAdd() {
+        appState.presentQuickAdd(placement: .for(selection, today: appState.today, settings: settings.settings))
     }
 
     private var isChecklist: Bool {
