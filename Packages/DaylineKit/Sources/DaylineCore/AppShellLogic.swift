@@ -39,6 +39,16 @@ public struct NewTaskPlacement: Equatable, Sendable {
         return placement
     }
 
+    /// The iPhone sidebar's "+": into the selected list or tag (on iPhone a selection there means that list is the
+    /// screen in front), otherwise the Inbox. Smart lists don't apply: the sidebar's "+" isn't "add for today".
+    public static func sidebarButton(_ selection: SidebarSelection?, settings: DaylineSettings) -> NewTaskPlacement {
+        switch selection {
+        case .list(let id): NewTaskPlacement(listID: id, priority: settings.defaultPriority)
+        case .tag(let id): NewTaskPlacement(tagID: id, priority: settings.defaultPriority)
+        default: NewTaskPlacement(priority: settings.defaultPriority)
+        }
+    }
+
     /// Today → due today; Upcoming → due tomorrow; a list or tag → in it; everything else → the Inbox.
     public static func `for`(_ selection: SidebarSelection?, today: LocalDay) -> NewTaskPlacement {
         switch selection {

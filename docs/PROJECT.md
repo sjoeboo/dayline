@@ -65,6 +65,7 @@
 | D43 | Sort per view | Each view (smart list, list, tag) keeps its own sort, synced as one string setting `viewSorts` (`view=sort;…`; only choices that differ from the default are stored, so picking the default again forgets it). Defaults: Due Date for Today/Upcoming/All, Manual for Inbox/lists/tags (where drag-to-reorder lives). Replaces the single session-only `AppState.sort` | §5.12 |
 | D44 | Completion undo | Completing returns a `CompletionUndo` per task (`TaskRepository.completeUndoably`): the previous `dueDay`, `recurrence` and checked subtask IDs. `undoCompletion` restores them and deletes the latest `Completion`. Needed because `uncomplete` can't reverse a repeating task's advance. Surfaced as a transient toast (`AppState.completionToast`), not the window `UndoManager`, so it works on iPhone without shake-to-undo | §5.2 |
 | D45 | Assistants (Siri, Shortcuts, Apple Intelligence) | The App Intents layer is how assistants drive Dayline, so it covers the everyday verbs: add, complete, reschedule (day only, keeps the time), move to list (empty = Inbox), set priority, add/remove tag (idempotent `TaskRepository.setTag`, not a toggle), search (the D37 search syntax), get today/overdue/list tasks, open task/list. `TaskEntity` exposes `@Property`s (due date, list, tags, priority, notes…) so Shortcuts and its "Use Model" action can reason over tasks. `TaskEntity` and `ListEntity` are `IndexedEntity`: the app keeps open tasks and unarchived lists in Spotlight (`SpotlightIndexer`), sending only what changed since the last pass (`SpotlightIndex` signatures + `IndexDiff`, state in Caches), and re-indexing tasks at rollover for the relative due text. Tapping a result runs `OpenTaskIntent` / `OpenListEntityIntent`. Ten App Shortcuts (the system maximum) | §5.10 |
+| D46 | "+" placement | Inside a list, every "+" adds to that list. The task list's "+" builds its placement from its own `selection` (not `AppState.selection`); the iPhone sidebar's "+" (its bottom bar can stay up over a pushed list) adds to the selected list or tag, else the Inbox. Default priority applies to both | `NewTaskPlacement.for(_:today:settings:)`, `.sidebarButton(_:settings:)`, `AppShellLogicTests` |
 | D24 | Notes Markdown | Own block reader (`MarkdownReader`: headings, lists, `[ ]` items, code, quotes, rules) + `AttributedString(markdown:)` for inline styles and links. No package | `swift-markdown-ui` is in maintenance mode; Apple `swift-markdown` brings cmark-gfm and still needs a renderer. Notes are short; a tested 150-line reader is the smaller risk |
 
 ## 3. Architecture
@@ -188,7 +189,8 @@ Examples that must parse:
 - Entry points: the "New Task" row at the end of every list (Return adds and stays for the next), ⌘N (macOS sheet)
   and "+" (iOS compact sheet; adds one task: Add/Return saves and closes, Cancel discards, no swipe-away while there's
   text), which is
-  also on the iOS sidebar so adding is always one tap away (from there it adds to the Inbox). The UI is D26.
+  also on the iOS sidebar so adding is always one tap away (from there it adds to the selected list or tag, else the
+  Inbox; D46). The UI is D26.
 - Parser is deterministic and table-tested. Start from our own grammar for recurrence/tokens; use `NSDataDetector` (or a vetted chrono port) only as a fallback for free-form dates.
 
 ### 5.5 Recurrence (D9, D10)

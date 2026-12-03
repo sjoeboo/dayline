@@ -61,6 +61,23 @@ struct NavigationTests {
         #expect(NewTaskPlacement.for(nil, today: today) == NewTaskPlacement())
     }
 
+    /// The iPhone sidebar's "+" adds to the list or tag on screen, else the Inbox (never "due today").
+    @Test func sidebarButtonAddsToTheSelectedListOrTag() {
+        var settings = DaylineSettings()
+        settings.defaultPriority = .high
+        settings.defaultListID = UUID()
+        let id = UUID()
+        #expect(
+            NewTaskPlacement.sidebarButton(.list(id), settings: settings)
+                == NewTaskPlacement(listID: id, priority: .high))
+        #expect(
+            NewTaskPlacement.sidebarButton(.tag(id), settings: settings)
+                == NewTaskPlacement(tagID: id, priority: .high))
+        for selection in [SidebarSelection.smart(.today), .smart(.inbox), .agenda, nil] {
+            #expect(NewTaskPlacement.sidebarButton(selection, settings: settings) == NewTaskPlacement(priority: .high))
+        }
+    }
+
     @Test(arguments: [
         ("🧹 Chores", "🧹", "Chores"), ("📚Reading", "📚", "Reading"), ("Errands", nil, "Errands"),
         ("❤️ Health", "❤️", "Health"), ("1st things", nil, "1st things"), ("#hash", nil, "#hash"),
