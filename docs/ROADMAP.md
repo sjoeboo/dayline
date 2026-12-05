@@ -144,6 +144,10 @@ iPhone simulator and a second device scripted over the API; a real iPhone + Mac 
 
 ## 30 — MCP endpoint
 
+Done. `MCPRoutes` (JSON-RPC over `/mcp`), `MCPTools` (ten tools) and `AssistantTasks` (the rules, server side) in
+`DaylineServerCore`; changes are logged in `assistant_changes` and listed with Undo buttons on the Account page.
+Search and `NameIcon` moved down to `DaylineParsing` so the server can use them.
+
 ### Do
 1. Streamable HTTP `/mcp`, off by default; `read` / `write` tokens from the admin UI and the user's account page.
 2. Tools mirror the D45 verbs, applying recurrence and quick-add parsing on the server; free text marked untrusted.

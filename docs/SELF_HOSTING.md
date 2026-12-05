@@ -61,7 +61,45 @@ Set `DAYLINE_PUBLIC_URL` to that address so invite links point at it.
 - **Devices:** the Account page lists signed-in devices and browsers; revoke one to sign it out.
 - **Assistants (MCP):** an administrator turns on assistant access (Administration → Server). Then each person can
   create a token on their Account page, read-only or allowed to change tasks, and give it with the MCP address
-  (`<public URL>/mcp`) to their assistant.
+  (`<public URL>/mcp`) to their assistant. See [Assistants](#assistants-mcp) below.
+
+## Moving from iCloud
+
+Your tasks come with you. Dayline keeps one store on each device whichever sync you use, so when a device first syncs
+with the server it uploads everything it has: tasks, lists, folders, tags, completions and synced settings. Other
+devices then merge with it by each item's identity, so nothing is duplicated.
+
+1. On one device, ideally the one you use most, choose Settings → Sync & Privacy → Sync With → Dayline Server, reopen
+   Dayline and sign in. Wait for "Synced".
+2. Do the same on each other device. Switch them all: a device left on iCloud keeps syncing with iCloud only, and the
+   two sets drift apart.
+
+On a device's first sync, where the server already has a value for a setting, a tag list or subtasks, the server's
+value wins; tasks and lists keep whichever edit is newest. Your iCloud copy stays as it was, so switching back later
+picks up iCloud's data, not the server's changes since.
+
+## Assistants (MCP)
+
+The endpoint speaks MCP over Streamable HTTP. Give your assistant the address and the token as a bearer token, for
+example:
+
+```bash
+claude mcp add --transport http dayline https://dayline.example.com/mcp --header "Authorization: Bearer dlm_…"
+```
+
+| Tool | Does | Token |
+|------|------|-------|
+| `list_tasks` | Open tasks for today, overdue, upcoming (14 days), inbox or all; or completed ones. Optionally one list | read |
+| `search_tasks` | The app's search: words, `#list`, `@tag`, `!1`–`!3`, `due:week`, `is:done`… | read |
+| `list_lists` | Folders, lists with open counts, tags | read |
+| `add_task` | Quick-add text, as typed in the app: `Call mom tomorrow 5pm #Family !2 every week` | write |
+| `complete_task` | Completes a task; a repeating task moves to its next date | write |
+| `reschedule_task`, `move_task`, `set_priority`, `tag_task` | What they say | write |
+| `undo_change` | Takes back a change by its `change_id` | write |
+
+Pass your time zone (`timezone`, e.g. `Europe/London`) so "today" is yours. Assistants can't delete anything. Each
+change is listed on your Account page under Recent assistant changes, with an Undo button; undoing keeps any edit made
+since, by you or another device. Revoking the token stops the assistant at once.
 
 ## Back up
 
@@ -76,8 +114,8 @@ person can also export their own tasks from the app (Settings → Data → Expor
 
 ## What's stored
 
-Per account: every change the account's devices have synced (the operation log), plus the account's username, its
-bcrypt-hashed password and hashes of its tokens. Changes are kept, not compacted, so the file grows slowly over
+Per account: every change the account's devices have synced (the operation log), a log of assistants' changes (for
+undo), plus the account's username, its bcrypt-hashed password and hashes of its tokens. Changes are kept, not compacted, so the file grows slowly over
 time. Deleting an account deletes all of it.
 
 ## Develop

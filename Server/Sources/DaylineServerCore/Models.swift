@@ -64,3 +64,12 @@ public enum StoreError: Error, Equatable, CustomStringConvertible {
         }
     }
 }
+
+/// A change an assistant made over MCP, as the Account page lists it.
+public struct AssistantChange: Sendable, Equatable {
+    public var id: String
+    public var tokenName: String
+    public var summary: String
+    public var createdAt: Date
+    public var undoneAt: Date?
+}

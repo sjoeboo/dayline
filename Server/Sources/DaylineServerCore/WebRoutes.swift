@@ -48,6 +48,12 @@ struct WebRoutes {
             try await store.revokeToken(id: try context.parameters.require("id"), userID: auth.user.id)
             return Response.redirect(to: "/account?notice=Revoked.")
         }
+        router.post("account/changes/:id/undo") { request, context in
+            let (auth, _) = try await requireSession(request, context)
+            let undone = try await store.undoAssistantChange(
+                id: try context.parameters.require("id"), userID: auth.user.id)
+            return Response.redirect(to: "/account?notice=\(undone ? "Undone." : "That change was already undone.")")
+        }
         router.post("account/password") { request, context in try await changePassword(request, context) }
         router.get("admin") { request, context in
             guard let auth = try await signedIn(request) else { return Response.redirect(to: "/login") }
@@ -207,6 +213,7 @@ struct WebRoutes {
         let devices = try await store.tokens(userID: auth.user.id, kinds: [.device, .session])
         let assistants = try await store.tokens(userID: auth.user.id, kinds: [.mcp])
         let mcpEnabled = try await store.mcpEnabled
+        let changes = try await store.assistantChanges(userID: auth.user.id)
 
         func tokenRows(_ tokens: [TokenInfo], empty: String) -> String {
             guard !tokens.isEmpty else { return #"<div class="row muted">\#(esc(empty))</div>"# }
@@ -245,10 +252,29 @@ struct WebRoutes {
                 #"<div class="card"><div class="row muted">The administrator hasn't turned on assistant (MCP) access.</div></div>"#
         }
 
+        // Shown even when MCP is off, so changes made before can still be taken back.
+        var changeSection = ""
+        if !changes.isEmpty {
+            let rows = changes.map { change in
+                let action =
+                    change.undoneAt == nil
+                    ? """
+                    <form method="post" action="/account/changes/\(esc(change.id))/undo">\(csrf)<button class="secondary">Undo</button></form>
+                    """ : #"<span class="muted">Undone</span>"#
+                return """
+                    <div class="row"><div>\(esc(change.summary))<div class="muted">\(esc(change.tokenName)) · \(Layout.date(change.createdAt))</div></div>\(action)</div>
+                    """
+            }.joined()
+            changeSection = """
+                <h2>Recent assistant changes</h2><div class="card">\(rows)</div>
+                <p class="hint">Undo keeps any edit made since by you or another device.</p>
+                """
+        }
+
         let body = """
             <h2>Signed-in devices and browsers</h2><div class="card">\(tokenRows(devices, empty: "None."))</div>
             <p class="hint">Revoking a device signs it out; its data stays on the server.</p>
-            <h2>Assistants (MCP)</h2>\(assistantSection)
+            <h2>Assistants (MCP)</h2>\(assistantSection)\(changeSection)
             <form method="post" action="/account/password">\(csrf)<h2>Change password</h2><div class="card">
             <label><span>Current password</span><input type="password" name="current" autocomplete="current-password" required></label>
             <label><span>New password</span><input type="password" name="new" autocomplete="new-password" minlength="8" required></label>

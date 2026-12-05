@@ -12,7 +12,7 @@ public actor ServerStore {
     /// The server's own clock, for changes it makes itself (MCP writes). Always later than every stamp it has seen.
     private var clock: HybridClock
 
-    static let schemaVersion: Int64 = 1
+    static let schemaVersion: Int64 = 2
 
     /// - Parameter path: The database file, or `:memory:`.
     public init(path: String, now: @escaping @Sendable () -> Date = Date.init) throws {
@@ -30,6 +30,24 @@ public actor ServerStore {
     private static func migrate(_ db: Database) throws {
         let version = try db.query("PRAGMA user_version").first?.int("user_version") ?? 0
         guard version < schemaVersion else { return }
+        if version < 1 { try createVersion1(db) }
+        // 2: changes made by assistants over MCP, for undo (prompt 30).
+        if version < 2 {
+            try db.transaction {
+                try db.execute(
+                    """
+                    CREATE TABLE assistant_changes (
+                        id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                        token_name TEXT NOT NULL, summary TEXT NOT NULL, entities TEXT NOT NULL,
+                        created_at INTEGER NOT NULL, undone_at INTEGER)
+                    """)
+                try db.execute("CREATE INDEX assistant_changes_by_user ON assistant_changes (user_id, created_at)")
+                try db.execute("PRAGMA user_version = 2")
+            }
+        }
+    }
+
+    private static func createVersion1(_ db: Database) throws {
         try db.transaction {
             try db.execute(
                 """
@@ -62,7 +80,7 @@ public actor ServerStore {
                 """)
             try db.execute("CREATE UNIQUE INDEX ops_identity ON ops (user_id, kind, entity_id, field, stamp)")
             try db.execute("CREATE INDEX ops_by_user ON ops (user_id, seq)")
-            try db.execute("PRAGMA user_version = \(schemaVersion)")
+            try db.execute("PRAGMA user_version = 1")
         }
     }
 
@@ -355,6 +373,111 @@ public actor ServerStore {
         let value = row.text("value").flatMap { try? WireCoding.decoder().decode(JSONValue.self, from: Data($0.utf8)) }
         return .set(entity, field, value ?? .null, at: stamp)
     }
+
+    // MARK: - Assistant changes (MCP)
+
+    /// Reads an account's tasks as an assistant sees them.
+    public func readTasks<R: Sendable>(
+        userID: String, timeZone: TimeZone, _ body: @Sendable (AssistantTasks) throws -> R
+    ) throws -> R {
+        let export = try replica(userID: userID).snapshot.export(exportedAt: now())
+        return try body(AssistantTasks(export: export, now: now(), timeZone: timeZone))
+    }
+
+    /// Runs an assistant's edit and stores it as operations, stamped by the server's clock (so it wins over everything
+    /// the server has seen), and records it so the account's owner can undo it. Only the entities the edit changed
+    /// are written; fields this server doesn't know are left alone. Returns the change's id, or nil if nothing
+    /// changed.
+    public func editTasks<R: Sendable>(
+        userID: String, tokenName: String, timeZone: TimeZone,
+        _ body: @Sendable (inout AssistantTasks) throws -> (result: R, summary: String)
+    ) throws -> (result: R, changeID: String?) {
+        let base = try replica(userID: userID).snapshot
+        let time = now()
+        let before = base.export(exportedAt: time)
+        var tasks = AssistantTasks(export: before, now: time, timeZone: timeZone)
+        let (result, summary) = try body(&tasks)
+        let old = try WireSnapshot(before)
+        let new = try WireSnapshot(tasks.export)
+        var target = base
+        var changed: [ChangedEntity] = []
+        for key in Set(old.entities.keys).union(new.entities.keys).sorted()
+        where old.entities[key] != new.entities[key] {
+            target.entities[key] = new.entities[key]
+            changed.append(ChangedEntity(entity: key, before: base.entities[key], after: new.entities[key]))
+        }
+        guard !changed.isEmpty else { return (result, nil) }
+        try append(ChangeDetector.operations(from: base, to: target, clock: &clock, now: time), userID: userID)
+        let id = UUID().uuidString.lowercased()
+        let entities = String(decoding: try WireCoding.encoder().encode(changed), as: UTF8.self)
+        try db.execute(
+            """
+            INSERT INTO assistant_changes (id, user_id, token_name, summary, entities, created_at)
+            VALUES (?, ?, ?, ?, ?, ?)
+            """, [.text(id), .text(userID), .text(tokenName), .text(summary), .text(entities), .int(time.millis)])
+        return (result, id)
+    }
+
+    /// Takes back an assistant's change: each field it set goes back to what it was, unless someone has changed that
+    /// field since (their edit stays). Entities it created go, unless they were edited since. Returns false if
+    /// there's no such change for this account or it was already undone.
+    @discardableResult
+    public func undoAssistantChange(id: String, userID: String) throws -> Bool {
+        guard
+            let row = try db.query(
+                "SELECT entities FROM assistant_changes WHERE id = ? AND user_id = ? AND undone_at IS NULL",
+                [.text(id), .text(userID)]
+            ).first,
+            let json = row.text("entities")
+        else { return false }
+        let changed = try WireCoding.decoder().decode([ChangedEntity].self, from: Data(json.utf8))
+        let time = now()
+        let stamp = try JSONValue(encoding: time)
+        let base = try replica(userID: userID).snapshot
+        var target = base
+        for change in changed {
+            // Deleted since: deletes are final.
+            guard let current = base.entities[change.entity] else { continue }
+            guard let before = change.before else {
+                if current == change.after { target.entities[change.entity] = nil }
+                continue
+            }
+            let after = change.after ?? [:]
+            var fields = current
+            var restored = false
+            for field in Set(before.keys).union(after.keys) where field != "updatedAt" && current[field] == after[field]
+            {
+                fields[field] = before[field]
+                restored = true
+            }
+            if restored, fields["updatedAt"] != nil { fields["updatedAt"] = stamp }
+            target.entities[change.entity] = fields
+        }
+        try append(ChangeDetector.operations(from: base, to: target, clock: &clock, now: time), userID: userID)
+        try db.execute(
+            "UPDATE assistant_changes SET undone_at = ? WHERE id = ?", [.int(time.millis), .text(id)])
+        return true
+    }
+
+    /// An account's recent assistant changes, newest first.
+    public func assistantChanges(userID: String, limit: Int = 30) throws -> [AssistantChange] {
+        try db.query(
+            "SELECT * FROM assistant_changes WHERE user_id = ? ORDER BY created_at DESC LIMIT ?",
+            [.text(userID), .int(Int64(limit))]
+        ).compactMap { row in
+            guard let id = row.text("id"), let created = row.int("created_at") else { return nil }
+            return AssistantChange(
+                id: id, tokenName: row.text("token_name") ?? "", summary: row.text("summary") ?? "",
+                createdAt: Date(millis: created), undoneAt: row.int("undone_at").map(Date.init(millis:)))
+        }
+    }
+}
+
+/// One entity an assistant changed: its fields before (nil: it created it) and after.
+struct ChangedEntity: Codable {
+    var entity: EntityKey
+    var before: [String: JSONValue]?
+    var after: [String: JSONValue]?
 }
 
 /// Random secrets and their stored hashes.

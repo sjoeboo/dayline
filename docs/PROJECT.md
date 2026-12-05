@@ -316,7 +316,7 @@ expansion, last rollover check day.
 
 ## 9. Self-hosted server (D46)
 
-Status: prompts 27–29 built (wire format, server, app backend); MCP (30) and the visual refresh (31) to come. See
+Status: prompts 27–30 built (wire format, server, app backend, MCP); the visual refresh (31) is to come. See
 `docs/ROADMAP.md` and `docs/SELF_HOSTING.md`.
 
 **Components.**
@@ -360,9 +360,18 @@ rollover need the user's time zone and rollover hour, which are synced settings.
 **Accounts.** Isolated datasets, no sharing. The first run creates an admin from environment variables; others join by
 invite link. Tokens: device sync tokens, and MCP tokens scoped `read` or `write`.
 
-**MCP.** Streamable HTTP at `/mcp`, off until the admin enables it. Tools mirror the App Intents verbs (D45): add,
-complete, reschedule, move, set priority, tag, search (D37 syntax), today/overdue/list. Free text is returned marked
-as untrusted. Every MCP write is recorded so the user can undo it.
+**MCP.** Streamable HTTP at `/mcp`, off until the admin enables it; one JSON response per request (no server-sent
+events, nothing to push). Assistant tokens (`dlm_…`) only; a `read` token sees only the reading tools. Browser
+requests from another origin are refused (DNS rebinding). Tools mirror the App Intents verbs (D45): `list_tasks`
+(today, overdue, upcoming, inbox, all, completed; optionally one list), `search_tasks` (D37 syntax), `list_lists`,
+`add_task` (quick-add text; unknown lists and tags are created, as in the apps), `complete_task`, `reschedule_task`,
+`move_task`, `set_priority`, `tag_task`, `undo_change`. Days follow the `timezone` argument (default UTC) and the
+synced rollover hour. Text people wrote comes back under `untrusted_text`. Nothing deletes.
+
+The server's logic is `AssistantTasks` over the account's materialized export. An edit writes only the entities it
+changed, as operations stamped by the server's clock, and records them (`assistant_changes`: entity before and
+after). Undo, from `undo_change` or the Account page, sets back each field still holding the assistant's value and
+removes created entities not edited since; later edits by anyone are kept.
 
 **Out of scope.** Web and Android clients, sharing, server access to calendars, Dropbox/WebDAV backends (until there is
 demand).

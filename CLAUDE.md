@@ -196,3 +196,8 @@ xcrun simctl io booted screenshot shot.png
   `sync.active.status`, never a concrete backend. Choose the service with the device key `syncService`
   (`iCloud`/`server`/`off`), e.g. `xcrun simctl spawn <udid> defaults write <bundle id> syncService server`. Signed and
   NoSigning simulator builds both use the bundle ID from `Config/Local.xcconfig` when it exists.
+- MCP (D46, prompt 30): `MCPRoutes` (JSON-RPC at `/mcp`, `dlm_` tokens) and `MCPTools` (the tool table; give each
+  closure an explicit signature or the type checker gives up). The rules are in `AssistantTasks`, which edits a
+  `DaylineExport`; `ServerStore.editTasks` turns the diff into server-stamped ops and logs it in `assistant_changes`
+  for undo. People-written text goes under `untrusted_text`. Search (`SearchQuery`) and `NameIcon` live in
+  `DaylineParsing` so the server shares them.

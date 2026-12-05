@@ -21,6 +21,7 @@ public func buildApplication(
     let throttle = LoginThrottle(now: now)
     APIRoutes(store: store, passwords: passwords, throttle: throttle).add(to: router)
     WebRoutes(store: store, passwords: passwords, throttle: throttle, config: config).add(to: router)
+    MCPRoutes(store: store, config: config).add(to: router)
 
     let application = Application(
         router: router,
