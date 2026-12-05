@@ -1,0 +1,23 @@
+# Dayline Server. `docker compose up -d`, then open the setup link from `docker compose logs` (or set the admin
+# below). Put it behind HTTPS (a reverse proxy such as Caddy) before signing in from devices. docs/SELF_HOSTING.md.
+services:
+  dayline:
+    build:
+      context: .
+      dockerfile: Server/Dockerfile
+    image: dayline-server
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    volumes:
+      - dayline-data:/data
+    environment:
+      DAYLINE_PUBLIC_URL: ${DAYLINE_PUBLIC_URL:-http://localhost:8080}
+      # Plain HTTP on localhost only; leave this unset (true) behind HTTPS.
+      DAYLINE_SECURE_COOKIES: ${DAYLINE_SECURE_COOKIES:-true}
+      # Optional: create the first administrator instead of using the setup link.
+      DAYLINE_ADMIN_USERNAME: ${DAYLINE_ADMIN_USERNAME:-}
+      DAYLINE_ADMIN_PASSWORD: ${DAYLINE_ADMIN_PASSWORD:-}
+
+volumes:
+  dayline-data:

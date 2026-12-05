@@ -32,7 +32,7 @@ jobs:
         run: brew install xcodegen
 
       - name: Lint (swift-format)
-        run: swift format lint --strict --recursive App Widgets Shared Share UITests Packages/DaylineKit/Sources Packages/DaylineKit/Tests
+        run: swift format lint --strict --recursive App Widgets Shared Share UITests Packages/DaylineKit/Sources Packages/DaylineKit/Tests Server/Sources Server/Tests
 
       - name: Test DaylineKit
         run: swift test --package-path Packages/DaylineKit
@@ -58,6 +58,17 @@ jobs:
           fi
           echo "Simulator: $(xcrun simctl list devices available | grep "$udid")"
           xcodebuild test -scheme Dayline -destination "id=$udid" -xcconfig Config/NoSigning.xcconfig
+
+  # The self-hosted server (D46) builds and tests on Linux, in the same image it ships in.
+  server:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - name: Test Dayline Server on Linux
+        run: docker build -f Server/Dockerfile --target test .
+      - name: Build the server image
+        run: docker build -f Server/Dockerfile -t dayline-server .
 
   testflight:
     needs: build-and-test

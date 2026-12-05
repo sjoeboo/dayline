@@ -111,6 +111,9 @@ found by diffing snapshots, PROJECT.md §9). `SyncBackend` is in `DaylineCore`; 
 
 ## 28 — Dayline Server core
 
+Done: `Server/` (Hummingbird 2, system SQLite), `docs/SELF_HOSTING.md`, `compose.yaml`, CI job `server` (tests on
+Linux in the image). First run without `DAYLINE_ADMIN_*` logs a one-time admin setup link.
+
 ### Do
 1. `Server/` Swift package (Linux): Hummingbird, SQLite, depends on `DaylineWire`, `DaylineRecurrence`,
    `DaylineParsing`.

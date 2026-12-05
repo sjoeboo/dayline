@@ -25,8 +25,17 @@ literals in `project.yml`, so they can be blanked out. Target-level settings in 
 swift test --package-path Packages/DaylineKit
 xcodebuild -scheme Dayline -destination 'platform=macOS' build
 xcodebuild -scheme Dayline -destination 'platform=iOS Simulator,name=iPhone 17' build
-swift format lint --strict --recursive App Widgets Shared Share UITests Packages/DaylineKit/Sources Packages/DaylineKit/Tests
+swift format lint --strict --recursive App Widgets Shared Share UITests Packages/DaylineKit/Sources Packages/DaylineKit/Tests \
+  Server/Sources Server/Tests
 xcodebuild test -scheme Dayline -destination 'platform=iOS Simulator,name=iPhone 17' -xcconfig Config/NoSigning.xcconfig
+```
+
+Dayline Server (`Server/`, D46; docs/SELF_HOSTING.md):
+
+```bash
+swift test --package-path Server                         # macOS
+docker build -f Server/Dockerfile --target test .        # Linux, as CI does
+DAYLINE_DATA_DIR=/tmp/dayline DAYLINE_SECURE_COOKIES=false swift run --package-path Server dayline-server
 ```
 
 UI tests (`UITests/`, iOS only) launch with `-DaylineInMemory`. Time strings contain U+202F before AM/PM; normalize
@@ -171,6 +180,11 @@ xcrun simctl io booted screenshot shot.png
   CI uploads every green push to `main` to TestFlight (`testflight` job; `[skip testflight]` in the message skips it).
   `build-and-test` runs the iOS UI tests (first non-Duo iPhone simulator, iPhone 17 preferred), so they gate uploads.
 - `PerformanceTests` budgets are enforced only off CI (`CI` unset); runners are ~10× slower. Timings still print.
+- Server (D46, prompt 28): `Server/` is its own package (Hummingbird, system SQLite via `CSQLite`). `ServerStore`
+  (actor) owns the one `Database`; it stores only the per-account op log and rebuilds each `Replica` in memory.
+  Tokens and invite codes are stored as SHA-256 hashes, passwords with bcrypt (off the event loop). JSON API in
+  `APIRoutes` (`/api/v1`, bearer device tokens); pages in `WebRoutes` (cookie sessions, CSRF derived from the session,
+  no JavaScript, strict CSP). It depends only on the `DaylinePortable` product, so nothing SwiftData-based can creep in.
 - Assistants (D45): App Intents are in `Shared/Intents.swift`, phrases in `DaylineShortcuts` (max 10; call
   `updateAppShortcutParameters()` when entities used in phrases change). Intents look models up with
   `SharedStore.task/list/tag(_:)` (throw `DaylineIntentError`), write through `TaskRepository`, reload widgets and, when
