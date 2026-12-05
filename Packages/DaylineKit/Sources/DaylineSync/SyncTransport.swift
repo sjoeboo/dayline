@@ -48,7 +48,7 @@ public enum ServerError: Error, Equatable, LocalizedError {
     }
 }
 
-/// The server's `/api/v1` (D46): sign-in and sync, over HTTPS.
+/// The server's `/api/v1` (D47): sign-in and sync, over HTTPS.
 public struct ServerClient: SyncTransport {
     public struct ServerInfo: Decodable, Sendable, Equatable {
         public var product: String

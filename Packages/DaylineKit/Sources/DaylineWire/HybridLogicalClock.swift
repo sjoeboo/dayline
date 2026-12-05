@@ -1,6 +1,6 @@
 import Foundation
 
-/// A hybrid logical clock timestamp (D46): wall-clock milliseconds, a counter for events in the same millisecond (or
+/// A hybrid logical clock timestamp (D47): wall-clock milliseconds, a counter for events in the same millisecond (or
 /// after the clock went backwards), and the device that made it. Totally ordered, so "last writer wins" picks the same
 /// winner on every device and on the server.
 ///

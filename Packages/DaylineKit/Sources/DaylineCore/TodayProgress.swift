@@ -1,7 +1,7 @@
 import DaylineModels
 import Foundation
 
-/// The ring at the top of Today (D47): what's done today against what's still due (today and overdue).
+/// The ring at the top of Today (D48): what's done today against what's still due (today and overdue).
 public struct TodayProgress: Equatable, Sendable {
     public var done: Int
     public var remaining: Int
@@ -32,7 +32,7 @@ public struct TodayProgress: Equatable, Sendable {
     public var isClear: Bool { remaining == 0 && done > 0 }
 }
 
-/// Sizes for the task cards (D47).
+/// Sizes for the task cards (D48).
 public enum TaskCardMetrics {
     /// Durations count only on timed tasks, as in the timeline.
     public static func duration(of task: TodoTask) -> Int? {

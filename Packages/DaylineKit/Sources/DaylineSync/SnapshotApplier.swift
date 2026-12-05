@@ -4,7 +4,7 @@ import DaylineWire
 import Foundation
 import SwiftData
 
-/// Writes another device's changes into the store (D46): given the store as it is (`current`) and as it should be
+/// Writes another device's changes into the store (D47): given the store as it is (`current`) and as it should be
 /// (`target`), updates the models whose fields differ (by UUID, in place, so relationships and SwiftUI identity
 /// survive), inserts new ones and deletes ones that are gone, in one save.
 @MainActor

@@ -1,7 +1,7 @@
 #if os(iOS)
     import BackgroundTasks
 
-    /// iOS background refresh for Dayline Server sync (D46): the system wakes the app now and then, at its own pace,
+    /// iOS background refresh for Dayline Server sync (D47): the system wakes the app now and then, at its own pace,
     /// and `DaylineApp` syncs. CloudKit needs none of this; it syncs through push.
     @MainActor
     enum BackgroundSync {

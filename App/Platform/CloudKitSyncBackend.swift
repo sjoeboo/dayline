@@ -5,7 +5,7 @@ import Foundation
 import Observation
 import os
 
-/// The iCloud sync backend (D4, D46): watches CloudKit mirroring and the iCloud account, and runs the remote-change
+/// The iCloud sync backend (D4, D47): watches CloudKit mirroring and the iCloud account, and runs the remote-change
 /// hooks (PROJECT.md D28). SwiftData does the syncing itself.
 ///
 /// SwiftData's CloudKit store is an `NSPersistentCloudKitContainer` underneath, which posts `eventChangedNotification`

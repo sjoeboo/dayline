@@ -52,7 +52,7 @@ public struct SyncStatus: Equatable, Sendable {
         }
     }
 
-    /// A server account that isn't signed in (D46): shown like a missing iCloud account, with the server's reason.
+    /// A server account that isn't signed in (D47): shown like a missing iCloud account, with the server's reason.
     public mutating func needsSignIn(_ message: String) {
         guard state != .disabled else { return }
         running = []

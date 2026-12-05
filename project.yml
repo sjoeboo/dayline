@@ -64,7 +64,7 @@ targets:
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
         UIBackgroundModes: [remote-notification, fetch]
-        # Dayline Server sync (D46): background refresh, and plain http only for servers on this network.
+        # Dayline Server sync (D47): background refresh, and plain http only for servers on this network.
         BGTaskSchedulerPermittedIdentifiers: [dayline.server-sync]
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true

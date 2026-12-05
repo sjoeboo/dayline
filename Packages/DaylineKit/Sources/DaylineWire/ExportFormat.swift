@@ -2,7 +2,7 @@ import DaylineRecurrence
 import Foundation
 
 /// Dayline JSON v1: the full export, and the record shapes the sync wire format is built from (PROJECT.md §9, D32,
-/// D46).
+/// D47).
 /// Documented in `docs/EXPORT_FORMAT.md`; change both together, and only additively within a version.
 public struct DaylineExport: Codable, Equatable, Sendable {
     public static let formatName = "dayline-export"

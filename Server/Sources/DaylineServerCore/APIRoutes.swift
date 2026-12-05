@@ -2,7 +2,7 @@ import DaylineWire
 import Foundation
 import Hummingbird
 
-/// The JSON API the apps use (`/api/v1`): sign-in and sync (D46, PROJECT.md §9).
+/// The JSON API the apps use (`/api/v1`): sign-in and sync (D47, PROJECT.md §9).
 struct APIRoutes {
     let store: ServerStore
     let passwords: Passwords

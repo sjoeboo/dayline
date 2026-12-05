@@ -56,7 +56,7 @@ DAYLINE_ICLOUD_CONTAINER = iCloud.com.example.dayline
 - Preferences: `SyncedSettingsStore` writes synced keys to `NSUbiquitousKeyValueStore` and `UserDefaults`; external
   changes are copied into `UserDefaults` (PROJECT.md §5.12 lists synced vs device-local keys).
 - Settings → Sync & Privacy → Sync With (device-local: iCloud, Dayline Server or Off) applies on the next launch;
-  anything but iCloud opens the store local-only (D46).
+  anything but iCloud opens the store local-only (D47).
 
 ## Manual test script
 

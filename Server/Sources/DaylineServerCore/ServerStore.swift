@@ -2,7 +2,7 @@ import Crypto
 import DaylineWire
 import Foundation
 
-/// Everything the server stores, in one SQLite file (D46): accounts, tokens, invites, server settings and each
+/// Everything the server stores, in one SQLite file (D47): accounts, tokens, invites, server settings and each
 /// account's append-only operation log. Each account's merged `Replica` is rebuilt from its log on first use and kept
 /// in memory.
 public actor ServerStore {

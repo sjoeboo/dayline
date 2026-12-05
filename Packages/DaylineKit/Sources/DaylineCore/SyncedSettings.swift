@@ -88,9 +88,9 @@ public enum SettingsKey {
     public static let showListColorInRows = "showListColorInRows"
     // Device state, not user preferences.
     public static let iCloudSyncEnabled = "iCloudSyncEnabled"
-    /// Which sync service this device uses (`SyncService`); read at launch. Replaces `iCloudSyncEnabled` (D46).
+    /// Which sync service this device uses (`SyncService`); read at launch. Replaces `iCloudSyncEnabled` (D47).
     public static let syncService = "syncService"
-    /// The Dayline Server this device signed in to (D46). The token is in the keychain, not here.
+    /// The Dayline Server this device signed in to (D47). The token is in the keychain, not here.
     public static let serverURL = "serverURL"
     public static let serverUsername = "serverUsername"
     public static let serverUserID = "serverUserID"

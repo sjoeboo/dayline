@@ -1,7 +1,7 @@
 import Foundation
 import Security
 
-/// A device token for Dayline Server, kept in the keychain (D46). This device only: it never syncs through iCloud
+/// A device token for Dayline Server, kept in the keychain (D47). This device only: it never syncs through iCloud
 /// Keychain, so signing out on one device doesn't touch another.
 enum ServerTokenKeychain {
     private static let service = "Dayline Server"

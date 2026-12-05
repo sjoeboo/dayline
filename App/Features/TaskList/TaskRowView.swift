@@ -11,7 +11,7 @@ struct TaskRowView: View {
     let contextListID: UUID?
     /// The day the row's section header already shows (Today, an Upcoming day), so the row shows only the time.
     var contextDay: LocalDay?
-    /// Today sizes a timed task's card by its duration (D47), so a long block looks long.
+    /// Today sizes a timed task's card by its duration (D48), so a long block looks long.
     var sizesByDuration = false
 
     @Environment(AppState.self) private var appState
@@ -201,7 +201,7 @@ private struct MetadataLine: View {
         return "\(text), \(timeText(time, on: day))"
     }
 
-    /// "10:00–10:45 AM" for a timed task with a duration (D47); "11:00 PM · 2h" when it runs past midnight.
+    /// "10:00–10:45 AM" for a timed task with a duration (D48); "11:00 PM · 2h" when it runs past midnight.
     private func timeText(_ time: TimeOfDay, on day: LocalDay) -> String {
         if let end = metadata.endTime { return DueText.timeRange(time, end, on: day, calendar: calendar) }
         let start = DueText.time(time, on: day, calendar: calendar)

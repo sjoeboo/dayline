@@ -14,7 +14,7 @@ public struct EntityState: Hashable, Codable, Sendable {
     public var deleted: HLC?
 }
 
-/// The merged state of a set of operations (D46). `apply` is commutative, associative and idempotent: any devices
+/// The merged state of a set of operations (D47). `apply` is commutative, associative and idempotent: any devices
 /// that have applied the same operations, in any order and any number of times, hold equal replicas. The server keeps
 /// one per account; a device keeps one for what it last synced.
 public struct Replica: Hashable, Codable, Sendable {

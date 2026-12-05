@@ -21,7 +21,7 @@ final class SettingsStore {
     /// Called after any settings change (local or from iCloud).
     @ObservationIgnored var onChange: () -> Void = {}
 
-    /// Where this device syncs (data and preferences). Device-local; read at launch (D46).
+    /// Where this device syncs (data and preferences). Device-local; read at launch (D47).
     static var syncService: SyncService {
         let defaults = UserDefaults.standard
         return SyncService.resolve(

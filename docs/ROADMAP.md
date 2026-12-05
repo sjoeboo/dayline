@@ -94,7 +94,7 @@ tool-based audit.
 
 ---
 
-## M3: self-hosted sync (PROJECT.md D46, §9)
+## M3: self-hosted sync (PROJECT.md D47, §9)
 
 ## 27 — Operation log and `SyncBackend`
 
@@ -158,7 +158,7 @@ Search and `NameIcon` moved down to `DaylineParsing` so the server can use them.
 
 ## 31 — Visual refresh
 
-First pass done (D47): task cards in every list, the Today ring header, duration-sized blocks in Today, time ranges on
+First pass done (D48): task cards in every list, the Today ring header, duration-sized blocks in Today, time ranges on
 timed rows. Principle 1 now covers chrome only. Still to do: task detail, schedule picker and settings in the card
 style; an iPhone tab bar (Today, Upcoming, Lists, Search) using the system `TabView`; checking the Mac look; the
 other README screenshots.

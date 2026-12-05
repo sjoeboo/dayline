@@ -1,7 +1,7 @@
 // swift-tools-version: 6.2
 import PackageDescription
 
-// Dayline Server (PROJECT.md D46, §9): sync, accounts, the admin UI and MCP, for Linux containers (and macOS for
+// Dayline Server (PROJECT.md D47, §9): sync, accounts, the admin UI and MCP, for Linux containers (and macOS for
 // development). Reuses the Foundation-only DaylineKit modules, so server-side rules match the apps'.
 let package = Package(
     name: "DaylineServer",

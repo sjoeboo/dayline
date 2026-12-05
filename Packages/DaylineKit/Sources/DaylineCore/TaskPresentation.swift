@@ -217,7 +217,7 @@ public struct TaskRowMetadata: Equatable {
     public var tagColors: [String?]
     public var subtasks: SubtaskProgress?
     public var hasNotes: Bool
-    /// A timed task's duration, and when it ends if that's the same day (D47).
+    /// A timed task's duration, and when it ends if that's the same day (D48).
     public var durationMinutes: Int?
     public var endTime: TimeOfDay?
 

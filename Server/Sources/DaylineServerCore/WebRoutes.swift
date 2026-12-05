@@ -2,7 +2,7 @@ import Crypto
 import Foundation
 import Hummingbird
 
-/// The browser pages (D46): sign-in, the account page (devices, assistant tokens, password), the admin page (users,
+/// The browser pages (D47): sign-in, the account page (devices, assistant tokens, password), the admin page (users,
 /// invites, server settings) and invite sign-up. Plain forms, no JavaScript.
 struct WebRoutes {
     let store: ServerStore

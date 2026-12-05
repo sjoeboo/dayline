@@ -4,7 +4,7 @@ import DaylineRecurrence
 import SwiftData
 import SwiftUI
 
-/// The card look for task lists (D47): rows sit on rounded cards over a grouped canvas. Custom content, system
+/// The card look for task lists (D48): rows sit on rounded cards over a grouped canvas. Custom content, system
 /// chrome: the cards are drawn inside the system `List` (row backgrounds and insets), so selection, swipe actions,
 /// reordering, context menus and keyboard handling stay the system's.
 enum TaskCardStyle {

@@ -1,7 +1,7 @@
 # Self-hosting Dayline Server
 
 Dayline syncs through iCloud by default. If you'd rather keep your tasks on a server you run, Dayline Server is a
-single container that holds each account's data and syncs the apps (PROJECT.md D46, §9). It can also give AI
+single container that holds each account's data and syncs the apps (PROJECT.md D47, §9). It can also give AI
 assistants access to your tasks over MCP, if you turn that on.
 
 - **Accounts are private.** Several people can have accounts on one server, but nobody can see anyone else's tasks.

@@ -345,7 +345,7 @@ private struct AccentChooser: View {
 
 // MARK: - Sync & Privacy
 
-/// Sync status, the sync service (iCloud, Dayline Server or off; D46), the server account, the Advanced Data
+/// Sync status, the sync service (iCloud, Dayline Server or off; D47), the server account, the Advanced Data
 /// Protection explainer (D5, D28) and reset. Export and import have their own page (`DataSettings`).
 struct SyncSettingsSection: View {
     @Environment(SyncController.self) private var sync
@@ -454,7 +454,7 @@ struct SyncSettingsSection: View {
     }
 }
 
-/// Sign in to a Dayline Server, or create an account from an invite link (D46).
+/// Sign in to a Dayline Server, or create an account from an invite link (D47).
 private struct ServerAccountSection: View {
     @Environment(SyncController.self) private var sync
     @State private var address = ""

@@ -4,7 +4,7 @@ import DaylineWire
 import Foundation
 import SwiftData
 
-/// What a device remembers between syncs (D46): its clock, how far it has read the server's log, and the merged state
+/// What a device remembers between syncs (D47): its clock, how far it has read the server's log, and the merged state
 /// as of the last sync (which is also the base the next sync diffs against). Kept in a file, not in the store.
 public struct ServerSyncState: Codable, Sendable, Equatable {
     /// The account this state belongs to; a different account starts over.
@@ -23,7 +23,7 @@ public struct ServerSyncState: Codable, Sendable, Equatable {
     public var isFirstSync: Bool { cursor == 0 && replica.entities.isEmpty }
 }
 
-/// Syncs the store with a Dayline Server (D46, PROJECT.md §9).
+/// Syncs the store with a Dayline Server (D47, PROJECT.md §9).
 ///
 /// One `sync()`:
 /// 1. Snapshot the store and diff it against the last merged state: those are this device's edits.

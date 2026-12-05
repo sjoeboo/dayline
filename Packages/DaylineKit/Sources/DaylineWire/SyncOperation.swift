@@ -32,7 +32,7 @@ public struct EntityKey: Hashable, Comparable, Codable, Sendable, CustomStringCo
     public var description: String { "\(kind.rawValue)/\(id)" }
 }
 
-/// One change (D46): set one field of one entity, or delete the entity. Merged per field, last writer (by `stamp`)
+/// One change (D47): set one field of one entity, or delete the entity. Merged per field, last writer (by `stamp`)
 /// wins; a delete is final.
 public struct SyncOperation: Hashable, Codable, Sendable {
     public var entity: EntityKey

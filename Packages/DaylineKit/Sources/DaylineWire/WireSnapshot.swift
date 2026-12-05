@@ -1,6 +1,6 @@
 import Foundation
 
-/// Every synced entity as flat JSON fields: the shape the sync engine compares and merges (D46). Converts to and from
+/// Every synced entity as flat JSON fields: the shape the sync engine compares and merges (D47). Converts to and from
 /// a `DaylineExport`, field by field through each record's `Codable`, so a field added to a record (additively, D32)
 /// syncs with no change here.
 ///
@@ -100,7 +100,7 @@ public struct WireSnapshot: Hashable, Sendable {
     }
 }
 
-/// Turns local edits into operations (D46): compares what last synced with the store as it is now, field by field.
+/// Turns local edits into operations (D47): compares what last synced with the store as it is now, field by field.
 ///
 /// Comparing snapshots, rather than recording each write as it happens, catches every writer: the app, the widget and
 /// share extension (other processes), imports, dedupe and rollover.

@@ -30,7 +30,7 @@ swift format lint --strict --recursive App Widgets Shared Share UITests Packages
 xcodebuild test -scheme Dayline -destination 'platform=iOS Simulator,name=iPhone 17' -xcconfig Config/NoSigning.xcconfig
 ```
 
-Dayline Server (`Server/`, D46; docs/SELF_HOSTING.md):
+Dayline Server (`Server/`, D47; docs/SELF_HOSTING.md):
 
 ```bash
 swift test --package-path Server                         # macOS
@@ -180,7 +180,7 @@ xcrun simctl io booted screenshot shot.png
   CI uploads every green push to `main` to TestFlight (`testflight` job; `[skip testflight]` in the message skips it).
   `build-and-test` runs the iOS UI tests (first non-Duo iPhone simulator, iPhone 17 preferred), so they gate uploads.
 - `PerformanceTests` budgets are enforced only off CI (`CI` unset); runners are ~10× slower. Timings still print.
-- Server (D46, prompt 28): `Server/` is its own package (Hummingbird, system SQLite via `CSQLite`). `ServerStore`
+- Server (D47, prompt 28): `Server/` is its own package (Hummingbird, system SQLite via `CSQLite`). `ServerStore`
   (actor) owns the one `Database`; it stores only the per-account op log and rebuilds each `Replica` in memory.
   Tokens and invite codes are stored as SHA-256 hashes, passwords with bcrypt (off the event loop). JSON API in
   `APIRoutes` (`/api/v1`, bearer device tokens); pages in `WebRoutes` (cookie sessions, CSRF derived from the session,
@@ -190,17 +190,17 @@ xcrun simctl io booted screenshot shot.png
   `SharedStore.task/list/tag(_:)` (throw `DaylineIntentError`), write through `TaskRepository`, reload widgets and, when
   a date changes, call `IntentEffects.removePendingReminders`. Spotlight: `SpotlightIndexer` (app only, not in-memory)
   diffs `SpotlightIndex` signatures; bump `SpotlightIndex.version` when the indexed fields change.
-- Server sync in the apps (D46, prompt 29): the engine is `DaylineSync` (`ServerClient`, `ServerSyncEngine`,
+- Server sync in the apps (D47, prompt 29): the engine is `DaylineSync` (`ServerClient`, `ServerSyncEngine`,
   `SnapshotApplier`; tests use a `FakeServer`). The app has `ServerSyncBackend` (account, keychain token, state file,
   triggers) and `SyncController` (env object: the launch-time `SyncService` and both backends); views read
   `sync.active.status`, never a concrete backend. Choose the service with the device key `syncService`
   (`iCloud`/`server`/`off`), e.g. `xcrun simctl spawn <udid> defaults write <bundle id> syncService server`. Signed and
   NoSigning simulator builds both use the bundle ID from `Config/Local.xcconfig` when it exists.
-- MCP (D46, prompt 30): `MCPRoutes` (JSON-RPC at `/mcp`, `dlm_` tokens) and `MCPTools` (the tool table; give each
+- MCP (D47, prompt 30): `MCPRoutes` (JSON-RPC at `/mcp`, `dlm_` tokens) and `MCPTools` (the tool table; give each
   closure an explicit signature or the type checker gives up). The rules are in `AssistantTasks`, which edits a
   `DaylineExport`; `ServerStore.editTasks` turns the diff into server-stamped ops and logs it in `assistant_changes`
   for undo. People-written text goes under `untrusted_text`. Search (`SearchQuery`) and `NameIcon` live in
   `DaylineParsing` so the server shares them.
-- Cards (D47, prompt 31): rows go on cards with `.taskCard(isSelected:compact:)` and the list gets `.taskCardCanvas()`
+- Cards (D48, prompt 31): rows go on cards with `.taskCard(isSelected:compact:)` and the list gets `.taskCardCanvas()`
   (`TaskCard.swift`). Keep cards inside `List` (row background + insets) so selection, swipes and reorder stay
   system; never swap the list for a `ScrollView`. The ring's numbers are `TodayProgress`, sizes `TaskCardMetrics`.

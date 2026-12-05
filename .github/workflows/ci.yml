@@ -59,7 +59,7 @@ jobs:
           echo "Simulator: $(xcrun simctl list devices available | grep "$udid")"
           xcodebuild test -scheme Dayline -destination "id=$udid" -xcconfig Config/NoSigning.xcconfig
 
-  # The self-hosted server (D46) builds and tests on Linux, in the same image it ships in.
+  # The self-hosted server (D47) builds and tests on Linux, in the same image it ships in.
   server:
     runs-on: ubuntu-latest
     timeout-minutes: 30

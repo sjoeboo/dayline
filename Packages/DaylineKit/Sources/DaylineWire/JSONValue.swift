@@ -1,6 +1,6 @@
 import Foundation
 
-/// Any JSON value: a field's value in a sync operation (D46).
+/// Any JSON value: a field's value in a sync operation (D47).
 ///
 /// Values are always made by encoding a record and decoding the JSON (`init(encoding:)`), so a value has one
 /// spelling everywhere: a `Double` that holds a whole number arrives as `.int`, on every device and on the server.

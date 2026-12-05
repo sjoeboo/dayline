@@ -10,7 +10,7 @@ import os
     import UIKit
 #endif
 
-/// Syncs with a Dayline Server (D46, PROJECT.md §9). `ServerSyncEngine` does the work; this type keeps the account
+/// Syncs with a Dayline Server (D47, PROJECT.md §9). `ServerSyncEngine` does the work; this type keeps the account
 /// (address and username in the defaults, the token in the keychain, the sync state in a file), decides when to sync
 /// and reports the status.
 ///

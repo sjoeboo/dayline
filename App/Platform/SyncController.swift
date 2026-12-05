@@ -1,7 +1,7 @@
 import DaylineCore
 import Observation
 
-/// The sync service this device launched with and its backend (D46). Views read status and settings through this
+/// The sync service this device launched with and its backend (D47). Views read status and settings through this
 /// rather than a concrete backend. Both backends exist so Settings can show and prepare either; only the active one
 /// syncs.
 @MainActor
