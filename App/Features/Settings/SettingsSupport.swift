@@ -39,7 +39,7 @@ struct NotificationPermissionHint: View {
 /// "Synced 2 min ago", "Syncing…", "iCloud off" and so on, with an icon.
 struct SyncStatusLabel: View {
     var showsDetail = false
-    @Environment(SyncMonitor.self) private var monitor
+    @Environment(CloudKitSyncBackend.self) private var monitor
 
     /// Ticks once a minute so "Synced 2 min ago" stays current. (A `TimelineView` here stretches inside form rows.)
     @State private var now = Date()

@@ -1,7 +1,7 @@
 import Foundation
 
 /// What the sync indicator shows (PROJECT.md D28), folded from CloudKit mirroring events and the iCloud account
-/// status. Pure, so the rules are tested without CloudKit; the app's `SyncMonitor` feeds it.
+/// status. Pure, so the rules are tested without CloudKit; the app's `CloudKitSyncBackend` feeds it.
 public struct SyncStatus: Equatable, Sendable {
     public enum State: Equatable, Sendable {
         /// Sync is turned off in Settings (or the build has no iCloud).

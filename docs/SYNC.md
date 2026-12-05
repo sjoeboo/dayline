@@ -48,7 +48,7 @@ DAYLINE_ICLOUD_CONTAINER = iCloud.com.example.dayline
 
 ## What happens at runtime
 
-- `SyncMonitor` folds `NSPersistentCloudKitContainer.eventChangedNotification` (setup/import/export) and
+- `CloudKitSyncBackend` folds `NSPersistentCloudKitContainer.eventChangedNotification` (setup/import/export) and
   `CKContainer.accountStatus` into `SyncStatus`: idle / syncing / error / noAccount / disabled, last import and export,
   last error. Shown in the sidebar footer and Settings → Sync & Privacy.
 - After each successful import: `DedupeService` runs, the logical day refreshes, widgets reload and

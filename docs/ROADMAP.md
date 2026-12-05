@@ -101,10 +101,10 @@ tool-based audit.
 Follow the session protocol in `docs/prompts/README.md`. Read PROJECT.md §9 and EXPORT_FORMAT.md.
 
 ### Do
-1. New Foundation-only module `DaylineWire`: move the export record types out of `DaylineImport`; add `Operation`, a
-   hybrid logical clock and per-field merge (last writer wins, tombstones), with table tests.
-2. `TaskRepository` / `OrganizationRepository` (and settings) record operations in a local outbox on every write.
-3. A `SyncBackend` protocol; wrap today's CloudKit behaviour as `CloudKitBackend` with no change in behaviour.
+Done. `DaylineWire` (Foundation-only, in the `DaylinePortable` product for the server) holds the export records,
+`SyncOperation`, `HLC` / `HybridClock`, `Replica` (per-field merge) and `WireSnapshot` + `ChangeDetector` (local changes
+found by diffing snapshots, PROJECT.md §9). `SyncBackend` is in `DaylineCore`; `CloudKitSyncBackend` (was
+`SyncMonitor`) conforms with no change in behaviour.
 
 ### Acceptance
 - Merging the same ops in any order gives the same state (property test). iCloud sync unchanged.
@@ -125,7 +125,10 @@ Follow the session protocol in `docs/prompts/README.md`. Read PROJECT.md §9 and
 
 ### Do
 1. Settings → Sync: iCloud or Dayline Server (URL, sign in with an invite, device token in the Keychain).
-2. Push the outbox and pull on launch, foreground, a socket while active and background refresh (no APNs; §8).
+2. Persist the device's `HybridClock`, `Replica` and last-synced `WireSnapshot` (Application Support, not the
+   store). Sync = export → `ChangeDetector` → push → pull → `Replica` → write the merged snapshot back through an
+   applier that updates fields in place (by UUID) and deletes what's gone, in one save. Run on launch, foreground,
+   after saves (debounced), a socket while active and background refresh (no APNs; §8).
 3. Switching backends uploads the local store; sync status shows server errors.
 
 ### Acceptance

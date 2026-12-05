@@ -346,7 +346,7 @@ private struct AccentChooser: View {
 
 /// Sync status, the iCloud switch, the Advanced Data Protection explainer (D5, D28), export/import and reset.
 struct SyncSettingsSection: View {
-    @Environment(SyncMonitor.self) private var monitor
+    @Environment(CloudKitSyncBackend.self) private var monitor
     @Environment(AppServices.self) private var services
     @Environment(SettingsStore.self) private var settings
     @AppStorage(SettingsKey.iCloudSyncEnabled) private var syncEnabled = true

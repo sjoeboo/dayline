@@ -56,7 +56,10 @@ xcrun simctl io booted screenshot shot.png
   - `DaylineRecurrence`: pure-Swift recurrence engine, plus the date value types `LocalDay` (floating `yyyy-MM-dd`),
     `TimeOfDay` (`dueMinute`) and `LogicalDay` (rollover-hour "today"). **No SwiftData.**
   - `DaylineParsing`: natural-language quick-add parser. **No SwiftData.**
-  - `DaylineImport`: Todoist/TickTick import and JSON export/import.
+  - `DaylineImport`: Todoist/TickTick import and JSON export/import. Re-exports `DaylineWire`.
+  - `DaylineWire`: export record types and the sync engine (`SyncOperation`, `HLC`/`HybridClock`, `Replica`,
+    `WireSnapshot`, `ChangeDetector`). **Foundation-only**, so the Linux server can use it (product
+    `DaylinePortable`). Foundation also has an `Operation`; ours is `SyncOperation`.
 
 ## Architecture rules (summary of PROJECT.md §3)
 
@@ -146,7 +149,7 @@ xcrun simctl io booted screenshot shot.png
 - Widgets/intents (prompt 16): code both targets compile is in `Shared/` (`SharedStore`, `Intents.swift`, colour and
   due-text helpers). The widget reads the app-group store and the settings copy in the app-group defaults (D31); pure
   shaping is `WidgetData` in `DaylineCore`. Only signed builds have the app group, so test widgets with a signed build.
-- Import/export (prompt 17): `DaylineImport` has the format (`DaylineExport`, documented in `docs/EXPORT_FORMAT.md`;
+- Import/export (prompt 17): `DaylineWire` has the format (`DaylineExport`, documented in `docs/EXPORT_FORMAT.md`;
   change both together, additively), `DaylineExporter`, the importers (`ImportDetector` picks one) and
   `ImportApplier` (apply/undo). Importers are pure and return an `ImportPlan`; only the applier touches the store.
   App side: `AppServices+Data.swift`, `DataSettings.swift`. Fixtures live in `Tests/DaylineImportTests/Fixtures`.

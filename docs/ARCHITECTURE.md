@@ -18,7 +18,8 @@ flowchart TB
         Parsing["DaylineParsing<br/>QuickAddParser, NameNormalization"]
         Models["DaylineModels<br/>SwiftData @Model types,<br/>VersionedSchema, palette"]
         Core["DaylineCore<br/>repositories, queries, rollover,<br/>agenda, notifications, settings, widget data"]
-        Import["DaylineImport<br/>export format, importers, applier"]
+        Wire["DaylineWire<br/>export format, sync operations,<br/>clock, merge (Foundation-only)"]
+        Import["DaylineImport<br/>importers, applier"]
     end
     App --> Shared
     Widgets --> Shared
@@ -31,6 +32,8 @@ flowchart TB
     Core --> Parsing
     Import --> Models
     Import --> Parsing
+    Import --> Wire
+    Wire --> Recurrence
     UITests -.launches.-> App
 ```
 
@@ -75,4 +78,5 @@ flowchart LR
 | A rule about tasks, lists, rollover, agenda, notifications | `DaylineCore`, with tests |
 | A screen or control | `App/Features/<Area>/`, thin, calling `AppServices` |
 | Platform-specific glue (EventKit, notifications, CloudKit, widgets reload) | `App/Platform/` |
+| Sync wire format, operations, merge | `DaylineWire` (Foundation-only: the server builds it on Linux) |
 | Code the widget also needs | `Shared/` |

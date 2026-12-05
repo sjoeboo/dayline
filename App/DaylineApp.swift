@@ -11,7 +11,7 @@ struct DaylineApp: App {
     @State private var appState: AppState
     @State private var services: AppServices
     @State private var settings: SettingsStore
-    @State private var syncMonitor: SyncMonitor
+    @State private var syncBackend: CloudKitSyncBackend
     @State private var calendarService = CalendarService()
     @State private var notifications: NotificationScheduler
     private let widgetReloader: WidgetReloader
@@ -36,7 +36,7 @@ struct DaylineApp: App {
         let appState = AppState()
         let settings = SettingsStore(useICloud: SettingsStore.isICloudSyncEnabled && iCloudContainer != nil)
         let services = AppServices(context: container.mainContext, appState: appState, settings: settings)
-        let syncMonitor = SyncMonitor(isCloudBacked: storage == .cloudKit, containerIdentifier: iCloudContainer)
+        let syncBackend = CloudKitSyncBackend(isCloudBacked: storage == .cloudKit, containerIdentifier: iCloudContainer)
         self.container = container
         SharedStore.register(container)
         widgetReloader = WidgetReloader(context: container.mainContext)
@@ -44,14 +44,14 @@ struct DaylineApp: App {
         _appState = State(initialValue: appState)
         _settings = State(initialValue: settings)
         _services = State(initialValue: services)
-        _syncMonitor = State(initialValue: syncMonitor)
+        _syncBackend = State(initialValue: syncBackend)
         let notifications = NotificationScheduler(services: services, settings: settings)
         _notifications = State(initialValue: notifications)
         settings.onChange = { notifications.scheduleReconcile() }
 
         // Duplicates can arrive from other devices at any time; merge on launch and after every import (D28).
         services.dedupe()
-        syncMonitor.onRemoteChanges = {
+        syncBackend.onRemoteChanges = {
             services.dedupe()
             appState.refreshToday()
             // Another device may have rescheduled the overdue tasks, or new ones arrived.
@@ -76,8 +76,8 @@ struct DaylineApp: App {
         #if DEBUG
             if SyncProbe.isActive {
                 SyncProbe.runLaunchCommands(services: services, settings: settings)
-                let merged = syncMonitor.onRemoteChanges
-                syncMonitor.onRemoteChanges = {
+                let merged = syncBackend.onRemoteChanges
+                syncBackend.onRemoteChanges = {
                     merged()
                     SyncProbe.dump(services: services, reason: "import")
                 }
@@ -105,7 +105,7 @@ struct DaylineApp: App {
                 .environment(appState)
                 .environment(services)
                 .environment(settings)
-                .environment(syncMonitor)
+                .environment(syncBackend)
                 .environment(calendarService)
                 .environment(notifications)
                 .preferredColorScheme(settings.settings.appearance.colorScheme)
@@ -128,7 +128,7 @@ struct DaylineApp: App {
             if let listID {
                 ListWindow(listID: listID, context: container.mainContext)
                     .environment(settings)
-                    .environment(syncMonitor)
+                    .environment(syncBackend)
                     .environment(calendarService)
                     .environment(notifications)
                     .preferredColorScheme(settings.settings.appearance.colorScheme)
@@ -143,7 +143,7 @@ struct DaylineApp: App {
                     .environment(appState)
                     .environment(services)
                     .environment(settings)
-                    .environment(syncMonitor)
+                    .environment(syncBackend)
                     .environment(calendarService)
                     .environment(notifications)
                     .modelContainer(container)
