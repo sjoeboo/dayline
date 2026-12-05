@@ -158,6 +158,11 @@ Search and `NameIcon` moved down to `DaylineParsing` so the server can use them.
 
 ## 31 — Visual refresh
 
+First pass done (D47): task cards in every list, the Today ring header, duration-sized blocks in Today, time ranges on
+timed rows. Principle 1 now covers chrome only. Still to do: task detail, schedule picker and settings in the card
+style; an iPhone tab bar (Today, Upcoming, Lists, Search) using the system `TabView`; checking the Mac look; the
+other README screenshots.
+
 ### Do
 1. Design pass toward a softer, card-based look (floating tab bar, today ring, estimate-sized blocks) in SwiftUI.
 2. Record what changes about principle 1 ("system components first") as a decision before building.

@@ -201,3 +201,6 @@ xcrun simctl io booted screenshot shot.png
   `DaylineExport`; `ServerStore.editTasks` turns the diff into server-stamped ops and logs it in `assistant_changes`
   for undo. People-written text goes under `untrusted_text`. Search (`SearchQuery`) and `NameIcon` live in
   `DaylineParsing` so the server shares them.
+- Cards (D47, prompt 31): rows go on cards with `.taskCard(isSelected:compact:)` and the list gets `.taskCardCanvas()`
+  (`TaskCard.swift`). Keep cards inside `List` (row background + insets) so selection, swipes and reorder stay
+  system; never swap the list for a `ScrollView`. The ring's numbers are `TodayProgress`, sizes `TaskCardMetrics`.
