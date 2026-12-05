@@ -14,17 +14,18 @@
 2. **Fast capture.** Adding a task must be one text field + Return. Natural language handles the rest.
 3. **Calm.** Few colors, generous spacing, no badges/gamification in v1.
 4. **Local-first feel.** Every action is instant against the local store; sync is a background concern.
-5. **Personal, single-user.** No collaboration, ever. This simplifies sync and data modeling.
+5. **Personal, no collaboration.** Nothing is ever shared between people. A self-hosted server can hold several
+   accounts, but each one is a private, isolated dataset (D46). This keeps sync and the data model simple.
 6. **Open and portable.** MIT license, JSON export of everything, documented data model.
 
 ## 2. Decisions log
 
 | # | Topic | Decision | Notes |
 |---|-------|----------|-------|
-| D1 | Platforms | iOS 26+, macOS 26+ (iPadOS comes free) | Web app deferred; arrives with a self-host server (§9) |
+| D1 | Platforms | iOS 26+, macOS 26+ (iPadOS comes free) | Apple only. No web or Android client planned; the self-host server has only an admin UI (D46) |
 | D2 | UI | SwiftUI, multiplatform target | AppKit/UIKit only where SwiftUI can't (e.g., Mac global hotkey, later) |
 | D3 | Persistence | SwiftData | Models must obey CloudKit rules (§4.1) |
-| D4 | Sync | SwiftData + CloudKit **private** database | `ModelConfiguration(cloudKitDatabase: .automatic)` |
+| D4 | Sync | SwiftData + CloudKit **private** database | `ModelConfiguration(cloudKitDatabase: .automatic)`. A self-hosted server is the alternative backend (D46) |
 | D5 | Encryption | No app-level crypto in v1. Rely on iCloud **Advanced Data Protection** | Explain in Settings → Sync & Privacy with a link to Apple's ADP docs |
 | D6 | Sharing | Never | No CKShare, no shared DB |
 | D7 | Hierarchy | Folder → List → Task → Subtask | One folder level; Inbox is **virtual** (tasks with `list == nil`) |
@@ -66,6 +67,7 @@
 | D44 | Completion undo | Completing returns a `CompletionUndo` per task (`TaskRepository.completeUndoably`): the previous `dueDay`, `recurrence` and checked subtask IDs. `undoCompletion` restores them and deletes the latest `Completion`. Needed because `uncomplete` can't reverse a repeating task's advance. Surfaced as a transient toast (`AppState.completionToast`), not the window `UndoManager`, so it works on iPhone without shake-to-undo | §5.2 |
 | D45 | Assistants (Siri, Shortcuts, Apple Intelligence) | The App Intents layer is how assistants drive Dayline, so it covers the everyday verbs: add, complete, reschedule (day only, keeps the time), move to list (empty = Inbox), set priority, add/remove tag (idempotent `TaskRepository.setTag`, not a toggle), search (the D37 search syntax), get today/overdue/list tasks, open task/list. `TaskEntity` exposes `@Property`s (due date, list, tags, priority, notes…) so Shortcuts and its "Use Model" action can reason over tasks. `TaskEntity` and `ListEntity` are `IndexedEntity`: the app keeps open tasks and unarchived lists in Spotlight (`SpotlightIndexer`), sending only what changed since the last pass (`SpotlightIndex` signatures + `IndexDiff`, state in Caches), and re-indexing tasks at rollover for the relative due text. Tapping a result runs `OpenTaskIntent` / `OpenListEntityIntent`. Ten App Shortcuts (the system maximum) | §5.10 |
 | D46 | "+" placement | Inside a list, every "+" adds to that list. The task list's "+" builds its placement from its own `selection` (not `AppState.selection`); the iPhone sidebar's "+" (its bottom bar can stay up over a pushed list) adds to the selected list or tag, else the Inbox. Default priority applies to both | `NewTaskPlacement.for(_:today:settings:)`, `.sidebarButton(_:settings:)`, `AppShellLogicTests` |
+| D46 | Self-hosted sync | Users pick a sync backend: **iCloud** (CloudKit, as today) or a **Dayline Server** they run. The server is Swift (Hummingbird) on Linux, shipped as one container image with SQLite on a volume. It reuses the Foundation-only `DaylineRecurrence` and `DaylineParsing`, so its rules match the apps'. Accounts are isolated (no sharing; principle 5); sign-up is by admin invite. Clients stay SwiftUI, Apple only, and keep SwiftData as the local store; repository writes also append per-field operations (hybrid logical clock + device id) to an outbox, and the server keeps an append-only op log per account with per-field last-writer-wins. The server also serves an MCP endpoint (scoped tokens, writes undoable) and a small server-rendered admin UI. Calendars stay on-device (EventKit); the server never sees them | §9 |
 | D24 | Notes Markdown | Own block reader (`MarkdownReader`: headings, lists, `[ ]` items, code, quotes, rules) + `AttributedString(markdown:)` for inline styles and links. No package | `swift-markdown-ui` is in maintenance mode; Apple `swift-markdown` brings cmark-gfm and still needs a renderer. Notes are short; a tested 150-line reader is the smaller risk |
 
 ## 3. Architecture
@@ -301,14 +303,46 @@ expansion, last rollover check day.
 ## 7. Milestones
 - **M1 (v1):** prompts 01–18 in `docs/prompts/`.
 - **M2:** Mac global quick-add hotkey, repeat-from-completion (`every!`), completion history & stats, repeat end conditions, search improvements.
-- **M3 (portability):** introduce a sync abstraction (`SyncBackend` protocol), JSON-based change log, Dropbox/WebDAV backends with client-side E2E encryption (libsodium / CryptoKit), self-host server and web client, Google Calendar direct integration.
+- **M3 (portability):** introduce a sync abstraction (`SyncBackend` protocol), JSON-based change log, Dropbox/WebDAV backends with client-side E2E encryption (libsodium / CryptoKit), self-hosted Dayline Server with MCP (D46, §9), Google Calendar direct integration.
 
 ## 8. Known risks
 - **SwiftData + CloudKit reliability.** Sync can fail silently after schema changes or OS updates. Mitigate with additive-only schemas, a visible sync status, `CKContainer.accountStatus` checks, and the JSON export as an escape hatch.
 - **Duplicates from concurrent creation** (e.g., the same tag created offline on two devices). Run a dedupe pass on launch and after remote changes: merge tags/lists with identical normalized names, re-pointing relationships.
 - **Floating dates vs notifications** across time-zone travel. Re-schedule notifications on `NSSystemTimeZoneDidChange`.
 - **Notification cap** (64 pending on iOS).
+- **No server push for self-hosters.** A self-hosted server can't send APNs pushes to the App Store app without
+  the app's signing key, so server sync relies on launch/foreground pulls, a socket while active and background
+  refresh (or a push relay we host later).
 
-## 9. Future: self-host & web (design notes only)
-Keep `DaylineModels` free of UI concerns, and keep the JSON export schema stable and versioned. That schema is the
-seed of the future sync wire format, so a server or web client can be built against it without touching SwiftData.
+## 9. Self-hosted server (D46)
+
+Status: design. Prompts 27–31 in `docs/ROADMAP.md`.
+
+**Components.**
+- `DaylineWire` (new, Foundation-only): the export record types (D32) plus operations, the hybrid logical clock and
+  per-field merge. Shared by the apps and the server.
+- `DaylineServer` (new Swift package, Linux): Hummingbird HTTP, SQLite, accounts and tokens, the op-log sync API, the
+  MCP endpoint and the admin UI. One container image (multi-stage `swift` build, slim runtime, amd64/arm64), data on
+  a mounted volume, configured by environment variables.
+- Apps: a `SyncBackend` protocol with `CloudKitBackend` (today's behaviour) and `ServerBackend`. The user chooses one
+  in Settings → Sync; switching uploads the local store to the new backend.
+
+**Sync model.** Every write already goes through `TaskRepository` / `OrganizationRepository`; they also record
+`Operation(entity, id, field, value, hlc, deviceID)` in a local outbox. `ServerBackend` pushes the outbox and pulls ops
+newer than its cursor, applying them per field (last writer by HLC wins; deletes are tombstones). The server stores
+ops per account and a materialized current state for MCP and new devices. Synced settings travel as ops on a
+settings entity instead of the iCloud key-value store.
+
+**Server-side rules.** The server applies the same rules as the apps when it is the writer (MCP): completing a
+repeating task advances it with `RecurrenceEngine`, quick-add text goes through `QuickAddParser`. Logical day and
+rollover need the user's time zone and rollover hour, which are synced settings.
+
+**Accounts.** Isolated datasets, no sharing. The first run creates an admin from environment variables; others join by
+invite link. Tokens: device sync tokens, and MCP tokens scoped `read` or `write`.
+
+**MCP.** Streamable HTTP at `/mcp`, off until the admin enables it. Tools mirror the App Intents verbs (D45): add,
+complete, reschedule, move, set priority, tag, search (D37 syntax), today/overdue/list. Free text is returned marked
+as untrusted. Every MCP write is recorded so the user can undo it.
+
+**Out of scope.** Web and Android clients, sharing, server access to calendars, Dropbox/WebDAV backends (until there is
+demand).

@@ -94,9 +94,58 @@ tool-based audit.
 
 ---
 
-## M3: portability (design notes in PROJECT.md §9)
+## M3: self-hosted sync (PROJECT.md D46, §9)
 
-- **27 — Sync abstraction:** a `SyncBackend` protocol and a JSON change log built on the export format.
-- **28 — Dropbox/WebDAV backends** with client-side end-to-end encryption (CryptoKit).
-- **29 — Self-hosted server and web client** against the same wire format.
-- **30 — Google Calendar** direct integration.
+## 27 — Operation log and `SyncBackend`
+
+Follow the session protocol in `docs/prompts/README.md`. Read PROJECT.md §9 and EXPORT_FORMAT.md.
+
+### Do
+1. New Foundation-only module `DaylineWire`: move the export record types out of `DaylineImport`; add `Operation`, a
+   hybrid logical clock and per-field merge (last writer wins, tombstones), with table tests.
+2. `TaskRepository` / `OrganizationRepository` (and settings) record operations in a local outbox on every write.
+3. A `SyncBackend` protocol; wrap today's CloudKit behaviour as `CloudKitBackend` with no change in behaviour.
+
+### Acceptance
+- Merging the same ops in any order gives the same state (property test). iCloud sync unchanged.
+
+## 28 — Dayline Server core
+
+### Do
+1. `Server/` Swift package (Linux): Hummingbird, SQLite, depends on `DaylineWire`, `DaylineRecurrence`,
+   `DaylineParsing`.
+2. Accounts (admin from env on first run, invite links), device tokens, `POST /sync/push`, `GET /sync/pull?cursor=`.
+3. Server-rendered admin UI in the Dayline palette: users, invites, tokens, settings.
+4. `Dockerfile` (multi-stage, amd64/arm64), `compose.yaml`, `docs/SELF_HOSTING.md`; CI builds and tests on Linux.
+
+### Acceptance
+- `docker compose up` gives a working server; two simulated devices converge through it.
+
+## 29 — `ServerBackend` in the apps
+
+### Do
+1. Settings → Sync: iCloud or Dayline Server (URL, sign in with an invite, device token in the Keychain).
+2. Push the outbox and pull on launch, foreground, a socket while active and background refresh (no APNs; §8).
+3. Switching backends uploads the local store; sync status shows server errors.
+
+### Acceptance
+- An iPhone and a Mac on one server converge offline-then-online; widgets and notifications follow pulled changes.
+
+## 30 — MCP endpoint
+
+### Do
+1. Streamable HTTP `/mcp`, off by default; `read` / `write` tokens from the admin UI and the user's account page.
+2. Tools mirror the D45 verbs, applying recurrence and quick-add parsing on the server; free text marked untrusted.
+3. Each MCP write is recorded and undoable.
+
+### Acceptance
+- Claude completes a repeating task through MCP and the apps show the next occurrence.
+
+## 31 — Visual refresh
+
+### Do
+1. Design pass toward a softer, card-based look (floating tab bar, today ring, estimate-sized blocks) in SwiftUI.
+2. Record what changes about principle 1 ("system components first") as a decision before building.
+
+### Later
+- Dropbox/WebDAV backends with client-side E2E encryption; Google Calendar direct integration.
