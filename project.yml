@@ -63,7 +63,12 @@ targets:
           - UIInterfaceOrientationPortraitUpsideDown
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
-        UIBackgroundModes: [remote-notification]
+        UIBackgroundModes: [remote-notification, fetch]
+        # Dayline Server sync (D46): background refresh, and plain http only for servers on this network.
+        BGTaskSchedulerPermittedIdentifiers: [dayline.server-sync]
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+        NSLocalNetworkUsageDescription: "Dayline connects to your Dayline Server when it's on this network."
         DaylineAppGroup: $(DAYLINE_APP_GROUP)
         DaylineICloudContainer: $(DAYLINE_ICLOUD_CONTAINER)
         DaylineCloudKitEnabled: $(DAYLINE_CLOUDKIT_ENABLED)

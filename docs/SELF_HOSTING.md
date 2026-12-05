@@ -29,7 +29,8 @@ docker run -d --name dayline -p 8080:8080 -v dayline-data:/data \
 
 ### Put it behind HTTPS
 
-The apps only sign in over HTTPS, so put the server behind a reverse proxy that handles TLS. With
+The apps only sign in over HTTPS (plain HTTP works only for addresses on your own network, such as `localhost`,
+`.local` names and private IP addresses), so put the server behind a reverse proxy that handles TLS. With
 [Caddy](https://caddyserver.com):
 
 ```
@@ -54,7 +55,9 @@ Set `DAYLINE_PUBLIC_URL` to that address so invite links point at it.
 ## Use it
 
 - **Add people:** Administration → Create invite link, and send them the link. Each link works once, for 7 days.
-- **Connect the apps:** in Dayline, Settings → Sync → Dayline Server, enter the server's address and sign in.
+- **Connect the apps:** in Dayline, Settings → Sync & Privacy → Sync With → Dayline Server, then reopen Dayline and
+  sign in with the server's address, or paste an invite link there to create the account. Each device syncs when it
+  opens or comes to the front, a few seconds after a change, and every few minutes while it's open.
 - **Devices:** the Account page lists signed-in devices and browsers; revoke one to sign it out.
 - **Assistants (MCP):** an administrator turns on assistant access (Administration → Server). Then each person can
   create a token on their Account page, read-only or allowed to change tasks, and give it with the MCP address

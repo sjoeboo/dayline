@@ -48,7 +48,7 @@
 | D25 | Schedule picker semantics | Edits a `ScheduleDraft`; nothing is written until Done. "No Date" clears time, duration, repeat and reminders. A time, repeat or reminder with no day starts today. Preset repeats follow the day; editing a repeat moves the day to its first occurrence on or after it. "This Weekend" = the coming Saturday (today on Sat/Sun). Duration stays nil unless chosen (D13's 30 min is the agenda's default). Typed text uses the quick-add grammar for the schedule only; a time alone keeps the picked day. With several tasks, only the parts the user changed are applied | `ScheduleDraft` in `DaylineCore`, see `ScheduleDraftTests` |
 | D26 | Quick-add UI | Attributed `TextEditor` (iOS/macOS 26 rich text), highlighting applied in place after a 40 ms pause (writing attributes mid-keystroke drops input). Un-apply via the summary chips (tapping editable text has to place the caret). `#`/`@` suggestions are an inline strip under the field, not a popover (a popover takes keyboard focus); Tab takes the first. An unknown `#list` is created on add (chip reads "New list ‘X’"); unknown `@tags` too. Context defaults (list, tag, Today) show as dashed chips and can be removed; parsed values win. Return adds and keeps the field; ⌘/⇧Return adds and opens the task. Undo is registered with the window's `UndoManager` and offered in a 5 s receipt | `QuickAddCatalog`/`QuickAddDraft`/`QuickAddPlan` in `DaylineCore`, `QuickAddTests`, `DaylineUITests` |
 | D27 | Colors & names | `colorHex` stores a palette key (`"green"`) or a custom `#RRGGBB`; old palette hex values read as their key. `DaylinePalette` has 13 colors, each with light/dark variants at WCAG AA (4.5:1) on row backgrounds (`PaletteTests`). Names are stored `NameNormalization.clean` (trim, single spaces, NFC) and matched by `key` (also case/diacritic/width-folded, variation selectors dropped; emoji kept). A list named "🏠 Home" matches `#Home`, `#home`, `#🏠 Home` and `#"🏠 Home"`: the parser receives known list names so a `#` can span several words. A list with a symbol icon shows its full name; without one, a leading emoji is the icon | No schema change: one field, two forms |
-| D28 | Sync hardening | CloudKit container passed explicitly; unsigned builds (`DAYLINE_CLOUDKIT_ENABLED = NO`) never touch CloudKit. `SyncMonitor` (now `CloudKitSyncBackend`, D46) shows status from mirroring events + account status. `DedupeService` merges same-named folders/tags, same-named lists in the same folder, and duplicate dismissed events on launch and after each import; survivor = oldest `createdAt`, ties (and tags) by smallest UUID, so every device agrees. Synced prefs: `SyncedSettingsStore` (iCloud KVS + `UserDefaults` copy). Device "iCloud Sync" switch applies on relaunch | docs/SYNC.md |
+| D28 | Sync hardening | CloudKit container passed explicitly; unsigned builds (`DAYLINE_CLOUDKIT_ENABLED = NO`) never touch CloudKit. `SyncMonitor` (now `CloudKitSyncBackend`, D46) shows status from mirroring events + account status. `DedupeService` merges same-named folders/tags, same-named lists in the same folder, and duplicate dismissed events on launch and after each import; survivor = oldest `createdAt`, ties (and tags) by smallest UUID, so every device agrees. Synced prefs: `SyncedSettingsStore` (iCloud KVS + `UserDefaults` copy). Device sync choice ("Sync With", D46) applies on relaunch | docs/SYNC.md |
 | D29 | Reminders | Planner/diff/scheduler split; soonest 60 requests; snoozes are one-off requests outside the plan; permission asked on the first reminder-producing edit | §5.9 |
 | D30 | Settings | `DaylineSettings` holds every preference; `SettingsRegistry` decides synced vs device; `SettingsStore` writes only changed keys. Default list applies where the view implies none (not Inbox). Reset Local Data is disabled while iCloud Sync is on (it would delete everywhere). Acknowledgements come from `scripts/acknowledgements.sh` (none today) | §5.12 |
 | D31 | Widgets | The widget opens the same SwiftData store in the app group, local-only (CloudKit stays in the app). Settings reach it through a copy of `DaylineSettings.values()` the app mirrors into the app-group defaults. Timelines refresh at the next logical-day boundary and on app saves (debounced 1 s). Widget/intent code shared by both targets lives in `Shared/` | §5.10 |
@@ -316,7 +316,8 @@ expansion, last rollover check day.
 
 ## 9. Self-hosted server (D46)
 
-Status: design. Prompts 27–31 in `docs/ROADMAP.md`.
+Status: prompts 27–29 built (wire format, server, app backend); MCP (30) and the visual refresh (31) to come. See
+`docs/ROADMAP.md` and `docs/SELF_HOSTING.md`.
 
 **Components.**
 - `DaylineWire` (new, Foundation-only): the export record types (D32) plus operations, the hybrid logical clock and
@@ -324,8 +325,14 @@ Status: design. Prompts 27–31 in `docs/ROADMAP.md`.
 - `DaylineServer` (new Swift package, Linux): Hummingbird HTTP, SQLite, accounts and tokens, the op-log sync API, the
   MCP endpoint and the admin UI. One container image (multi-stage `swift` build, slim runtime, amd64/arm64), data on
   a mounted volume, configured by environment variables.
-- Apps: a `SyncBackend` protocol with `CloudKitBackend` (today's behaviour) and `ServerBackend`. The user chooses one
-  in Settings → Sync; switching uploads the local store to the new backend.
+- Apps: a `SyncBackend` protocol with `CloudKitSyncBackend` (today's behaviour) and `ServerSyncBackend`;
+  `SyncController` holds both and the device's `SyncService` (iCloud, server or off). The choice is device-local and
+  read at launch (it replaces the old iCloud switch, which still decides when nothing is chosen): with the server or
+  off, the same on-disk store opens without CloudKit and preferences stay off the iCloud key-value store. Switching
+  to a server uploads the local store on the first sync. Sign-in: server address (or an invite link, which creates
+  the account), username and password; the device token is in the keychain (this device only), the address and
+  username in the defaults, and the sync state (`ServerSyncState`: clock, cursor, merged replica) in
+  Application Support. Signing out keeps the tasks and forgets the state. Reset Local Data is off while signed in.
 
 **Sync model.** Local changes are found by comparison, not recorded as they happen: the widget and share extension
 write from other processes, and imports, dedupe and rollover write outside the repositories, so a write-time outbox
@@ -339,6 +346,12 @@ rules would (task → Inbox, list → no folder, tag dropped, orphan subtask rem
 (`tagIDs`), so two devices tagging one task offline keep the later set. The server stores
 ops per account and a materialized current state for MCP and new devices. Synced settings travel as ops on a
 settings entity instead of the iCloud key-value store.
+
+On a device's first sync with an account, entities without their own `updatedAt` (settings, tags, subtasks) keep
+the server's values: a new device's defaults would otherwise win. The app syncs at launch, when it comes to the
+front, 2 seconds after a save (not the engine's own), every 5 minutes while running, and from iOS background
+refresh; there is no push (§8). Writing the merged state back changes models in place by UUID, in one save, and
+only what other devices changed, laid over a fresh snapshot so edits made during the network calls survive.
 
 **Server-side rules.** The server applies the same rules as the apps when it is the writer (MCP): completing a
 repeating task advances it with `RecurrenceEngine`, quick-add text goes through `QuickAddParser`. Logical day and

@@ -126,6 +126,11 @@ Linux in the image). First run without `DAYLINE_ADMIN_*` logs a one-time admin s
 
 ## 29 — `ServerBackend` in the apps
 
+Done. `DaylineSync` (package): `ServerClient`, `ServerSyncEngine`, `SnapshotApplier`. App: `ServerSyncBackend`,
+`SyncController`, the Sync With picker and server sign-in in Settings → Sync & Privacy. Instead of a socket, it syncs
+every 5 minutes while running (plus launch, foreground, 2 s after saves, and iOS background refresh). Verified with the
+iPhone simulator and a second device scripted over the API; a real iPhone + Mac run is still to do.
+
 ### Do
 1. Settings → Sync: iCloud or Dayline Server (URL, sign in with an invite, device token in the Keychain).
 2. Persist the device's `HybridClock`, `Replica` and last-synced `WireSnapshot` (Application Support, not the

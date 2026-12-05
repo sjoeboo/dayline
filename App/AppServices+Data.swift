@@ -9,9 +9,7 @@ import UniformTypeIdentifiers
 extension AppServices {
     /// Everything, plus the synced preferences (device-local ones never leave the device).
     func exportDocument(settings: SettingsStore) throws -> DaylineExport {
-        let synced = settings.settings.values()
-            .filter { SettingsRegistry.scopes[$0.key] == .synced }
-            .compactMapValues(SettingValue.init)
+        let synced = settings.syncedValues
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
         #if os(macOS)
             let platform = "macOS"
@@ -41,9 +39,7 @@ extension AppServices {
     ) throws -> ImportApplier.Result {
         let result = try ImportApplier.apply(plan, to: context, conflict: conflict, now: appState.now())
         if restoreSettings, !plan.payload.settings.isEmpty {
-            let current = settings.settings.values()
-            let imported = plan.payload.settings.filter { SettingsRegistry.scopes[$0.key] == .synced }
-            settings.settings = DaylineSettings(values: { imported[$0]?.value ?? current[$0] })
+            settings.apply(synced: plan.payload.settings)
         }
         return result
     }

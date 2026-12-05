@@ -8,7 +8,7 @@ let package = Package(
         .library(
             name: "DaylineKit",
             targets: [
-                "DaylineModels", "DaylineCore", "DaylineRecurrence", "DaylineParsing", "DaylineImport", "DaylineWire",
+                "DaylineModels", "DaylineCore", "DaylineRecurrence", "DaylineParsing", "DaylineImport", "DaylineWire", "DaylineSync",
             ]
         ),
         // The Foundation-only modules, for the Linux sync server (D46): no SwiftData.
@@ -27,10 +27,14 @@ let package = Package(
         .target(
             name: "DaylineImport", dependencies: ["DaylineModels", "DaylineParsing", "DaylineRecurrence", "DaylineWire"]),
 
+        // Sync with a Dayline Server (D46): the HTTP client, the engine and the store applier.
+        .target(name: "DaylineSync", dependencies: ["DaylineImport", "DaylineModels", "DaylineWire"]),
+
         .testTarget(name: "DaylineModelsTests", dependencies: ["DaylineModels"]),
         .testTarget(name: "DaylineCoreTests", dependencies: ["DaylineCore", "DaylineParsing"]),
         .testTarget(name: "DaylineRecurrenceTests", dependencies: ["DaylineRecurrence"]),
         .testTarget(name: "DaylineParsingTests", dependencies: ["DaylineParsing"]),
+        .testTarget(name: "DaylineSyncTests", dependencies: ["DaylineSync", "DaylineCore"]),
         .testTarget(name: "DaylineWireTests", dependencies: ["DaylineWire", "DaylineRecurrence"]),
         .testTarget(
             name: "DaylineImportTests", dependencies: ["DaylineImport", "DaylineModels", "DaylineRecurrence"],

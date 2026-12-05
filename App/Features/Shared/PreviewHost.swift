@@ -30,7 +30,12 @@ struct PreviewHost<Content: View>: View {
             .environment(appState)
             .environment(services)
             .environment(settings)
-            .environment(CloudKitSyncBackend(isCloudBacked: false, containerIdentifier: nil))
+            .environment(
+                SyncController(
+                    service: .off, iCloud: CloudKitSyncBackend(isCloudBacked: false, containerIdentifier: nil),
+                    server: ServerSyncBackend(
+                        isActive: false, context: container.mainContext, now: { .now }, settings: { [:] }))
+            )
             .environment(CalendarService())
             .environment(NotificationScheduler(services: services, settings: settings))
             .modelContainer(container)

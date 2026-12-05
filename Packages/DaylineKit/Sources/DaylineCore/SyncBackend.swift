@@ -21,3 +21,17 @@ public protocol SyncBackend: AnyObject {
     /// their own (CloudKit) may ignore it.
     func requestSync()
 }
+
+/// Where this device syncs (D46). Device-local and read at launch: the store opens with CloudKit only for `.iCloud`.
+public enum SyncService: String, CaseIterable, Sendable {
+    case iCloud
+    case server
+    /// Nothing leaves this device.
+    case off
+
+    /// The stored choice; before D46 there was only the iCloud switch, so a missing choice follows that.
+    public static func resolve(stored: String?, legacyICloudEnabled: Bool?) -> SyncService {
+        if let stored, let service = SyncService(rawValue: stored) { return service }
+        return legacyICloudEnabled == false ? .off : .iCloud
+    }
+}

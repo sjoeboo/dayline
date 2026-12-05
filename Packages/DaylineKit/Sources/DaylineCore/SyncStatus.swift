@@ -25,8 +25,10 @@ public struct SyncStatus: Equatable, Sendable {
     private var running: Set<Activity> = []
     private var account: Account = .unknown
 
-    public init(enabled: Bool) {
+    /// - Parameter lastSync: When a backend that remembers it (the server's) last synced.
+    public init(enabled: Bool, lastSync: Date? = nil) {
         state = enabled ? .idle : .disabled
+        lastImport = enabled ? lastSync : nil
     }
 
     /// The latest successful import or export.
@@ -48,6 +50,20 @@ public struct SyncStatus: Equatable, Sendable {
                 lastError = nil
             }
         }
+    }
+
+    /// A server account that isn't signed in (D46): shown like a missing iCloud account, with the server's reason.
+    public mutating func needsSignIn(_ message: String) {
+        guard state != .disabled else { return }
+        running = []
+        state = .noAccount
+        lastError = message
+    }
+
+    public mutating func signedIn() {
+        guard state == .noAccount else { return }
+        state = .idle
+        lastError = nil
     }
 
     public mutating func started(_ activity: Activity) {

@@ -36,6 +36,8 @@ struct SettingsTests {
 
     @Test(arguments: [
         SettingsKey.notificationsEnabled, SettingsKey.launchView, SettingsKey.iCloudSyncEnabled,
+        SettingsKey.syncService,
+        SettingsKey.serverURL, SettingsKey.serverUsername, SettingsKey.serverUserID, SettingsKey.syncDeviceID,
         SettingsKey.hiddenCalendarIDs, SettingsKey.lastRolloverCheckDay, SettingsKey.sidebarArchivedExpanded,
     ])
     func deviceLocal(_ key: String) {
@@ -117,6 +119,20 @@ struct SettingsTests {
             [task], settings: settings, now: instant("2026-12-01T10:00:00-05:00"),
             calendar: calendar("America/New_York"))
         #expect(planned.map(\.offset) == [15])
+    }
+}
+
+@Suite struct SyncServiceTests {
+    @Test func storedChoiceWins() {
+        #expect(SyncService.resolve(stored: "server", legacyICloudEnabled: false) == .server)
+        #expect(SyncService.resolve(stored: "off", legacyICloudEnabled: true) == .off)
+    }
+
+    @Test func withoutAChoiceTheOldICloudSwitchDecides() {
+        #expect(SyncService.resolve(stored: nil, legacyICloudEnabled: nil) == .iCloud)
+        #expect(SyncService.resolve(stored: nil, legacyICloudEnabled: true) == .iCloud)
+        #expect(SyncService.resolve(stored: nil, legacyICloudEnabled: false) == .off)
+        #expect(SyncService.resolve(stored: "dropbox", legacyICloudEnabled: false) == .off)
     }
 }
 

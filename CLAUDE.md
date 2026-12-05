@@ -190,3 +190,9 @@ xcrun simctl io booted screenshot shot.png
   `SharedStore.task/list/tag(_:)` (throw `DaylineIntentError`), write through `TaskRepository`, reload widgets and, when
   a date changes, call `IntentEffects.removePendingReminders`. Spotlight: `SpotlightIndexer` (app only, not in-memory)
   diffs `SpotlightIndex` signatures; bump `SpotlightIndex.version` when the indexed fields change.
+- Server sync in the apps (D46, prompt 29): the engine is `DaylineSync` (`ServerClient`, `ServerSyncEngine`,
+  `SnapshotApplier`; tests use a `FakeServer`). The app has `ServerSyncBackend` (account, keychain token, state file,
+  triggers) and `SyncController` (env object: the launch-time `SyncService` and both backends); views read
+  `sync.active.status`, never a concrete backend. Choose the service with the device key `syncService`
+  (`iCloud`/`server`/`off`), e.g. `xcrun simctl spawn <udid> defaults write <bundle id> syncService server`. Signed and
+  NoSigning simulator builds both use the bundle ID from `Config/Local.xcconfig` when it exists.

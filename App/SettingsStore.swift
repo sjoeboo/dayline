@@ -1,4 +1,5 @@
 import DaylineCore
+import DaylineImport
 import DaylineModels
 import Foundation
 import Observation
@@ -20,12 +21,15 @@ final class SettingsStore {
     /// Called after any settings change (local or from iCloud).
     @ObservationIgnored var onChange: () -> Void = {}
 
-    /// Whether iCloud sync (data and preferences) is on for this device. Device-local; read at launch.
-    static var isICloudSyncEnabled: Bool {
-        UserDefaults.standard.object(forKey: SettingsKey.iCloudSyncEnabled) as? Bool ?? true
+    /// Where this device syncs (data and preferences). Device-local; read at launch (D46).
+    static var syncService: SyncService {
+        let defaults = UserDefaults.standard
+        return SyncService.resolve(
+            stored: defaults.string(forKey: SettingsKey.syncService),
+            legacyICloudEnabled: defaults.object(forKey: SettingsKey.iCloudSyncEnabled) as? Bool)
     }
 
-    init(defaults: UserDefaults = .standard, useICloud: Bool = SettingsStore.isICloudSyncEnabled) {
+    init(defaults: UserDefaults = .standard, useICloud: Bool = SettingsStore.syncService == .iCloud) {
         let cloud: KeyValueStoring? =
             useICloud && FileManager.default.ubiquityIdentityToken != nil
             ? UbiquitousKeyValueStore(.default) : nil
@@ -79,6 +83,19 @@ final class SettingsStore {
 
     private static func equal(_ lhs: Any?, _ rhs: Any) -> Bool {
         (lhs as? NSObject)?.isEqual(rhs) ?? false
+    }
+
+    /// The synced preferences as wire values: what export and server sync send.
+    var syncedValues: [String: SettingValue] {
+        settings.values().filter { SettingsRegistry.scopes[$0.key] == .synced }.compactMapValues(SettingValue.init)
+    }
+
+    /// Takes synced preferences from elsewhere (an import or another device through the server); the rest stay.
+    func apply(synced values: [String: SettingValue]) {
+        let current = settings.values()
+        let incoming = values.filter { SettingsRegistry.scopes[$0.key] == .synced }
+        guard !incoming.isEmpty else { return }
+        settings = DaylineSettings(values: { incoming[$0]?.value ?? current[$0] })
     }
 
     /// Erases this device's preferences (Reset Local Data). Synced ones come back from iCloud if sync is on.

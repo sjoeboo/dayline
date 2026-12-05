@@ -36,10 +36,12 @@ struct NotificationPermissionHint: View {
     }
 }
 
-/// "Synced 2 min ago", "Syncing…", "iCloud off" and so on, with an icon.
+/// "Synced 2 min ago", "Syncing…", "Sync off" and so on, with an icon, for whichever service this device uses.
 struct SyncStatusLabel: View {
     var showsDetail = false
-    @Environment(CloudKitSyncBackend.self) private var monitor
+    @Environment(SyncController.self) private var sync
+    private var status: SyncStatus { sync.active.status }
+    private var isServer: Bool { sync.service == .server }
 
     /// Ticks once a minute so "Synced 2 min ago" stays current. (A `TimelineView` here stretches inside form rows.)
     @State private var now = Date()
@@ -49,7 +51,7 @@ struct SyncStatusLabel: View {
             Text(text(now: now))
         } icon: {
             Image(systemName: symbol).foregroundStyle(tint)
-                .symbolEffect(.pulse, isActive: monitor.status.state == .syncing)
+                .symbolEffect(.pulse, isActive: status.state == .syncing)
         }
         .font(showsDetail ? .body : .caption)
         .foregroundStyle(.secondary)
@@ -63,10 +65,10 @@ struct SyncStatusLabel: View {
     }
 
     private func text(now: Date) -> String {
-        let status = monitor.status
         switch status.state {
-        case .disabled: return String(localized: "iCloud sync off")
-        case .noAccount: return String(localized: "Not signed in to iCloud")
+        case .disabled: return String(localized: "Sync off")
+        case .noAccount:
+            return isServer ? String(localized: "Not signed in") : String(localized: "Not signed in to iCloud")
         case .syncing: return String(localized: "Syncing…")
         case .error: return String(localized: "Sync problem")
         case .idle:
@@ -78,17 +80,17 @@ struct SyncStatusLabel: View {
     }
 
     private var symbol: String {
-        switch monitor.status.state {
-        case .disabled: "icloud.slash"
+        switch status.state {
+        case .disabled: isServer ? "xmark.circle" : "icloud.slash"
         case .noAccount: "person.crop.circle.badge.exclamationmark"
-        case .syncing: "arrow.triangle.2.circlepath.icloud"
-        case .error: "exclamationmark.icloud"
-        case .idle: "checkmark.icloud"
+        case .syncing: isServer ? "arrow.triangle.2.circlepath" : "arrow.triangle.2.circlepath.icloud"
+        case .error: isServer ? "exclamationmark.triangle" : "exclamationmark.icloud"
+        case .idle: isServer ? "checkmark.circle" : "checkmark.icloud"
         }
     }
 
     private var tint: Color {
-        switch monitor.status.state {
+        switch status.state {
         case .error, .noAccount: .orange
         default: .secondary
         }
