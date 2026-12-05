@@ -2,10 +2,12 @@
 # below). Put it behind HTTPS (a reverse proxy such as Caddy) before signing in from devices. docs/SELF_HOSTING.md.
 services:
   dayline:
+    # Published by CI for every build of main; pin a build number (e.g. :512) rather than latest if you like.
+    # `docker compose build` builds it from this checkout instead.
+    image: ghcr.io/sjoeboo/dayline-server:latest
     build:
       context: .
       dockerfile: Server/Dockerfile
-    image: dayline-server
     restart: unless-stopped
     ports:
       - "8080:8080"

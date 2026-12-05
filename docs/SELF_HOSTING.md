@@ -10,8 +10,12 @@ assistants access to your tasks over MCP, if you turn that on.
 
 ## Run it
 
+CI publishes a multi-arch image (amd64 and arm64) for every build of `main`:
+`ghcr.io/sjoeboo/dayline-server`, tagged `latest`, with the build number (the same as the TestFlight build of the apps,
+so you can pair them) and as `sha-<commit>`. Pin a build number in production and upgrade on purpose.
+
 ```bash
-docker compose up -d        # from the repository root
+docker compose up -d        # from the repository root (or just compose.yaml); pulls the image
 docker compose logs dayline # shows a one-time link that creates the administrator
 ```
 
@@ -22,10 +26,15 @@ there are no accounts).
 Without Compose:
 
 ```bash
-docker build -f Server/Dockerfile -t dayline-server .
 docker run -d --name dayline -p 8080:8080 -v dayline-data:/data \
-  -e DAYLINE_PUBLIC_URL=https://dayline.example.com dayline-server
+  -e DAYLINE_PUBLIC_URL=https://dayline.example.com ghcr.io/sjoeboo/dayline-server:latest
 ```
+
+To build the image yourself instead: `docker build -f Server/Dockerfile -t dayline-server .` from the repository root
+(or `docker compose build`).
+
+Upgrading: `docker compose pull && docker compose up -d`. The server migrates its database on start; back up first
+([Back up](#back-up)).
 
 ### Put it behind HTTPS
 

@@ -56,6 +56,17 @@ done
 
 If one is missing, the job's first step fails and names it.
 
+### Server image
+
+The `server-image` jobs publish Dayline Server to `ghcr.io/sjoeboo/dayline-server` on the same pushes, after the
+server's Linux tests pass: amd64 and arm64 built natively, joined into one tag. Tags: `latest` (main only), the build
+number (`git rev-list --count HEAD`, as for TestFlight) and `sha-<commit>`. No secrets: the job's `GITHUB_TOKEN`
+has `packages: write`.
+
+One-time: after the first publish, open the package (your profile → Packages → dayline-server) → Package settings →
+Change visibility → **Public**, so people can pull it without signing in. New packages start private. The image's
+source label links it to this repository.
+
 ### Pull request checks
 
 Pull requests run `build-and-test` too, but nothing makes a merge wait for it. Hosted macOS runners can queue for
