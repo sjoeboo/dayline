@@ -1,5 +1,6 @@
 import DaylineCore
 import DaylineModels
+import DaylineSync
 import SwiftData
 import SwiftUI
 
@@ -344,13 +345,17 @@ private struct AccentChooser: View {
 
 // MARK: - Sync & Privacy
 
-/// Sync status, the iCloud switch, the Advanced Data Protection explainer (D5, D28), export/import and reset.
+/// Sync status, the sync service (iCloud, Dayline Server or off; D47), the server account, the Advanced Data
+/// Protection explainer (D5, D28) and reset. Export and import have their own page (`DataSettings`).
 struct SyncSettingsSection: View {
-    @Environment(SyncMonitor.self) private var monitor
+    @Environment(SyncController.self) private var sync
     @Environment(AppServices.self) private var services
     @Environment(SettingsStore.self) private var settings
-    @AppStorage(SettingsKey.iCloudSyncEnabled) private var syncEnabled = true
+    /// Device-local and read at launch, so a change shows "takes effect next time".
+    @AppStorage(SettingsKey.syncService) private var chosen = SettingsStore.syncService.rawValue
     @State private var resetStep = 0
+
+    private var choice: SyncService { SyncService(rawValue: chosen) ?? .iCloud }
 
     var body: some View {
         Section {
@@ -359,16 +364,19 @@ struct SyncSettingsSection: View {
                 Spacer()
                 SyncStatusLabel(showsDetail: true)
             }
-            if let error = monitor.status.lastError {
+            if let error = sync.active.status.lastError {
                 Text(error).font(.footnote).foregroundStyle(.secondary)
             }
-            Toggle("iCloud Sync", isOn: $syncEnabled)
-                .disabled(!monitor.isAvailable)
-            if !monitor.isAvailable {
+            Picker("Sync With", selection: $chosen) {
+                Text("iCloud").tag(SyncService.iCloud.rawValue)
+                Text("Dayline Server").tag(SyncService.server.rawValue)
+                Text("Off").tag(SyncService.off.rawValue)
+            }
+            if choice == .iCloud, !sync.iCloud.isAvailable {
                 Label("This build doesn't include iCloud, so tasks stay on this device.", systemImage: "info.circle")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
-            } else if syncEnabled != monitor.isCloudBacked {
+            } else if choice != sync.service {
                 Label("Takes effect the next time Dayline opens.", systemImage: "arrow.clockwise")
                     .font(.footnote)
                     .foregroundStyle(.orange)
@@ -376,38 +384,50 @@ struct SyncSettingsSection: View {
         } header: {
             Text("Sync")
         } footer: {
-            Text(
-                "Your tasks sync through your private iCloud database. Turning sync off keeps them on this device only; nothing is deleted from iCloud."
-            )
+            switch choice {
+            case .iCloud:
+                Text(
+                    "Your tasks sync through your private iCloud database. Switching away keeps them on this device; nothing is deleted from iCloud."
+                )
+            case .server:
+                Text("Your tasks sync through a Dayline Server that you or someone you trust runs.")
+            case .off:
+                Text("Your tasks stay on this device only.")
+            }
         }
+
+        if choice == .server { ServerAccountSection() }
 
         Section("Privacy") {
-            Text(
-                "Dayline doesn't add its own encryption. With Advanced Data Protection turned on for your Apple Account, your iCloud data, including Dayline's, is end-to-end encrypted and only your trusted devices can read it."
-            )
-            .font(.callout)
-            Link(
-                "About Advanced Data Protection",
-                destination: URL(string: "https://support.apple.com/en-us/102651")!)
-        }
-
-        Section {
-            Button("Export Everything…", systemImage: "square.and.arrow.up") {}.disabled(true)
-            Button("Import…", systemImage: "square.and.arrow.down") {}.disabled(true)
-        } header: {
-            Text("Your Data")
-        } footer: {
-            Text("JSON export and Todoist/TickTick import arrive in a later version.")
+            if choice == .server {
+                Text(
+                    "The connection to your server is encrypted, but the server stores your tasks as they are, so whoever runs it can read them. Your calendars never leave your devices."
+                )
+                .font(.callout)
+            } else {
+                Text(
+                    "Dayline doesn't add its own encryption. With Advanced Data Protection turned on for your Apple Account, your iCloud data, including Dayline's, is end-to-end encrypted and only your trusted devices can read it."
+                )
+                .font(.callout)
+                Link(
+                    "About Advanced Data Protection",
+                    destination: URL(string: "https://support.apple.com/en-us/102651")!)
+            }
         }
 
         Section {
             Button("Reset Local Data…", role: .destructive) { resetStep = 1 }
-                .disabled(monitor.isCloudBacked)
+                .disabled(sync.isSharingData)
         } footer: {
-            Text(
-                monitor.isCloudBacked
-                    ? "Turn off iCloud Sync first: with sync on, resetting would delete your tasks on every device."
-                    : "Deletes every task, list, folder and tag on this device, and this device's preferences.")
+            if sync.isSharingData {
+                Text(
+                    sync.service == .server
+                        ? "Sign out of your Dayline Server first: while signed in, resetting would delete your tasks on every device."
+                        : "Turn off iCloud Sync first: with sync on, resetting would delete your tasks on every device."
+                )
+            } else {
+                Text("Deletes every task, list, folder and tag on this device, and this device's preferences.")
+            }
         }
         .confirmationDialog(
             "Reset local data?", isPresented: step(1), titleVisibility: .visible
@@ -431,6 +451,99 @@ struct SyncSettingsSection: View {
 
     private func step(_ value: Int) -> Binding<Bool> {
         Binding(get: { resetStep == value }, set: { if !$0, resetStep == value { resetStep = 0 } })
+    }
+}
+
+/// Sign in to a Dayline Server, or create an account from an invite link (D47).
+private struct ServerAccountSection: View {
+    @Environment(SyncController.self) private var sync
+    @State private var address = ""
+    @State private var username = ""
+    @State private var password = ""
+    @State private var isWorking = false
+    @State private var error: String?
+    @State private var confirmSignOut = false
+
+    private var server: ServerSyncBackend { sync.server }
+    /// An invite link creates an account instead of signing in.
+    private var isInvite: Bool { (try? ServerClient.parse(address))?.inviteCode != nil }
+
+    var body: some View {
+        Section {
+            if server.isSignedIn, let account = server.account {
+                LabeledContent("Server", value: account.host)
+                LabeledContent("Account", value: account.username)
+                if server.isActive {
+                    Button("Sync Now", systemImage: "arrow.triangle.2.circlepath") {
+                        Task { await server.syncNow() }
+                    }
+                    .disabled(server.status.state == .syncing)
+                }
+                Button("Sign Out", role: .destructive) { confirmSignOut = true }
+            } else {
+                TextField("Server", text: $address, prompt: Text(verbatim: "https://dayline.example.com"))
+                    .textContentType(.URL)
+                    #if os(iOS)
+                        .keyboardType(.URL)
+                        .textInputAutocapitalization(.never)
+                    #endif
+                    .autocorrectionDisabled()
+                TextField("Username", text: $username)
+                    .textContentType(.username)
+                    #if os(iOS)
+                        .textInputAutocapitalization(.never)
+                    #endif
+                    .autocorrectionDisabled()
+                SecureField("Password", text: $password)
+                    .textContentType(isInvite ? .newPassword : .password)
+                if let error {
+                    Text(error).font(.footnote).foregroundStyle(.red)
+                }
+                Button {
+                    signIn()
+                } label: {
+                    HStack {
+                        Text(isInvite ? "Create Account" : "Sign In")
+                        if isWorking { ProgressView().controlSize(.small) }
+                    }
+                }
+                .disabled(address.isEmpty || username.isEmpty || password.isEmpty || isWorking)
+            }
+        } header: {
+            Text("Dayline Server")
+        } footer: {
+            if server.isSignedIn {
+                Text("Signing out keeps your tasks on this device.")
+            } else {
+                Text(
+                    "Enter your server's address, or paste an invite link to create an account. Whoever runs the server can make you one."
+                )
+            }
+        }
+        .confirmationDialog("Sign out of your Dayline Server?", isPresented: $confirmSignOut, titleVisibility: .visible)
+        {
+            Button("Sign Out", role: .destructive) { Task { await server.signOut() } }
+        } message: {
+            Text("Your tasks stay on this device. Changes you make while signed out sync when you sign in again.")
+        }
+        .onAppear {
+            if address.isEmpty { address = server.lastAddress ?? "" }
+            if username.isEmpty { username = server.account?.username ?? "" }
+        }
+    }
+
+    private func signIn() {
+        isWorking = true
+        error = nil
+        Task {
+            defer { isWorking = false }
+            do {
+                try await server.signIn(address: address, username: username, password: password)
+                password = ""
+            } catch {
+                self.error = error.localizedDescription
+            }
+        }
     }
 }
 

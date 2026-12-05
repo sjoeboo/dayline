@@ -48,14 +48,15 @@ DAYLINE_ICLOUD_CONTAINER = iCloud.com.example.dayline
 
 ## What happens at runtime
 
-- `SyncMonitor` folds `NSPersistentCloudKitContainer.eventChangedNotification` (setup/import/export) and
+- `CloudKitSyncBackend` folds `NSPersistentCloudKitContainer.eventChangedNotification` (setup/import/export) and
   `CKContainer.accountStatus` into `SyncStatus`: idle / syncing / error / noAccount / disabled, last import and export,
   last error. Shown in the sidebar footer and Settings → Sync & Privacy.
 - After each successful import: `DedupeService` runs, the logical day refreshes, widgets reload and
   `.daylineRemoteChangesMerged` is posted (notifications reschedule in prompt 14). Dedupe also runs on launch.
 - Preferences: `SyncedSettingsStore` writes synced keys to `NSUbiquitousKeyValueStore` and `UserDefaults`; external
   changes are copied into `UserDefaults` (PROJECT.md §5.12 lists synced vs device-local keys).
-- Settings → Sync & Privacy → iCloud Sync (device-local) switches the store to local-only on the next launch.
+- Settings → Sync & Privacy → Sync With (device-local: iCloud, Dayline Server or Off) applies on the next launch;
+  anything but iCloud opens the store local-only (D47).
 
 ## Manual test script
 
@@ -76,7 +77,7 @@ simulator doesn't get push, so bring it to the foreground (or relaunch) to pull.
 | 4 | Delete vs edit: Mac deletes a task while the iPhone edits its notes. | Both devices agree. Order at CloudKit decides: if the edit is exported first, the Mac's import brings the task back with the edit; if the delete lands first, the edit is dropped. |
 | 5 | Same tag offline on both: Mac offline creates tag `errands` on a task; iPhone creates tag `Errands` on another task. Both online. | After the next import, one `errands` tag remains (oldest UUID); both tasks carry it. |
 | 6 | Same list offline on both: create list "Trips" on each while offline, add a task to each. Online. | One "Trips" with both tasks. |
-| 7 | Sync off: iPhone Settings → iCloud Sync off, relaunch. Status "iCloud sync off"; new tasks stay local. Turn back on, relaunch. | Status returns to synced; local tasks made while off upload. |
+| 7 | Sync off: iPhone Settings → Sync With → Off, relaunch. Status "Sync off"; new tasks stay local. Back to iCloud, relaunch. | Status returns to synced; local tasks made while off upload. |
 | 8 | Preferences: change "day ends at" on the Mac (Settings, prompt 15). | iPhone picks it up after foregrounding. |
 
 ### Results

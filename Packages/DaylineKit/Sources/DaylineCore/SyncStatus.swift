@@ -1,7 +1,7 @@
 import Foundation
 
 /// What the sync indicator shows (PROJECT.md D28), folded from CloudKit mirroring events and the iCloud account
-/// status. Pure, so the rules are tested without CloudKit; the app's `SyncMonitor` feeds it.
+/// status. Pure, so the rules are tested without CloudKit; the app's `CloudKitSyncBackend` feeds it.
 public struct SyncStatus: Equatable, Sendable {
     public enum State: Equatable, Sendable {
         /// Sync is turned off in Settings (or the build has no iCloud).
@@ -25,8 +25,10 @@ public struct SyncStatus: Equatable, Sendable {
     private var running: Set<Activity> = []
     private var account: Account = .unknown
 
-    public init(enabled: Bool) {
+    /// - Parameter lastSync: When a backend that remembers it (the server's) last synced.
+    public init(enabled: Bool, lastSync: Date? = nil) {
         state = enabled ? .idle : .disabled
+        lastImport = enabled ? lastSync : nil
     }
 
     /// The latest successful import or export.
@@ -48,6 +50,20 @@ public struct SyncStatus: Equatable, Sendable {
                 lastError = nil
             }
         }
+    }
+
+    /// A server account that isn't signed in (D47): shown like a missing iCloud account, with the server's reason.
+    public mutating func needsSignIn(_ message: String) {
+        guard state != .disabled else { return }
+        running = []
+        state = .noAccount
+        lastError = message
+    }
+
+    public mutating func signedIn() {
+        guard state == .noAccount else { return }
+        state = .idle
+        lastError = nil
     }
 
     public mutating func started(_ activity: Activity) {

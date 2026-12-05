@@ -5,14 +5,16 @@ import Foundation
 import Observation
 import os
 
-/// Watches CloudKit mirroring and the iCloud account, and runs the remote-change hooks (PROJECT.md D28).
+/// The iCloud sync backend (D4, D47): watches CloudKit mirroring and the iCloud account, and runs the remote-change
+/// hooks (PROJECT.md D28). SwiftData does the syncing itself.
 ///
 /// SwiftData's CloudKit store is an `NSPersistentCloudKitContainer` underneath, which posts `eventChangedNotification`
 /// for setup, import and export. A finished import means other devices' changes have merged: dedupe, refresh the
 /// logical day, reload widgets, and tell anything else listening (`.daylineRemoteChangesMerged`).
 @MainActor
 @Observable
-final class SyncMonitor {
+final class CloudKitSyncBackend: SyncBackend {
+    let kind = SyncBackendKind.iCloud
     private(set) var status: SyncStatus
     /// Whether the store opened with CloudKit (sync on and the build has the iCloud entitlement).
     let isCloudBacked: Bool
@@ -23,6 +25,9 @@ final class SyncMonitor {
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
     @ObservationIgnored private let logger = Logger(subsystem: "dev.dayline.Dayline", category: "Sync")
     @ObservationIgnored var onRemoteChanges: () -> Void = {}
+
+    /// CloudKit schedules its own imports and exports.
+    func requestSync() {}
 
     init(isCloudBacked: Bool, containerIdentifier: String?) {
         self.isCloudBacked = isCloudBacked

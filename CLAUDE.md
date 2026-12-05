@@ -25,8 +25,17 @@ literals in `project.yml`, so they can be blanked out. Target-level settings in 
 swift test --package-path Packages/DaylineKit
 xcodebuild -scheme Dayline -destination 'platform=macOS' build
 xcodebuild -scheme Dayline -destination 'platform=iOS Simulator,name=iPhone 17' build
-swift format lint --strict --recursive App Widgets Shared Share UITests Packages/DaylineKit/Sources Packages/DaylineKit/Tests
+swift format lint --strict --recursive App Widgets Shared Share UITests Packages/DaylineKit/Sources Packages/DaylineKit/Tests \
+  Server/Sources Server/Tests
 xcodebuild test -scheme Dayline -destination 'platform=iOS Simulator,name=iPhone 17' -xcconfig Config/NoSigning.xcconfig
+```
+
+Dayline Server (`Server/`, D47; docs/SELF_HOSTING.md):
+
+```bash
+swift test --package-path Server                         # macOS
+docker build -f Server/Dockerfile --target test .        # Linux, as CI does
+DAYLINE_DATA_DIR=/tmp/dayline DAYLINE_SECURE_COOKIES=false swift run --package-path Server dayline-server
 ```
 
 UI tests (`UITests/`, iOS only) launch with `-DaylineInMemory`. Time strings contain U+202F before AM/PM; normalize
@@ -56,7 +65,10 @@ xcrun simctl io booted screenshot shot.png
   - `DaylineRecurrence`: pure-Swift recurrence engine, plus the date value types `LocalDay` (floating `yyyy-MM-dd`),
     `TimeOfDay` (`dueMinute`) and `LogicalDay` (rollover-hour "today"). **No SwiftData.**
   - `DaylineParsing`: natural-language quick-add parser. **No SwiftData.**
-  - `DaylineImport`: Todoist/TickTick import and JSON export/import.
+  - `DaylineImport`: Todoist/TickTick import and JSON export/import. Re-exports `DaylineWire`.
+  - `DaylineWire`: export record types and the sync engine (`SyncOperation`, `HLC`/`HybridClock`, `Replica`,
+    `WireSnapshot`, `ChangeDetector`). **Foundation-only**, so the Linux server can use it (product
+    `DaylinePortable`). Foundation also has an `Operation`; ours is `SyncOperation`.
 
 ## Architecture rules (summary of PROJECT.md §3)
 
@@ -146,7 +158,7 @@ xcrun simctl io booted screenshot shot.png
 - Widgets/intents (prompt 16): code both targets compile is in `Shared/` (`SharedStore`, `Intents.swift`, colour and
   due-text helpers). The widget reads the app-group store and the settings copy in the app-group defaults (D31); pure
   shaping is `WidgetData` in `DaylineCore`. Only signed builds have the app group, so test widgets with a signed build.
-- Import/export (prompt 17): `DaylineImport` has the format (`DaylineExport`, documented in `docs/EXPORT_FORMAT.md`;
+- Import/export (prompt 17): `DaylineWire` has the format (`DaylineExport`, documented in `docs/EXPORT_FORMAT.md`;
   change both together, additively), `DaylineExporter`, the importers (`ImportDetector` picks one) and
   `ImportApplier` (apply/undo). Importers are pure and return an `ImportPlan`; only the applier touches the store.
   App side: `AppServices+Data.swift`, `DataSettings.swift`. Fixtures live in `Tests/DaylineImportTests/Fixtures`.
@@ -168,8 +180,27 @@ xcrun simctl io booted screenshot shot.png
   CI uploads every green push to `main` to TestFlight (`testflight` job; `[skip testflight]` in the message skips it).
   `build-and-test` runs the iOS UI tests (first non-Duo iPhone simulator, iPhone 17 preferred), so they gate uploads.
 - `PerformanceTests` budgets are enforced only off CI (`CI` unset); runners are ~10× slower. Timings still print.
+- Server (D47, prompt 28): `Server/` is its own package (Hummingbird, system SQLite via `CSQLite`). `ServerStore`
+  (actor) owns the one `Database`; it stores only the per-account op log and rebuilds each `Replica` in memory.
+  Tokens and invite codes are stored as SHA-256 hashes, passwords with bcrypt (off the event loop). JSON API in
+  `APIRoutes` (`/api/v1`, bearer device tokens); pages in `WebRoutes` (cookie sessions, CSRF derived from the session,
+  no JavaScript, strict CSP). It depends only on the `DaylinePortable` product, so nothing SwiftData-based can creep in.
 - Assistants (D45): App Intents are in `Shared/Intents.swift`, phrases in `DaylineShortcuts` (max 10; call
   `updateAppShortcutParameters()` when entities used in phrases change). Intents look models up with
   `SharedStore.task/list/tag(_:)` (throw `DaylineIntentError`), write through `TaskRepository`, reload widgets and, when
   a date changes, call `IntentEffects.removePendingReminders`. Spotlight: `SpotlightIndexer` (app only, not in-memory)
   diffs `SpotlightIndex` signatures; bump `SpotlightIndex.version` when the indexed fields change.
+- Server sync in the apps (D47, prompt 29): the engine is `DaylineSync` (`ServerClient`, `ServerSyncEngine`,
+  `SnapshotApplier`; tests use a `FakeServer`). The app has `ServerSyncBackend` (account, keychain token, state file,
+  triggers) and `SyncController` (env object: the launch-time `SyncService` and both backends); views read
+  `sync.active.status`, never a concrete backend. Choose the service with the device key `syncService`
+  (`iCloud`/`server`/`off`), e.g. `xcrun simctl spawn <udid> defaults write <bundle id> syncService server`. Signed and
+  NoSigning simulator builds both use the bundle ID from `Config/Local.xcconfig` when it exists.
+- MCP (D47, prompt 30): `MCPRoutes` (JSON-RPC at `/mcp`, `dlm_` tokens) and `MCPTools` (the tool table; give each
+  closure an explicit signature or the type checker gives up). The rules are in `AssistantTasks`, which edits a
+  `DaylineExport`; `ServerStore.editTasks` turns the diff into server-stamped ops and logs it in `assistant_changes`
+  for undo. People-written text goes under `untrusted_text`. Search (`SearchQuery`) and `NameIcon` live in
+  `DaylineParsing` so the server shares them.
+- Cards (D48, prompt 31): rows go on cards with `.taskCard(isSelected:compact:)` and the list gets `.taskCardCanvas()`
+  (`TaskCard.swift`). Keep cards inside `List` (row background + insets) so selection, swipes and reorder stay
+  system; never swap the list for a `ScrollView`. The ring's numbers are `TodayProgress`, sizes `TaskCardMetrics`.

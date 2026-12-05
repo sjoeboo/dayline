@@ -18,6 +18,8 @@ Widgets/Info.plist
 .build/
 .swiftpm/
 Package.resolved
+# The server is an application: pin its dependencies (the Dockerfile copies this).
+!Server/Package.resolved
 
 # Per-developer signing overrides
 Config/Local.xcconfig

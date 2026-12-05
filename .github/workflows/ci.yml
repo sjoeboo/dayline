@@ -1,8 +1,10 @@
 name: CI
 
-# Every push to main that passes build-and-test (lint, package tests, macOS build, iOS UI tests) is archived and uploaded to TestFlight (the release job). Setup and
-# the secrets it needs: docs/RELEASING.md → "Automatic TestFlight uploads". Put [skip testflight] in a commit message
-# to build and test without uploading. "Run workflow" (workflow_dispatch) on any branch uploads that branch.
+# Every push to main that passes build-and-test (lint, package tests, macOS build, iOS UI tests) is archived and
+# uploaded to TestFlight (the testflight job), and every one that passes the server tests publishes the server image to
+# ghcr.io (server-image). Setup and the secrets: docs/RELEASING.md → "Automatic TestFlight uploads" and "Server image".
+# Put [skip testflight] in a commit message to build and test without uploading the apps. "Run workflow"
+# (workflow_dispatch) on any branch uploads that branch.
 on:
   push:
     branches: [main]
@@ -32,7 +34,7 @@ jobs:
         run: brew install xcodegen
 
       - name: Lint (swift-format)
-        run: swift format lint --strict --recursive App Widgets Shared Share UITests Packages/DaylineKit/Sources Packages/DaylineKit/Tests
+        run: swift format lint --strict --recursive App Widgets Shared Share UITests Packages/DaylineKit/Sources Packages/DaylineKit/Tests Server/Sources Server/Tests
 
       - name: Test DaylineKit
         run: swift test --package-path Packages/DaylineKit
@@ -58,6 +60,117 @@ jobs:
           fi
           echo "Simulator: $(xcrun simctl list devices available | grep "$udid")"
           xcodebuild test -scheme Dayline -destination "id=$udid" -xcconfig Config/NoSigning.xcconfig
+
+  # The self-hosted server (D47) builds and tests on Linux, in the same image it ships in.
+  server:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - name: Test Dayline Server on Linux
+        run: docker build -f Server/Dockerfile --target test .
+      - name: Build the server image
+        run: docker build -f Server/Dockerfile -t dayline-server .
+
+  # Every green push to main also publishes the server image (D47), as TestFlight gets the apps:
+  # ghcr.io/<owner>/dayline-server, tagged latest, the build number (the same commit count as the TestFlight build)
+  # and sha-<commit>. Each architecture builds natively (Swift under QEMU is far too slow) and pushes by digest; the
+  # next job joins them into one multi-arch tag. "Run workflow" on another branch publishes it without `latest`.
+  server-image:
+    needs: server
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch'
+    strategy:
+      matrix:
+        include:
+          - { arch: amd64, runner: ubuntu-24.04 }
+          - { arch: arm64, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Image name
+        # Registry names must be lowercase.
+        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/dayline-server" >> "$GITHUB_ENV"
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push by digest
+        id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Server/Dockerfile
+          platforms: linux/${{ matrix.arch }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.title=Dayline Server
+            org.opencontainers.image.description=Self-hosted sync and MCP server for Dayline
+            org.opencontainers.image.licenses=MIT
+          outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
+          cache-from: type=gha,scope=server-${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=server-${{ matrix.arch }}
+
+      - name: Save digest
+        run: |
+          mkdir -p "$RUNNER_TEMP/digests"
+          digest="${{ steps.build.outputs.digest }}"
+          touch "$RUNNER_TEMP/digests/${digest#sha256:}"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: server-digest-${{ matrix.arch }}
+          path: ${{ runner.temp }}/digests/*
+          retention-days: 1
+
+  server-image-publish:
+    needs: server-image
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          # The build number is the commit count, as for TestFlight; a shallow clone would make it 1.
+          fetch-depth: 0
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: server-digest-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/digests
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Tag the multi-arch image
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/dayline-server"
+          build=$(git rev-list --count HEAD)
+          tags=(-t "$image:$build" -t "$image:sha-${GITHUB_SHA::7}")
+          if [ "$GITHUB_REF" = refs/heads/main ]; then tags+=(-t "$image:latest"); fi
+          sources=()
+          for digest in "$RUNNER_TEMP"/digests/*; do sources+=("$image@sha256:$(basename "$digest")"); done
+          docker buildx imagetools create "${tags[@]}" "${sources[@]}"
+          docker buildx imagetools inspect "$image:$build"
+          echo "Published $image:$build (${tags[*]})" >> "$GITHUB_STEP_SUMMARY"
 
   testflight:
     needs: build-and-test

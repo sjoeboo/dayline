@@ -77,6 +77,9 @@ private struct QuickAddEditor: View {
                 Image(systemName: "plus.circle")
                     .font(.title3)
                     .foregroundStyle(.secondary)
+                    #if os(iOS)
+                        .padding(.top, 6)  // centres it on the text view's first line, below its top inset
+                    #endif
                     .accessibilityHidden(true)
                 editor
             }

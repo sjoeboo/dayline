@@ -7,7 +7,7 @@ changes deliberately:
 - **Within version 1, changes are additive only.** New optional keys may appear; readers ignore keys they don't know.
 - Anything that changes the meaning of an existing key needs `"version": 2`. Dayline refuses files newer than it
   understands rather than guessing.
-- The code is `DaylineExport` and its records in `Packages/DaylineKit/Sources/DaylineImport/ExportFormat.swift`. Keep
+- The code is `DaylineExport` and its records in `Packages/DaylineKit/Sources/DaylineWire/ExportFormat.swift`. Keep
   the two in step.
 
 ## Conventions

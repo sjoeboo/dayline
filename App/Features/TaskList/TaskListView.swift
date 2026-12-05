@@ -177,6 +177,7 @@ private struct TaskListContent: View {
         selectableList {
             listRows(visible: visible, parts: parts)
         }
+        .taskCardCanvas()
         .completionToast()
         .overlay {
             // Completed shows its stats even before anything's in the list.
@@ -290,6 +291,13 @@ private struct TaskListContent: View {
         switch isSearching ? .smart(.all) : selection {
         case .smart(.today):
             let split = TaskGrouping.splitToday(parts.open, today: today)
+            if !isSearching, tagFilter == nil, !parts.open.isEmpty {
+                Section {
+                    TodayHeader(open: split.overdue + split.today)
+                        .taskCard()
+                        .selectionDisabled()
+                }
+            }
             overdueSection(sort.sorted(split.overdue))
             section("Today", sort.sorted(split.today), day: today)
         case .smart(.upcoming):
@@ -300,7 +308,7 @@ private struct TaskListContent: View {
             }
         case .smart(.completed):
             if !isSearching, tagFilter == nil {
-                Section { CompletionStatsView().selectionDisabled() }
+                Section { CompletionStatsView().taskCard().selectionDisabled() }
             }
             rows(visible)
         default:
@@ -313,6 +321,9 @@ private struct TaskListContent: View {
         }
         if selection != .smart(.completed), !isSearching {
             QuickAddField(placement: NewTaskPlacement.for(selection, today: today, settings: settings.settings))
+                // Lines the ⊕ up with the rows' checkboxes, which leave room for the list-colour bar.
+                .padding(.leading, settings.settings.showListColorInRows ? 12 : 0)
+                .taskCard(compact: true)
                 .selectionDisabled()
         }
         // While searching, results come from every task, so completed matches show here even in Completed (M3).
@@ -389,35 +400,39 @@ private struct TaskListContent: View {
     /// - Parameter day: The day the section header names, if any (see `TaskRowView.contextDay`).
     private func rows(_ tasks: [TodoTask], day: LocalDay? = nil) -> some DynamicViewContent {
         ForEach(tasks) { task in
-            TaskRowView(task: task, today: today, contextListID: contextListID, contextDay: day)
-                .tag(task.id)
-                #if os(iOS)
-                    // Tighter than the default inset: two-line rows were roomier than Reminders or Things.
-                    .listRowInsets(.vertical, settings.settings.compactRows ? 4 : 7)
-                #endif
-                #if os(macOS)
-                    .schedulePicker(request: rowRequest(for: task.id), arrowEdge: .trailing)
-                #endif
-                #if os(iOS)
-                    .swipeActions(edge: .leading) {
-                        Button(task.isCompleted ? "Reopen" : "Complete", systemImage: "checkmark") {
-                            services.toggleCompletion([task.id])
-                        }
-                        .tint(.green)
+            TaskRowView(
+                task: task, today: today, contextListID: contextListID, contextDay: day,
+                sizesByDuration: selection == .smart(.today) && !isSearching
+            )
+            .tag(task.id)
+            .taskCard(isSelected: isSelected(task.id), compact: settings.settings.compactRows)
+            #if os(macOS)
+                .schedulePicker(request: rowRequest(for: task.id), arrowEdge: .trailing)
+            #endif
+            #if os(iOS)
+                .swipeActions(edge: .leading) {
+                    Button(task.isCompleted ? "Reopen" : "Complete", systemImage: "checkmark") {
+                        services.toggleCompletion([task.id])
                     }
-                    // A full swipe defers to tomorrow, the most common reschedule. Delete stays a deliberate tap,
-                    // so a long swipe can't lose a task.
-                    .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                        Button("Tomorrow", systemImage: "sunrise") {
-                            withAnimation { services.schedule([task.id], .tomorrow) }
-                        }
-                        .tint(.orange)
-                        Button("Schedule", systemImage: "calendar") { scheduleTarget = task.id }
-                        .tint(.indigo)
-                        Button("Delete", systemImage: "trash", role: .destructive) { services.delete([task.id]) }
+                    .tint(.green)
+                }
+                // A full swipe defers to tomorrow, the most common reschedule. Delete stays a deliberate tap,
+                // so a long swipe can't lose a task.
+                .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                    Button("Tomorrow", systemImage: "sunrise") {
+                        withAnimation { services.schedule([task.id], .tomorrow) }
                     }
-                #endif
+                    .tint(.orange)
+                    Button("Schedule", systemImage: "calendar") { scheduleTarget = task.id }
+                    .tint(.indigo)
+                    Button("Delete", systemImage: "trash", role: .destructive) { services.delete([task.id]) }
+                }
+            #endif
         }
+    }
+
+    private func isSelected(_ id: UUID) -> Bool {
+        appState.selectedTaskIDs.contains(id) || appState.selectedTaskID == id
     }
 
     private var emptyStateHasActions: Bool {
@@ -438,16 +453,7 @@ private struct TaskListContent: View {
                     "Inbox Is Empty", systemImage: "tray", description: Text("New tasks without a list land here."))
             case .smart(.today):
                 // The usual next step from an empty Today is to pull something in.
-                ContentUnavailableView {
-                    Label("Nothing Due Today", systemImage: "sun.max")
-                } description: {
-                    Text("Enjoy the calm, or pick something to do.")
-                } actions: {
-                    Button("Plan from Upcoming", systemImage: "calendar") { appState.selection = .smart(.upcoming) }
-                        .buttonStyle(.bordered)
-                    Button("Check the Inbox", systemImage: "tray") { appState.selection = .smart(.inbox) }
-                        .buttonStyle(.borderless)
-                }
+                TodayEmptyState()
             case .smart(.upcoming):
                 ContentUnavailableView(
                     "Nothing Upcoming", systemImage: "calendar",

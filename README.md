@@ -85,7 +85,7 @@ Tab completes a list or tag name from the suggestions. More examples are in
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/iphone-today-dark.png">
-    <img src="docs/images/iphone-today-light.png" width="240" alt="Today with an overdue task and today's tasks">
+    <img src="docs/images/iphone-today-light.png" width="240" alt="Today: the progress ring, an overdue task and today’s tasks as cards">
   </picture>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/iphone-upcoming-dark.png">

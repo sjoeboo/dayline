@@ -73,35 +73,6 @@ public struct ImportPlan: Sendable, Equatable {
     }
 }
 
-public enum ImportError: Error, Equatable, Sendable, LocalizedError {
-    case empty
-    case unrecognizedFormat
-    case notDaylineExport
-    case unsupportedVersion(Int)
-    case malformedJSON(String)
-    case missingColumns([String])
-    case notText
-
-    public var errorDescription: String? {
-        switch self {
-        case .empty:
-            "The file is empty."
-        case .unrecognizedFormat:
-            "This doesn't look like a Dayline export, a Todoist CSV or a TickTick backup."
-        case .notDaylineExport:
-            "This JSON file isn't a Dayline export."
-        case .unsupportedVersion(let version):
-            "This export uses format version \(version), which is newer than this version of Dayline understands. Update Dayline and try again."
-        case .malformedJSON(let detail):
-            "The export file is damaged: \(detail)"
-        case .missingColumns(let columns):
-            "The CSV file is missing the \(columns.joined(separator: ", ")) column\(columns.count == 1 ? "" : "s")."
-        case .notText:
-            "The file isn't UTF-8 text."
-        }
-    }
-}
-
 /// Clock, calendar and parser settings an importer may need. Injected, never read from the system (§3).
 public struct ImportContext: Sendable {
     public var now: Date

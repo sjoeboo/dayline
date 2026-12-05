@@ -88,6 +88,14 @@ public enum SettingsKey {
     public static let showListColorInRows = "showListColorInRows"
     // Device state, not user preferences.
     public static let iCloudSyncEnabled = "iCloudSyncEnabled"
+    /// Which sync service this device uses (`SyncService`); read at launch. Replaces `iCloudSyncEnabled` (D47).
+    public static let syncService = "syncService"
+    /// The Dayline Server this device signed in to (D47). The token is in the keychain, not here.
+    public static let serverURL = "serverURL"
+    public static let serverUsername = "serverUsername"
+    public static let serverUserID = "serverUserID"
+    /// This device's node id in sync stamps; made once.
+    public static let syncDeviceID = "syncDeviceID"
     public static let sidebarArchivedExpanded = "sidebarArchivedExpanded"
     public static let hiddenCalendarIDs = "hiddenCalendarIDs"
     /// `yyyy-MM-dd` of the last logical day this device checked for rollover (§5.6).
@@ -146,6 +154,11 @@ public enum SettingsRegistry {
         SettingsKey.compactRows: .synced,
         SettingsKey.showListColorInRows: .synced,
         SettingsKey.iCloudSyncEnabled: .device,
+        SettingsKey.syncService: .device,
+        SettingsKey.serverURL: .device,
+        SettingsKey.serverUsername: .device,
+        SettingsKey.serverUserID: .device,
+        SettingsKey.syncDeviceID: .device,
         SettingsKey.sidebarArchivedExpanded: .device,
         SettingsKey.hiddenCalendarIDs: .device,
         SettingsKey.lastRolloverCheckDay: .device,

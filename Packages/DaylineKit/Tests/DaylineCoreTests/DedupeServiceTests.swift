@@ -166,6 +166,18 @@ struct SyncStatusTests {
         #expect(status.state == .idle)
     }
 
+    @Test func aServerAccountSignsOutAndBackIn() {
+        var status = SyncStatus(enabled: true, lastSync: t0)
+        #expect(status.lastSync == t0)
+        status.started(.import)
+        status.needsSignIn("Signed out")
+        #expect(status.state == .noAccount && status.lastError == "Signed out")
+        status.started(.import)
+        #expect(status.state == .noAccount)
+        status.signedIn()
+        #expect(status.state == .idle && status.lastError == nil)
+    }
+
     @Test func disabledIgnoresEverything() {
         var status = SyncStatus(enabled: false)
         status.accountChanged(.noAccount)

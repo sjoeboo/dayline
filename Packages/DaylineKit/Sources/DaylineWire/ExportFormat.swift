@@ -1,7 +1,8 @@
 import DaylineRecurrence
 import Foundation
 
-/// Dayline JSON v1: the full export and the seed of a future sync wire format (PROJECT.md §9, D32).
+/// Dayline JSON v1: the full export, and the record shapes the sync wire format is built from (PROJECT.md §9, D32,
+/// D47).
 /// Documented in `docs/EXPORT_FORMAT.md`; change both together, and only additively within a version.
 public struct DaylineExport: Codable, Equatable, Sendable {
     public static let formatName = "dayline-export"
@@ -62,27 +63,12 @@ public struct DaylineExport: Codable, Equatable, Sendable {
 
     /// Pretty-printed, keys sorted, dates as UTC ISO 8601 with milliseconds: stable and diffable.
     public func encoded() throws -> Data {
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-        encoder.dateEncodingStrategy = .custom { date, encoder in
-            var container = encoder.singleValueContainer()
-            try container.encode(ExportDate.string(date))
-        }
-        return try encoder.encode(self)
+        try WireCoding.encoder(pretty: true).encode(self)
     }
 
     /// Decodes and checks `format` and `version`.
     public static func decode(_ data: Data) throws -> DaylineExport {
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .custom { decoder in
-            let container = try decoder.singleValueContainer()
-            let string = try container.decode(String.self)
-            guard let date = ExportDate.date(string) else {
-                throw DecodingError.dataCorruptedError(
-                    in: container, debugDescription: "Expected an ISO 8601 date, got \"\(string)\".")
-            }
-            return date
-        }
+        let decoder = WireCoding.decoder()
         struct Header: Decodable {
             var format: String?
             var version: Int?
@@ -383,18 +369,18 @@ public enum SettingValue: Codable, Equatable, Sendable {
 
 /// UTC ISO 8601 with exactly three fractional digits. Dates are rounded to the millisecond on the way out, so
 /// export → import → export is byte-identical.
-enum ExportDate {
+public enum ExportDate {
     private static let style = Date.ISO8601FormatStyle(timeZone: .gmt)
 
-    static func milliseconds(_ date: Date) -> Int64 {
+    public static func milliseconds(_ date: Date) -> Int64 {
         Int64((date.timeIntervalSince1970 * 1000).rounded())
     }
 
-    static func rounded(_ date: Date) -> Date {
+    public static func rounded(_ date: Date) -> Date {
         Date(timeIntervalSince1970: Double(milliseconds(date)) / 1000)
     }
 
-    static func string(_ date: Date) -> String {
+    public static func string(_ date: Date) -> String {
         let ms = milliseconds(date)
         let seconds = ms >= 0 ? ms / 1000 : (ms - 999) / 1000
         let fraction = ms - seconds * 1000
@@ -402,7 +388,7 @@ enum ExportDate {
         return String(base.dropLast()) + "." + String(format: "%03lld", fraction) + "Z"
     }
 
-    static func date(_ string: String) -> Date? {
+    public static func date(_ string: String) -> Date? {
         var base = string
         var fraction = 0.0
         if let dot = string.firstIndex(of: "."),
@@ -415,5 +401,34 @@ enum ExportDate {
         }
         guard let date = try? Date(base, strategy: .iso8601) else { return nil }
         return rounded(date.addingTimeInterval(fraction))
+    }
+}
+
+public enum ImportError: Error, Equatable, Sendable, LocalizedError {
+    case empty
+    case unrecognizedFormat
+    case notDaylineExport
+    case unsupportedVersion(Int)
+    case malformedJSON(String)
+    case missingColumns([String])
+    case notText
+
+    public var errorDescription: String? {
+        switch self {
+        case .empty:
+            "The file is empty."
+        case .unrecognizedFormat:
+            "This doesn't look like a Dayline export, a Todoist CSV or a TickTick backup."
+        case .notDaylineExport:
+            "This JSON file isn't a Dayline export."
+        case .unsupportedVersion(let version):
+            "This export uses format version \(version), which is newer than this version of Dayline understands. Update Dayline and try again."
+        case .malformedJSON(let detail):
+            "The export file is damaged: \(detail)"
+        case .missingColumns(let columns):
+            "The CSV file is missing the \(columns.joined(separator: ", ")) column\(columns.count == 1 ? "" : "s")."
+        case .notText:
+            "The file isn't UTF-8 text."
+        }
     }
 }

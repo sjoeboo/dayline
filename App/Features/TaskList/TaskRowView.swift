@@ -11,6 +11,8 @@ struct TaskRowView: View {
     let contextListID: UUID?
     /// The day the row's section header already shows (Today, an Upcoming day), so the row shows only the time.
     var contextDay: LocalDay?
+    /// Today sizes a timed task's card by its duration (D48), so a long block looks long.
+    var sizesByDuration = false
 
     @Environment(AppState.self) private var appState
     @Environment(AppServices.self) private var services
@@ -55,7 +57,7 @@ struct TaskRowView: View {
             }
         }
         .font(settings.settings.compactRows ? .callout : .body)
-        .padding(.vertical, settings.settings.compactRows ? 0 : 2)
+        .padding(.bottom, sizesByDuration ? TaskCardMetrics.extraHeight(durationMinutes: metadata.durationMinutes) : 0)
         .padding(.leading, showsColorEdge ? 12 : 0)
         .background(alignment: .leading) {
             if showsColorEdge, let edgeColor {
@@ -193,10 +195,18 @@ private struct MetadataLine: View {
     }
 
     private func dueText(_ day: LocalDay) -> String {
-        if metadata.hidesDueDay, let time = metadata.dueTime { return DueText.time(time, on: day, calendar: calendar) }
+        if metadata.hidesDueDay, let time = metadata.dueTime { return timeText(time, on: day) }
         let text = DueText.day(day, today: today, calendar: calendar)
         guard let time = metadata.dueTime else { return text }
-        return "\(text), \(DueText.time(time, on: day, calendar: calendar))"
+        return "\(text), \(timeText(time, on: day))"
+    }
+
+    /// "10:00–10:45 AM" for a timed task with a duration (D48); "11:00 PM · 2h" when it runs past midnight.
+    private func timeText(_ time: TimeOfDay, on day: LocalDay) -> String {
+        if let end = metadata.endTime { return DueText.timeRange(time, end, on: day, calendar: calendar) }
+        let start = DueText.time(time, on: day, calendar: calendar)
+        guard let minutes = metadata.durationMinutes else { return start }
+        return "\(start) · \(DayTimeline.durationText(minutes: minutes))"
     }
 
     /// Nil keeps the line's own secondary style. (Setting `.secondary` again here would nest it, a level fainter

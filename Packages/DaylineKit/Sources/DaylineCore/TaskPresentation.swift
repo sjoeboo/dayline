@@ -217,6 +217,9 @@ public struct TaskRowMetadata: Equatable {
     public var tagColors: [String?]
     public var subtasks: SubtaskProgress?
     public var hasNotes: Bool
+    /// A timed task's duration, and when it ends if that's the same day (D48).
+    public var durationMinutes: Int?
+    public var endTime: TimeOfDay?
 
     /// - Parameters:
     ///   - contextListID: The list being displayed, if any.
@@ -242,6 +245,10 @@ public struct TaskRowMetadata: Equatable {
             subtaskList.isEmpty
             ? nil : SubtaskProgress(done: subtaskList.count { $0.isCompleted }, total: subtaskList.count)
         hasNotes = !task.notesMarkdown.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        durationMinutes = TaskCardMetrics.duration(of: task)
+        if let start = dueTime, let minutes = durationMinutes {
+            endTime = TimeOfDay(minutes: start.minutes + minutes)
+        }
     }
 
     /// Whether the line shows a date or time: a hidden day with no time shows nothing.

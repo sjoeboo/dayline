@@ -1,0 +1,9 @@
+# Only the server and the package it builds from go into the image's build context.
+*
+!Packages/DaylineKit/Package.swift
+!Packages/DaylineKit/Sources
+!Packages/DaylineKit/Tests
+!Server/Package.swift
+!Server/Package.resolved
+!Server/Sources
+!Server/Tests
