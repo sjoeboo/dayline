@@ -35,6 +35,10 @@ enum DueText {
         guard let day = task.dueLocalDay else { return nil }
         let dayText = self.day(day, today: today, calendar: calendar)
         guard let time = task.dueTime else { return dayText }
+        // A timed task with a duration shows its range (D48), as its row does; past midnight, just the start.
+        if let minutes = TaskCardMetrics.duration(of: task), let end = TimeOfDay(minutes: time.minutes + minutes) {
+            return "\(dayText), \(timeRange(time, end, on: day, calendar: calendar))"
+        }
         return "\(dayText), \(self.time(time, on: day, calendar: calendar))"
     }
 }

@@ -12,12 +12,14 @@ enum TaskCardStyle {
         static let canvas = Color(uiColor: .systemGroupedBackground)
         static let card = Color(uiColor: .secondarySystemGroupedBackground)
         static let margin: CGFloat = 16
+        /// Close to iOS 26's form sections (task detail, settings), so moving between them feels like one surface.
+        static let cornerRadius: CGFloat = 24
     #else
         static let canvas = Color(nsColor: .windowBackgroundColor)
         static let card = Color(nsColor: .controlBackgroundColor)
         static let margin: CGFloat = 10
+        static let cornerRadius: CGFloat = 12
     #endif
-    static let cornerRadius: CGFloat = 16
     /// Space between cards, split above and below each.
     static let gap: CGFloat = 4
     static let padding: CGFloat = 14
