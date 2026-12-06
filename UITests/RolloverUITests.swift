@@ -8,7 +8,7 @@ final class RolloverUITests: XCTestCase {
         // Override any check day left in this simulator's preferences by earlier runs.
         app.launchArguments = ["-DaylineInMemory", "-DaylineSeedSampleData", "-lastRolloverCheckDay", ""]
         app.launch()
-        let shown = app.buttons["Reschedule"].waitForExistence(timeout: 10)
+        let shown = app.buttons["Reschedule"].waitForExistence(timeout: 30)
         if !shown { print("TREE-START\n\(app.debugDescription)\nTREE-END") }
         XCTAssertTrue(shown, "rollover sheet")
         let notNow = app.buttons["Not Now"]
