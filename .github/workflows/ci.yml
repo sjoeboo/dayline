@@ -19,16 +19,20 @@ concurrency:
 
 jobs:
   build-and-test:
-    runs-on: macos-26
+    # App Store Connect requires the iOS 27 SDK from April 2027 (ITMS-90725). GitHub keys macOS images by Xcode
+    # major version; this one runs macOS 27.
+    runs-on: xcode-27
     # Includes booting a simulator and the UI tests; hosted macOS runners can also queue for a while.
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
 
-      - name: Select latest Xcode
+      # Pinned to the major version: if the image ever lacked Xcode 27 this fails, rather than quietly building with
+      # an older SDK that App Store Connect rejects.
+      - name: Select Xcode 27
         uses: maxim-lobanov/setup-xcode@v1
         with:
-          xcode-version: latest-stable
+          xcode-version: '27'
 
       - name: Install XcodeGen
         run: brew install xcodegen
@@ -178,7 +182,9 @@ jobs:
       (github.event_name == 'push' && github.ref == 'refs/heads/main'
        && !contains(github.event.head_commit.message, '[skip testflight]'))
       || github.event_name == 'workflow_dispatch'
-    runs-on: macos-26
+    # App Store Connect requires the iOS 27 SDK from April 2027 (ITMS-90725). GitHub keys macOS images by Xcode
+    # major version; this one runs macOS 27.
+    runs-on: xcode-27
     timeout-minutes: 60
     # One upload at a time, in order; a newer push waits rather than cancelling one mid-upload.
     concurrency:
@@ -190,10 +196,12 @@ jobs:
           # The build number is the commit count (scripts/release.sh); a shallow clone would make it 1.
           fetch-depth: 0
 
-      - name: Select latest Xcode
+      # Pinned to the major version: if the image ever lacked Xcode 27 this fails, rather than quietly building with
+      # an older SDK that App Store Connect rejects.
+      - name: Select Xcode 27
         uses: maxim-lobanov/setup-xcode@v1
         with:
-          xcode-version: latest-stable
+          xcode-version: '27'
 
       - name: Install XcodeGen
         run: brew install xcodegen
