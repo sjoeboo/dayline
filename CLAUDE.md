@@ -201,6 +201,11 @@ xcrun simctl io booted screenshot shot.png
   `DaylineExport`; `ServerStore.editTasks` turns the diff into server-stamped ops and logs it in `assistant_changes`
   for undo. People-written text goes under `untrusted_text`. Search (`SearchQuery`) and `NameIcon` live in
   `DaylineParsing` so the server shares them.
+- Timeline widget (D49, iOS only): `Widgets/TimelineWidget.swift`; the pure fitting is `TimelineWidgetContent` /
+  `TimelineWidgetData` in `DaylineCore`. EventKit code both targets need (`StoreEventSource`, `DefaultsKeyValueStore`)
+  is in `Shared/EventStoreSource.swift`, so `EventKitReadOnlyTests` scans `Shared/` too. The extension reads calendars
+  only when the app has full access (it never asks); `CalendarService` mirrors the hidden-calendar selection into the
+  app-group defaults and reloads the widget. Gallery previews are cached: check layout changes on the Home Screen.
 - Cards (D48, prompt 31): rows go on cards with `.taskCard(isSelected:compact:)` and the list gets `.taskCardCanvas()`
   (`TaskCard.swift`). Keep cards inside `List` (row background + insets) so selection, swipes and reorder stay
   system; never swap the list for a `ScrollView`. The ring's numbers are `TodayProgress`, sizes `TaskCardMetrics`.

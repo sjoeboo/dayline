@@ -109,6 +109,13 @@ public struct AgendaItem: Hashable, Sendable, Identifiable {
     /// Clipped to `day` (a multi-day event shows its part on each day).
     public let endMinute: Int?
 
+    public init(kind: Kind, day: LocalDay, startMinute: Int?, endMinute: Int?) {
+        self.kind = kind
+        self.day = day
+        self.startMinute = startMinute
+        self.endMinute = endMinute
+    }
+
     public var id: String {
         switch kind {
         case .task(let task): "task-\(task.id.uuidString)"
@@ -134,6 +141,12 @@ public struct AgendaDay: Hashable, Sendable, Identifiable {
     public let day: LocalDay
     public var allDay: [AgendaItem]
     public var timed: [AgendaItem]
+
+    public init(day: LocalDay, allDay: [AgendaItem], timed: [AgendaItem]) {
+        self.day = day
+        self.allDay = allDay
+        self.timed = timed
+    }
 
     public var id: LocalDay { day }
     public var isEmpty: Bool { allDay.isEmpty && timed.isEmpty }

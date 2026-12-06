@@ -220,7 +220,9 @@ Pull down (or **⌘F**) to search every task, whatever list you're in. Words mat
 ### Outside the app: widgets, Action button, Siri, sharing
 
 - **Widgets:** *Today* (what's due, with overdue, and you can check tasks off in the widget) and *Upcoming* (the next
-  seven days). Home Screen, Lock Screen, StandBy and the Mac desktop.
+  seven days). Home Screen, Lock Screen, StandBy and the Mac desktop. On iPhone and iPad, *Timeline* shows the rest
+  of your day as in the Agenda: tasks and calendar events in order, the free time between them, and where you are
+  now.
 - **Action button (iPhone 15 Pro and later):** Settings → Action Button → **Controls** → Dayline → **New Task**.
   One press opens Quick Add, ready to type. The same control works in **Control Center** and on the **Lock
   Screen**.
