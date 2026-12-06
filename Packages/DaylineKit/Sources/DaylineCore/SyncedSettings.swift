@@ -104,6 +104,8 @@ public enum SettingsKey {
     public static let hasSeenOnboarding = "hasSeenOnboarding"
     /// macOS global Quick Add shortcut; device-local (it's this Mac's keyboard).
     public static let globalQuickAddShortcut = "globalQuickAddShortcut"
+    /// macOS split-view column widths by column name (`[String: Double]`); device-local (it's this Mac's window).
+    public static let columnWidths = "columnWidths"
 }
 
 /// The choices for the macOS global Quick Add shortcut. A short fixed list rather than a recorder: each is a combo
@@ -164,6 +166,7 @@ public enum SettingsRegistry {
         SettingsKey.lastRolloverCheckDay: .device,
         SettingsKey.hasSeenOnboarding: .device,
         SettingsKey.globalQuickAddShortcut: .device,
+        SettingsKey.columnWidths: .device,
     ]
 
     public static var syncedKeys: Set<String> { Set(scopes.filter { $0.value == .synced }.map(\.key)) }

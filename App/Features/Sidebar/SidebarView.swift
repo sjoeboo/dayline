@@ -116,7 +116,7 @@ struct SidebarView: View {
             Text(item.deletionMessage)
         }
         #if os(macOS)
-            .navigationSplitViewColumnWidth(min: 200, ideal: 230)
+            .persistentColumnWidth(.sidebar)
             .safeAreaInset(edge: .bottom, alignment: .leading) {
                 SyncStatusLabel().padding(.horizontal, 12).padding(.vertical, 8)
             }
