@@ -213,13 +213,61 @@ public struct QuickAddDraft: Equatable, Sendable {
         text = ""
         disabled = []
     }
+
+    /// Takes the given tokens' text out (a selector replaced what they said), with one neighbouring space so no
+    /// double space is left behind.
+    public mutating func remove(_ tokens: [ParsedToken]) {
+        var utf16 = Array(text.utf16)
+        let space = UInt16(UInt8(ascii: " "))
+        for range in tokens.map(\.id.utf16Range).sorted(by: { $0.lowerBound > $1.lowerBound }) {
+            guard range.upperBound <= utf16.count else { continue }
+            var lower = range.lowerBound
+            var upper = range.upperBound
+            if lower > 0, utf16[lower - 1] == space {
+                lower -= 1
+            } else if upper < utf16.count, utf16[upper] == space {
+                upper += 1
+            }
+            utf16.removeSubrange(lower..<upper)
+        }
+        setText(String(decoding: utf16, as: UTF16.self))
+    }
+}
+
+/// What the Quick Add sheet's selectors set. Typed tokens still win, so picking a list or priority should also take
+/// out the token it replaces (`QuickAddDraft.remove`); picks win over the context defaults.
+public struct QuickAddPicks: Equatable, Sendable {
+    public enum ListPick: Hashable, Sendable {
+        case inbox
+        case list(UUID)
+    }
+
+    public enum DayPick: Equatable, Sendable {
+        case noDate
+        case day(LocalDay)
+    }
+
+    public var list: ListPick?
+    /// Added to the typed tags.
+    public var tagIDs: [UUID]
+    /// Gives way only to a typed date: a typed time or repeat alone keeps the picked day.
+    public var day: DayPick?
+    public var priority: Priority?
+
+    public init(list: ListPick? = nil, tagIDs: [UUID] = [], day: DayPick? = nil, priority: Priority? = nil) {
+        self.list = list
+        self.tagIDs = tagIDs
+        self.day = day
+        self.priority = priority
+    }
 }
 
 /// Context defaults the user removed from a quick add ("not in this list").
 public enum QuickAddContextDefault: Hashable, Sendable { case list, tag, day }
 
-/// What a quick add will create: the parse resolved against the catalog, on top of the context defaults (adding in a
-/// list puts the task there, in Today makes it due today, in a tag view tags it). Parsed values win.
+/// What a quick add will create: the parse resolved against the catalog, on top of the sheet's picks and the context
+/// defaults (adding in a list puts the task there, in Today makes it due today, in a tag view tags it). Parsed values
+/// win, then picks, then context.
 public struct QuickAddPlan: Equatable, Sendable {
     public enum ListTarget: Equatable, Sendable {
         case inbox
@@ -246,12 +294,22 @@ public struct QuickAddPlan: Equatable, Sendable {
 
     public init(
         parsed: ParsedTask, placement: NewTaskPlacement, catalog: QuickAddCatalog,
-        ignoring ignored: Set<QuickAddContextDefault> = []
+        ignoring ignored: Set<QuickAddContextDefault> = [], picks: QuickAddPicks = QuickAddPicks()
     ) {
         title = parsed.title
 
         if let name = parsed.listName {
             list = catalog.list(named: name).map(ListTarget.existing) ?? .create(name)
+            listFromContext = false
+        } else if let pick = picks.list,
+            let target: ListTarget = {
+                switch pick {
+                case .inbox: .inbox
+                case .list(let id): catalog.list(withID: id).map(ListTarget.existing)
+                }
+            }()
+        {
+            list = target
             listFromContext = false
         } else if !ignored.contains(.list), let id = placement.listID, let entry = catalog.list(withID: id) {
             list = .existing(entry)
@@ -262,6 +320,10 @@ public struct QuickAddPlan: Equatable, Sendable {
         }
 
         var tags = parsed.tagNames.map { catalog.tag(named: $0)?.name ?? OrganizationRepository.normalizedTagName($0) }
+        for entry in picks.tagIDs.compactMap(catalog.tag(withID:)) {
+            let key = OrganizationRepository.matchKey(entry.name)
+            if !tags.contains(where: { OrganizationRepository.matchKey($0) == key }) { tags.append(entry.name) }
+        }
         contextTagName = nil
         if !ignored.contains(.tag), let id = placement.tagID, let entry = catalog.tag(withID: id) {
             let key = OrganizationRepository.matchKey(entry.name)
@@ -275,7 +337,20 @@ public struct QuickAddPlan: Equatable, Sendable {
         dueTime = parsed.dueTime
         durationMinutes = parsed.dueTime == nil ? nil : parsed.durationMinutes
         recurrence = parsed.recurrence
-        if let day = parsed.dueDay {
+        let typedDate = parsed.tokens.contains { $0.kind == .date }
+        if let pick = picks.day, !typedDate {
+            switch pick {
+            case .noDate:
+                // A time or repeat needs a day; the sheet takes their tokens out along with the date's.
+                dueDay = nil
+                dueTime = nil
+                durationMinutes = nil
+                recurrence = nil
+            case .day(let day):
+                dueDay = day
+            }
+            dayFromContext = false
+        } else if let day = parsed.dueDay {
             dueDay = day
             dayFromContext = false
         } else if !ignored.contains(.day), let day = placement.dueDay {
@@ -287,7 +362,7 @@ public struct QuickAddPlan: Equatable, Sendable {
             dueDay = nil
             dayFromContext = false
         }
-        priority = parsed.priority.flatMap { Priority(rawValue: $0.rawValue) } ?? placement.priority
+        priority = parsed.priority.flatMap { Priority(rawValue: $0.rawValue) } ?? picks.priority ?? placement.priority
     }
 
     /// Creates the task (and an unknown list or tags). Returns the task and the list created for it, if any.

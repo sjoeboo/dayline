@@ -43,9 +43,9 @@ struct QuickAddSheet: View {
         .padding()
         #if os(macOS)
             .frame(width: 480)
-            .frame(minHeight: 180)
+            .frame(minHeight: 210)
         #else
-            .presentationDetents([.height(240), .medium])
+            .presentationDetents([.height(290), .medium])
             .presentationDragIndicator(.visible)
         #endif
     }

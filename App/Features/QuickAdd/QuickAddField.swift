@@ -59,6 +59,10 @@ private struct QuickAddEditor: View {
     @State private var text = AttributedString()
     @State private var selection = AttributedTextSelection()
     @State private var ignored: Set<QuickAddContextDefault> = []
+    /// The sheet's selectors (D26): between the typed text and the context defaults.
+    @State private var picks = QuickAddPicks()
+    @State private var isChoosingDate = false
+    @State private var calendarMonth: CalendarMonth?
     @State private var receipt: Receipt?
     @FocusState private var isFocused: Bool
 
@@ -71,7 +75,8 @@ private struct QuickAddEditor: View {
 
     var body: some View {
         let parsed = draft.parse(context: parserContext)
-        let plan = QuickAddPlan(parsed: parsed, placement: placement, catalog: catalog, ignoring: ignored)
+        let plan = QuickAddPlan(
+            parsed: parsed, placement: placement, catalog: catalog, ignoring: ignored, picks: picks)
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .top, spacing: 10) {
                 Image(systemName: "plus.circle")
@@ -89,6 +94,9 @@ private struct QuickAddEditor: View {
                 }
                 if let active = QuickAddCompletion.active(in: draft.text) {
                     suggestions(active)
+                }
+                if style == .sheet {
+                    selectors(parsed: parsed, plan: plan)
                 }
                 if let receipt {
                     receiptLine(receipt)
@@ -231,7 +239,8 @@ private struct QuickAddEditor: View {
         // The editor can report a fast burst's last keystroke late; add what it shows now.
         draft.setText(String(text.characters).filter { !$0.isNewline })
         let parsed = draft.parse(context: parserContext)
-        let plan = QuickAddPlan(parsed: parsed, placement: placement, catalog: catalog, ignoring: ignored)
+        let plan = QuickAddPlan(
+            parsed: parsed, placement: placement, catalog: catalog, ignoring: ignored, picks: picks)
         guard plan.canAdd, let added = services.quickAdd(plan, undoManager: undoManager) else { return }
         let summary = DueText.summary(for: added.task, today: appState.today, calendar: appState.calendar)
         let message = [String(localized: "Added “\(added.task.title)”"), summary].compactMap { $0 }
@@ -242,6 +251,7 @@ private struct QuickAddEditor: View {
         draft.clear()
         text = AttributedString()
         ignored = []
+        picks = QuickAddPicks()
         isFocused = true
         onAdded(added.task, openDetail)
     }
@@ -280,15 +290,15 @@ private struct QuickAddEditor: View {
                     draft.disable(token)
                 }
             }
-            if plan.listFromContext, case .existing(let entry) = plan.list {
+            if style == .inline, plan.listFromContext, case .existing(let entry) = plan.list {
                 ParseChip(title: entry.name, symbol: "list.bullet", tint: .secondary, isDefault: true) {
                     ignored.insert(.list)
                 }
             }
-            if let name = plan.contextTagName {
+            if style == .inline, let name = plan.contextTagName {
                 ParseChip(title: "@\(name)", symbol: "tag", tint: .secondary, isDefault: true) { ignored.insert(.tag) }
             }
-            if plan.dayFromContext, let day = plan.dueDay {
+            if style == .inline, plan.dayFromContext, let day = plan.dueDay {
                 let dayText = DueText.day(day, today: appState.today, calendar: appState.calendar)
                 let timeText =
                     placement.dueMinute == nil
@@ -329,6 +339,209 @@ private struct QuickAddEditor: View {
         case .tag: "tag"
         case .priority: "flag"
         }
+    }
+
+    // MARK: - Selectors
+
+    /// List, date, priority and tags as menus, for the sheet. Each shows what the task will get, whether it was typed,
+    /// picked or came from the view; picking replaces the typed token for that field.
+    private func selectors(parsed: ParsedTask, plan: QuickAddPlan) -> some View {
+        FlowLayout(spacing: 6) {
+            listMenu(parsed: parsed, plan: plan)
+            dateMenu(parsed: parsed, plan: plan)
+            priorityMenu(parsed: parsed, plan: plan)
+            tagsMenu(parsed: parsed, plan: plan)
+        }
+        .menuStyle(.button)
+        .buttonStyle(.bordered)
+        .buttonBorderShape(.capsule)
+        .controlSize(.small)
+        .padding(.top, 2)
+    }
+
+    private func listMenu(parsed: ParsedTask, plan: QuickAddPlan) -> some View {
+        let current: QuickAddPicks.ListPick?
+        let title: String
+        let tint: Color
+        switch plan.list {
+        case .inbox:
+            current = .inbox
+            (title, tint) = (String(localized: "Inbox"), .secondary)
+        case .existing(let entry):
+            current = .list(entry.id)
+            (title, tint) = (entry.name, Color(dayline: entry.colorHex) ?? .secondary)
+        case .create(let name):
+            current = nil
+            (title, tint) = (String(localized: "New list “\(name)”"), .secondary)
+        }
+        return Menu {
+            Picker(
+                "List",
+                selection: Binding<QuickAddPicks.ListPick?>(
+                    get: { current },
+                    set: { pick in
+                        guard let pick else { return }
+                        pickField([.list], parsed: parsed) { $0.list = pick }
+                    })
+            ) {
+                Label("Inbox", systemImage: "tray").tag(QuickAddPicks.ListPick?.some(.inbox))
+                ForEach(catalog.lists) { entry in
+                    Text(entry.name).tag(QuickAddPicks.ListPick?.some(.list(entry.id)))
+                }
+            }
+            .pickerStyle(.inline)
+        } label: {
+            selectorLabel(title, symbol: current == .inbox ? "tray" : "list.bullet", tint: tint)
+        }
+        .fixedSize()
+        .accessibilityLabel("List: \(title)")
+        .accessibilityIdentifier("quickAddListPicker")
+    }
+
+    private func dateMenu(parsed: ParsedTask, plan: QuickAddPlan) -> some View {
+        let title: String? = plan.dueDay.map { day in
+            let dayText = DueText.day(day, today: appState.today, calendar: appState.calendar)
+            let timeText = plan.dueTime.map { DueText.time($0, on: day, calendar: appState.calendar) }
+            return [dayText, timeText].compactMap { $0 }.joined(separator: ", ")
+        }
+        let today = appState.today
+        // The parser's "next week" (D23), so the menu and the text agree.
+        let nextWeek = QuickAddParser.parse("next week", context: parserContext).dueDay
+        return Menu {
+            Button("Today", systemImage: "star") { pickDay(.day(today), parsed: parsed) }
+            Button("Tomorrow", systemImage: "sunrise") { pickDay(.day(today.adding(days: 1)), parsed: parsed) }
+            if let nextWeek {
+                Button("Next Week", systemImage: "arrow.right.circle") { pickDay(.day(nextWeek), parsed: parsed) }
+            }
+            Button("Choose Date…", systemImage: "calendar") {
+                calendarMonth = CalendarMonth(containing: plan.dueDay ?? today)
+                isChoosingDate = true
+            }
+            if plan.dueDay != nil {
+                Divider()
+                Button("No Date", systemImage: "xmark.circle") { pickDay(.noDate, parsed: parsed) }
+            }
+        } label: {
+            selectorLabel(
+                title ?? String(localized: "Date"), symbol: "calendar", tint: title == nil ? .secondary : .accentColor)
+        }
+        .fixedSize()
+        .popover(isPresented: $isChoosingDate) {
+            MonthCalendarView(
+                selection: plan.dueDay,
+                month: Binding(
+                    get: { calendarMonth ?? CalendarMonth(containing: today) },
+                    set: { calendarMonth = $0 }),
+                today: today, calendar: appState.calendar
+            ) { day in
+                pickDay(.day(day), parsed: parsed)
+                isChoosingDate = false
+            }
+            .frame(width: 300)
+            .padding()
+            .presentationCompactAdaptation(.popover)
+        }
+        .accessibilityLabel("Date: \(title ?? String(localized: "None"))")
+        .accessibilityIdentifier("quickAddDatePicker")
+    }
+
+    private func priorityMenu(parsed: ParsedTask, plan: QuickAddPlan) -> some View {
+        Menu {
+            Picker(
+                "Priority",
+                selection: Binding(
+                    get: { plan.priority },
+                    set: { priority in pickField([.priority], parsed: parsed) { $0.priority = priority } })
+            ) {
+                ForEach(Priority.allCases.reversed(), id: \.self) { priority in
+                    Label(priority.label, systemImage: priority.symbolName).tag(priority)
+                }
+            }
+            .pickerStyle(.inline)
+        } label: {
+            selectorLabel(
+                plan.priority == .none ? String(localized: "Priority") : plan.priority.label,
+                symbol: plan.priority == .none ? "flag" : plan.priority.symbolName, tint: plan.priority.color)
+        }
+        .fixedSize()
+        .accessibilityLabel("Priority: \(plan.priority.label)")
+        .accessibilityIdentifier("quickAddPriorityPicker")
+    }
+
+    private func tagsMenu(parsed: ParsedTask, plan: QuickAddPlan) -> some View {
+        let selectedIDs = Set(plan.tagNames.compactMap { catalog.tag(named: $0)?.id })
+        let title: String =
+            switch plan.tagNames.count {
+            case 0: String(localized: "Tags")
+            case 1: "@\(plan.tagNames[0])"
+            default: "@\(plan.tagNames[0]) +\(plan.tagNames.count - 1)"
+            }
+        let singleTint = plan.tagNames.count == 1 ? Color(dayline: catalog.tag(named: plan.tagNames[0])?.colorHex) : nil
+        return Menu {
+            if catalog.tags.isEmpty {
+                Text("No tags yet. Type @name to make one.")
+            }
+            ForEach(catalog.tags) { entry in
+                Toggle(
+                    "@\(entry.name)",
+                    isOn: Binding(
+                        get: { selectedIDs.contains(entry.id) },
+                        set: { isOn in setTag(entry, isOn: isOn, parsed: parsed, plan: plan) }))
+            }
+        } label: {
+            selectorLabel(title, symbol: "tag", tint: singleTint ?? (plan.tagNames.isEmpty ? .secondary : .purple))
+        }
+        .fixedSize()
+        .accessibilityLabel(
+            "Tags: \(plan.tagNames.isEmpty ? String(localized: "None") : plan.tagNames.joined(separator: ", "))"
+        )
+        .accessibilityIdentifier("quickAddTagsPicker")
+    }
+
+    private func selectorLabel(_ title: String, symbol: String, tint: Color) -> some View {
+        HStack(spacing: 4) {
+            Image(systemName: symbol).imageScale(.small)
+            Text(title).lineLimit(1)
+        }
+        .foregroundStyle(tint)
+    }
+
+    /// Records a pick and takes out the typed tokens it replaces, so the text never says something else than the
+    /// selectors.
+    private func pickField(
+        _ kinds: Set<ParsedToken.Kind>, parsed: ParsedTask, _ update: (inout QuickAddPicks) -> Void
+    ) {
+        let replaced = parsed.tokens.filter { kinds.contains($0.kind) }
+        if !replaced.isEmpty { setText(removing: replaced) }
+        update(&picks)
+        isFocused = true
+    }
+
+    /// A day replaces only a typed date (a typed time or repeat carries on, on the picked day); "No Date" takes out
+    /// everything about when.
+    private func pickDay(_ pick: QuickAddPicks.DayPick, parsed: ParsedTask) {
+        let kinds: Set<ParsedToken.Kind> = pick == .noDate ? [.date, .time, .duration, .recurrence] : [.date]
+        pickField(kinds, parsed: parsed) { $0.day = pick }
+    }
+
+    private func setTag(_ entry: QuickAddCatalog.Entry, isOn: Bool, parsed: ParsedTask, plan: QuickAddPlan) {
+        if isOn {
+            if !picks.tagIDs.contains(entry.id) { picks.tagIDs.append(entry.id) }
+            if placement.tagID == entry.id { ignored.remove(.tag) }
+        } else {
+            picks.tagIDs.removeAll { $0 == entry.id }
+            let typed = parsed.tokens.filter { token in
+                token.kind == .tag && catalog.tag(named: String(draft.text[token.range].dropFirst()))?.id == entry.id
+            }
+            if !typed.isEmpty { setText(removing: typed) }
+            if placement.tagID == entry.id { ignored.insert(.tag) }
+        }
+        isFocused = true
+    }
+
+    private func setText(removing tokens: [ParsedToken]) {
+        draft.remove(tokens)
+        text = AttributedString(draft.text)
     }
 
     // MARK: - Autocomplete
