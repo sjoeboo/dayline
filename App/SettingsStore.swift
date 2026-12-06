@@ -3,6 +3,7 @@ import DaylineImport
 import DaylineModels
 import Foundation
 import Observation
+import WidgetKit
 
 /// Behaviour settings. Synced ones go through iCloud key-value storage with `UserDefaults` as the local copy
 /// (PROJECT.md D16, §5.12); external iCloud changes reload them here. The Settings UI arrives in prompt 15.
@@ -68,10 +69,28 @@ final class SettingsStore {
         mirrorToAppGroup()
     }
 
-    /// The widget extension can't read the app's defaults; it reads this copy in the app group (D31).
+    /// The widget extension can't read the app's defaults; it reads this copy in the app group (D31). When the copy
+    /// changes (theme, accent, day boundary…), widgets reload so they don't wait for their next scheduled timeline.
     private func mirrorToAppGroup() {
         guard let group = SharedStore.groupDefaults else { return }
-        for (key, value) in settings.values() { group.set(value, forKey: key) }
+        var changed = false
+        for (key, value) in settings.values() where !Self.equal(group.object(forKey: key), value) {
+            group.set(value, forKey: key)
+            changed = true
+        }
+        if changed { scheduleWidgetReload() }
+    }
+
+    @ObservationIgnored private var widgetReload: Task<Void, Never>?
+
+    /// Debounced: dragging through a picker or a stepper sends many changes; WidgetKit needs only the last.
+    private func scheduleWidgetReload() {
+        widgetReload?.cancel()
+        widgetReload = Task {
+            try? await Task.sleep(for: .milliseconds(300))
+            guard !Task.isCancelled else { return }
+            WidgetCenter.shared.reloadAllTimelines()
+        }
     }
 
     /// Writes only what changed, so an iCloud update for one key doesn't echo every key back.
