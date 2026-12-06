@@ -69,6 +69,8 @@ follow [Semantic Versioning](https://semver.org/).
   one after another.
 
 ### Fixed
+- Mac: every Settings tab fits in the window again, so Sync, Data and About are reachable (they had fallen into
+  an overflow menu that showed them greyed out).
 - The week and day grids open at the current time again instead of midnight.
 - iPad and Mac: a selected row's "today" date no longer disappears into the selection colour.
 - iPad: the agenda's views are in the title menu; the toolbar no longer shows a second calendar button.
