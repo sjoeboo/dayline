@@ -20,6 +20,8 @@ struct TaskRowView: View {
     @Environment(SettingsStore.self) private var settings
     /// Shows the completed look briefly before the write, since completed tasks then leave the list.
     @State private var isCompleting = false
+    /// The checkbox glyph's width (`.title3`), so the duration track centres under it.
+    @ScaledMetric(relativeTo: .title3) private var checkboxWidth: CGFloat = 21
 
     private var metadata: TaskRowMetadata {
         TaskRowMetadata(task: task, today: today, contextListID: contextListID, contextDay: contextDay)
@@ -32,32 +34,40 @@ struct TaskRowView: View {
     private var showsColorEdge: Bool { settings.settings.showListColorInRows }
     private var edgeColor: Color? { Color(dayline: metadata.listColorHex) }
 
+    /// Points a long timed task adds to its card in Today (D48); 0 when the row isn't sized by duration.
+    private var extraHeight: Double {
+        sizesByDuration ? TaskCardMetrics.extraHeight(durationMinutes: metadata.durationMinutes) : 0
+    }
+
+    /// A card tall enough to read as a calendar block: start time on the metadata line, end time at the bottom, a
+    /// track between them. Only for a same-day end under its own day's header, where the line shows just the time.
+    private var showsBlock: Bool { extraHeight > 0 && metadata.endTime != nil && metadata.hidesDueDay }
+
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 10) {
-            CompletionCheckbox(isCompleted: looksCompleted, priority: task.priorityLevel, action: toggle)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(task.title)
-                    .strikethrough(looksCompleted)
-                    .foregroundStyle(looksCompleted ? .secondary : .primary)
-                if !metadata.isEmpty {
-                    MetadataLine(
-                        metadata: metadata, today: today, calendar: appState.calendar,
-                        isSelected: appState.selectedTaskIDs.contains(task.id) || appState.selectedTaskID == task.id,
-                        onScheduleTap: schedule)
+        VStack(alignment: .leading, spacing: 0) {
+            mainRow
+            if showsBlock, let end = metadata.endTime, let day = metadata.dueDay {
+                HStack(spacing: 10) {
+                    Color.clear.frame(width: checkboxWidth, height: 1)
+                    Text(DueText.time(end, on: day, calendar: appState.calendar))
+                        .font(.caption)
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
                 }
-            }
-            .opacity(isCompleting ? 0.5 : 1)
-            Spacer(minLength: 0)
-            // The glyph as well as the ring's colour, so priority never relies on colour alone.
-            if task.priorityLevel != .none, !looksCompleted {
-                Image(systemName: task.priorityLevel.symbolName)
-                    .font(.caption.weight(.bold))
-                    .foregroundStyle(task.priorityLevel.color)
-                    .accessibilityHidden(true)
+                .frame(minHeight: extraHeight, alignment: .bottom)
+                // Even a short block keeps the end time clear of the metadata line, so the track has room to show.
+                .padding(.top, 6)
+                .opacity(isCompleting ? 0.5 : 1)
             }
         }
-        .font(settings.settings.compactRows ? .callout : .body)
-        .padding(.bottom, sizesByDuration ? TaskCardMetrics.extraHeight(durationMinutes: metadata.durationMinutes) : 0)
+        .overlay(alignment: .topLeading) {
+            if showsBlock {
+                DurationTrack(isCompleted: looksCompleted)
+                    .frame(width: checkboxWidth)
+                    .padding(.top, checkboxWidth + 6)
+                    .padding(.bottom, 4)
+            }
+        }
         .padding(.leading, showsColorEdge ? 12 : 0)
         .background(alignment: .leading) {
             if showsColorEdge, let edgeColor {
@@ -75,6 +85,33 @@ struct TaskRowView: View {
         .accessibilityAction(named: task.isCompleted ? "Mark Incomplete" : "Complete", toggle)
         .accessibilityAction(named: "Schedule", schedule)
         .accessibilityAction(named: "Delete") { services.delete([task.id]) }
+    }
+
+    private var mainRow: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            CompletionCheckbox(isCompleted: looksCompleted, priority: task.priorityLevel, action: toggle)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(task.title)
+                    .strikethrough(looksCompleted)
+                    .foregroundStyle(looksCompleted ? .secondary : .primary)
+                if !metadata.isEmpty {
+                    MetadataLine(
+                        metadata: metadata, today: today, calendar: appState.calendar, showsStartOnly: showsBlock,
+                        isSelected: appState.selectedTaskIDs.contains(task.id) || appState.selectedTaskID == task.id,
+                        onScheduleTap: schedule)
+                }
+            }
+            .opacity(isCompleting ? 0.5 : 1)
+            Spacer(minLength: 0)
+            // The glyph as well as the ring's colour, so priority never relies on colour alone.
+            if task.priorityLevel != .none, !looksCompleted {
+                Image(systemName: task.priorityLevel.symbolName)
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(task.priorityLevel.color)
+                    .accessibilityHidden(true)
+            }
+        }
+        .font(settings.settings.compactRows ? .callout : .body)
     }
 
     /// Opens the schedule picker for this task (a sheet on iOS, a popover on the row on Mac).
@@ -140,6 +177,8 @@ private struct MetadataLine: View {
     let metadata: TaskRowMetadata
     let today: LocalDay
     let calendar: Calendar
+    /// The card shows the end time itself (a calendar block, D48), so the line gives only the start.
+    var showsStartOnly = false
     /// A selected row sits on the accent colour, so the accent-coloured "today" date would vanish into it.
     var isSelected = false
     /// Tapping the date opens the schedule picker, without opening the task first.
@@ -203,6 +242,7 @@ private struct MetadataLine: View {
 
     /// "10:00–10:45 AM" for a timed task with a duration (D48); "11:00 PM · 2h" when it runs past midnight.
     private func timeText(_ time: TimeOfDay, on day: LocalDay) -> String {
+        if showsStartOnly { return DueText.time(time, on: day, calendar: calendar) }
         if let end = metadata.endTime { return DueText.timeRange(time, end, on: day, calendar: calendar) }
         let start = DueText.time(time, on: day, calendar: calendar)
         guard let minutes = metadata.durationMinutes else { return start }
@@ -219,5 +259,19 @@ private struct MetadataLine: View {
         case .today: isSelected ? AnyShapeStyle(.primary) : AnyShapeStyle(.tint)
         default: nil
         }
+    }
+}
+
+/// The line from a calendar-block card's checkbox down to its end time (D48): the card's height, made legible.
+private struct DurationTrack: View {
+    let isCompleted: Bool
+
+    var body: some View {
+        VStack(spacing: 3) {
+            Capsule().fill(.secondary.opacity(0.35)).frame(width: 2)
+            Circle().strokeBorder(.secondary.opacity(0.6), lineWidth: 1.5).frame(width: 7, height: 7)
+        }
+        .opacity(isCompleted ? 0.5 : 1)
+        .accessibilityHidden(true)
     }
 }
