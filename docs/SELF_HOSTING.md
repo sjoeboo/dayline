@@ -50,6 +50,19 @@ dayline.example.com {
 
 Set `DAYLINE_PUBLIC_URL` to that address so invite links point at it.
 
+A [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/) works too, and
+needs no open ports. Cloudflare serves HTTPS, so keep secure cookies on. With `cloudflared` on the same machine,
+publish the server only on localhost, on any free port, in a `.env` file next to `compose.yaml`:
+
+```
+DAYLINE_BIND=127.0.0.1
+DAYLINE_HOST_PORT=8787
+DAYLINE_PUBLIC_URL=https://dayline.example.com
+```
+
+and point the tunnel's public hostname at `http://localhost:8787`. (If `cloudflared` runs in Compose, put it in the
+same file and point it at `http://dayline:8080`; then the server needs no published port at all.)
+
 ## Settings
 
 | Variable | Default | |
