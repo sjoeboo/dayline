@@ -114,6 +114,8 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleDisplayName: Dayline Widgets
         DaylineAppGroup: $(DAYLINE_APP_GROUP)
+        # The Timeline widget reads events with the app's calendar permission (D49); it never asks itself.
+        NSCalendarsFullAccessUsageDescription: "Dayline shows your calendar events next to your tasks. It only reads them and never changes your calendars."
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     settings:

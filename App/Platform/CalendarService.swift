@@ -4,6 +4,7 @@ import EventKit
 import Foundation
 import Observation
 import SwiftUI
+import WidgetKit
 
 #if canImport(UIKit)
     import UIKit
@@ -38,6 +39,7 @@ final class CalendarService {
         source = StoreEventSource(store: store)
         selection = CalendarSelection(store: DefaultsKeyValueStore.standard)
         access = Self.currentAccess()
+        mirrorSelectionToAppGroup()
         observer = NotificationCenter.default.addObserver(forName: .EKEventStoreChanged, object: store, queue: .main) {
             [weak self] _ in
             MainActor.assumeIsolated { self?.storeChanged() }
@@ -67,6 +69,14 @@ final class CalendarService {
     func setVisible(_ id: String, _ visible: Bool) {
         selection.setVisible(id, visible)
         selection.save(to: DefaultsKeyValueStore.standard)
+        mirrorSelectionToAppGroup()
+        WidgetCenter.shared.reloadTimelines(ofKind: TimelineWidgetKind.kind)
+    }
+
+    /// The Timeline widget reads calendars itself, but only the app group's defaults (D49).
+    private func mirrorSelectionToAppGroup() {
+        guard let group = SharedStore.groupDefaults else { return }
+        selection.save(to: DefaultsKeyValueStore(group))
     }
 
     /// Events in `interval` from the visible calendars. Fetched off the main actor; cached per range and selection
@@ -85,6 +95,7 @@ final class CalendarService {
 
     private func storeChanged() {
         cache = [:]
+        WidgetCenter.shared.reloadTimelines(ofKind: TimelineWidgetKind.kind)
         reloadCalendars()
         revision += 1
     }
@@ -113,48 +124,4 @@ final class CalendarService {
             }
         #endif
     }
-}
-
-/// `EKEventStore` as an `EventSource`. Only reads: calendars and `events(matching:)`.
-private struct StoreEventSource: EventSource, @unchecked Sendable {
-    // EKEventStore is thread-safe for reads; it's only used here to fetch.
-    let store: EKEventStore
-
-    func calendars() -> [CalendarInfo] {
-        store.calendars(for: .event).map { calendar in
-            CalendarInfo(
-                id: calendar.calendarIdentifier, title: calendar.title, colorHex: Self.hex(calendar.cgColor),
-                sourceTitle: calendar.source?.title ?? String(localized: "Other"))
-        }
-    }
-
-    func events(in interval: DateInterval, calendarIDs: Set<String>) -> [EventRecord] {
-        let calendars = store.calendars(for: .event).filter { calendarIDs.contains($0.calendarIdentifier) }
-        guard !calendars.isEmpty else { return [] }
-        let predicate = store.predicateForEvents(withStart: interval.start, end: interval.end, calendars: calendars)
-        return store.events(matching: predicate).map { event in
-            EventRecord(
-                externalID: event.calendarItemExternalIdentifier ?? event.eventIdentifier ?? UUID().uuidString,
-                title: event.title ?? "", start: event.startDate, end: event.endDate, isAllDay: event.isAllDay,
-                calendarID: event.calendar.calendarIdentifier, location: event.location, notes: event.notes,
-                url: event.url)
-        }
-    }
-
-    private static func hex(_ color: CGColor?) -> String? {
-        guard let color,
-            let srgb = color.converted(
-                to: CGColorSpace(name: CGColorSpace.sRGB)!, intent: .defaultIntent, options: nil),
-            let parts = srgb.components, parts.count >= 3
-        else { return nil }
-        func byte(_ value: CGFloat) -> Int { Int((min(max(value, 0), 1) * 255).rounded()) }
-        return String(format: "#%02X%02X%02X", byte(parts[0]), byte(parts[1]), byte(parts[2]))
-    }
-}
-
-/// `UserDefaults.standard` as a `KeyValueStoring`, for device-local preferences.
-final class DefaultsKeyValueStore: KeyValueStoring, @unchecked Sendable {
-    static let standard = DefaultsKeyValueStore()
-    func object(forKey key: String) -> Any? { UserDefaults.standard.object(forKey: key) }
-    func set(_ value: Any?, forKey key: String) { UserDefaults.standard.set(value, forKey: key) }
 }

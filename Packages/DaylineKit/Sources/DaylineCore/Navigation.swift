@@ -43,10 +43,13 @@ public enum SidebarSelection: Hashable, Codable, Sendable {
 /// `dayline://` URLs, used by widgets, notifications and Shortcuts.
 ///
 /// - `dayline://today`
+/// - `dayline://timeline` (the agenda's Timeline, on today)
 /// - `dayline://list/<uuid>`
 /// - `dayline://task/<uuid>`
 public enum DeepLink: Hashable, Sendable {
     case today
+    /// The agenda's Timeline on today (the Timeline widget).
+    case timeline
     case list(UUID)
     case task(UUID)
     /// Opens Quick Add (the "New Task" shortcut, e.g. on the Action button).
@@ -60,6 +63,8 @@ public enum DeepLink: Hashable, Sendable {
         switch (host, path.count) {
         case ("today", 0):
             self = .today
+        case ("timeline", 0):
+            self = .timeline
         case ("new", 0):
             self = .newTask
         case ("list", 1):
@@ -76,6 +81,7 @@ public enum DeepLink: Hashable, Sendable {
     public var url: URL {
         switch self {
         case .today: URL(string: "\(Self.scheme)://today")!
+        case .timeline: URL(string: "\(Self.scheme)://timeline")!
         case .list(let id): URL(string: "\(Self.scheme)://list/\(id.uuidString)")!
         case .task(let id): URL(string: "\(Self.scheme)://task/\(id.uuidString)")!
         case .newTask: URL(string: "\(Self.scheme)://new")!

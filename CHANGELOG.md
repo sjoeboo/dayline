@@ -10,6 +10,9 @@ follow [Semantic Versioning](https://semver.org/).
   reschedule it without opening it; a task's details have Today / Tomorrow / Next Week / None buttons under the date.
 - Undo after checking a task off: a "Completed … Undo" bar appears for a few seconds. A repeating task goes back to
   the occurrence you checked, with its subtasks as they were.
+- A **Timeline** widget for iPhone and iPad (small to extra large, and the Lock Screen): the rest of today's tasks
+  and calendar events with the free time between them and a now line, just like the Agenda's Timeline. Check tasks
+  off in place; tap to open the Timeline.
 - Widgets: tap a task to open it, tap **+** to add one, and see "+3 more" when a list doesn't fit. Checking a task
   off in a widget shows the tick straight away. The small Today widget shows a big count, how many are late, and the
   next two tasks.

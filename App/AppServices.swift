@@ -252,6 +252,10 @@ final class AppServices {
         case .today:
             appState.selection = .smart(.today)
             appState.selectedTaskID = nil
+        case .timeline:
+            appState.agendaMode = .timeline
+            appState.selection = .agenda
+            appState.selectedTaskID = nil
         case .list(let id):
             guard list(withID: id) != nil else { return }
             appState.selection = .list(id)

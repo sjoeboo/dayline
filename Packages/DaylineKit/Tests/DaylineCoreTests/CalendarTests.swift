@@ -133,7 +133,7 @@ struct EventKitReadOnlyTests {
             .deletingLastPathComponent()
         let repoRoot = packageRoot.deletingLastPathComponent().deletingLastPathComponent()
         var offenders: [String] = []
-        for folder in ["App", "Widgets", "Packages/DaylineKit/Sources"] {
+        for folder in ["App", "Shared", "Widgets", "Packages/DaylineKit/Sources"] {
             let url = repoRoot.appending(path: folder)
             guard let files = FileManager.default.enumerator(at: url, includingPropertiesForKeys: nil) else { continue }
             for case let file as URL in files where file.pathExtension == "swift" {
