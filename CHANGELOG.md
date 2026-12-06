@@ -6,6 +6,14 @@ follow [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- **Dayline Server**: sync through a server you run instead of iCloud (Settings → Sync & Privacy → Sync With).
+  One container, private accounts, invite links and a web admin page; your tasks come with you on the first sync.
+  See [docs/SELF_HOSTING.md](docs/SELF_HOSTING.md).
+- **Assistants over MCP** (Dayline Server): give Claude or another assistant a token to list, search, add, complete,
+  reschedule, move, prioritise and tag your tasks. Every change shows on your account page with an Undo button;
+  assistants can't delete anything.
+- **A new look**: tasks are cards, Today opens with a ring showing how much of the day is done and the time planned,
+  and in Today a timed task's card grows with its duration. Timed tasks show their range ("10:00 – 11:30 AM").
 - Fewer taps: **Reschedule** on the Overdue heading moves every overdue task at once; tap a task's date to
   reschedule it without opening it; a task's details have Today / Tomorrow / Next Week / None buttons under the date.
 - Undo after checking a task off: a "Completed … Undo" bar appears for a few seconds. A repeating task goes back to

@@ -1,12 +1,13 @@
 # Dayline
 
 **A calm, native task manager for iPhone, iPad and Mac.** Type a task the way you'd say it, see your day next to your
-calendar, and let iCloud keep every device in step. No account, no analytics, open source (MIT).
+calendar, and keep every device in step through your own iCloud or a server you run. No analytics, open source
+(MIT).
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/ipad-week-dark.png">
-    <img src="docs/images/ipad-week-light.png" width="620" alt="Dayline on iPad: the sidebar and a week agenda with tasks, a holiday and the Unscheduled drawer">
+    <img src="docs/images/ipad-week-light.png" width="620" alt="Dayline on iPad: the sidebar and a week agenda with tasks, a holiday and the Unscheduled tray">
   </picture>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/iphone-timeline-dark.png">
@@ -17,13 +18,14 @@ calendar, and let iCloud keep every device in step. No account, no analytics, op
 - **Quick add that understands you.** `dinner with Sam friday 7pm for 2h #Errands !2` becomes a task on Friday at
   7 PM, two hours long, in Errands, medium priority.
 - **An agenda with six views.** List, Day, 3 Days, Week, Month and a Timeline that shows the free time between tasks.
-  Drag tasks to reschedule or resize them, and drop undated ones in from the Unscheduled drawer.
+  Drag tasks to reschedule or resize them, and drop undated ones in from the Unscheduled tray.
 - **Repeats that behave.** Every weekday, the last Friday, every 3 days *after you finish*, until a date, or 10 times.
 - **Lists, folders, tags and checklists.** Colours and emoji or SF Symbol icons, plus checklist lists for groceries
   and packing.
 - **Everywhere you need it.** Widgets, the iPhone Action button, Control Center, Siri, the share sheet, and a global
   Quick Add shortcut on the Mac.
-- **Private sync.** Your data lives on your devices and in your own iCloud. Nothing is sent anywhere else.
+- **Private sync, your choice.** iCloud by default, or [your own Dayline Server](#self-hosting), which can also let
+  AI assistants work with your tasks over MCP. Nothing is ever sent to the developer.
 
 > **Status:** 1.0. What changed: [CHANGELOG.md](CHANGELOG.md). What's next: [docs/ROADMAP.md](docs/ROADMAP.md).
 
@@ -43,6 +45,7 @@ calendar, and let iCloud keep every device in step. No account, no analytics, op
   - [Sync, import and export](#sync-import-and-export)
   - [Settings](#settings)
 - [Privacy](#privacy)
+- [Self-hosting](#self-hosting)
 - [Building from source](#building-from-source)
 
 ---
@@ -98,17 +101,23 @@ Tab completes a list or tag name from the suggestions. More examples are in
 </p>
 
 - **Inbox:** tasks with no list.
-- **Today:** due today, plus anything overdue at the top.
+- **Today:** due today, plus anything overdue at the top. A ring shows how much of the day is done, with the time
+  you've planned. Timed tasks show their range, and their cards grow with how long they take.
 - **Upcoming:** the next two weeks, grouped by day.
 - **All:** every open task.
 - **Completed:** what you've finished, with your stats (below).
 - **Agenda:** your tasks and calendar on a timeline (below).
 
-Each row shows the checkbox (tinted by priority), the date, a repeat icon, the list, tags and subtask progress. A
-coloured bar on the left shows the list's colour (Settings → Appearance → *Show List Color in Rows*).
+On iPhone the smart lists are tiles with counts at the top of the sidebar, with your folders and lists below.
 
-On iPhone, **swipe right** to complete. **Swipe left** to delete or schedule (Today, Tomorrow, Next Week,
-or *Schedule…* for the full picker). Long-press a row for every action: priority, move, tags, duplicate. Tap **Edit**
+Each task is a card showing the checkbox (tinted by priority), the date or time, a repeat icon, the list, tags and
+subtask progress. A coloured bar on the left shows the list's colour (Settings → Appearance → *Show List Color in
+Rows*). Tap a task's date to reschedule it, or **Reschedule** on the Overdue heading to move all overdue tasks at
+once.
+
+On iPhone, **swipe right** to complete; an **Undo** bar appears for a few seconds. **Swipe left** for Tomorrow,
+*Schedule…* (the full picker) and Delete; a full swipe moves the task to tomorrow. Long-press a task for every
+action: priority, move, tags, duplicate. Tap **Edit**
 to select several tasks and act on them all at once. Use **View Options** (⋯) to change the sort, show completed
 tasks, or filter by tag. Each view remembers its own sort on all your devices. Today, Upcoming and All start sorted
 by date; the Inbox and your lists start in your own (manual, drag-to-reorder) order.
@@ -127,8 +136,8 @@ The agenda puts your dated tasks and your calendar events in one place. Change t
 
 Swipe sideways (or use **‹ Today ›**) to move by a day or a week, and **Go to Date** (calendar icon) to jump.
 
-**The Unscheduled drawer** at the bottom holds open tasks with no date. Drag one onto a day, a time slot or a free
-gap to schedule it. Hold it at the edge to page to the next week. Checklists stay out of the drawer (see below).
+**Unscheduled** at the bottom holds open tasks with no date. Drag one onto a day, a time slot or a free gap to
+schedule it. Hold it at the edge to page to the next week. Checklists stay out of it (see below).
 
 **Calendar events** come from the calendars on your device: iCloud, Google, Exchange, anything in the Calendar app.
 Dayline only reads them; it never changes your calendars. Choose which calendars to show in
@@ -148,12 +157,12 @@ Tap a task to open it. Every field saves as you go:
 
 - **Title.** Tap it to edit.
 - **List**, **Priority** (none, `!`, `!!`, `!!!`) and **Tags.**
-- **Date:** opens the scheduler, with quick choices (Today, Tomorrow, This Weekend, Next Week), a calendar, a time,
-  a duration, reminders and the repeat editor (*Repeat From:* due date or completion; *Ends:* never, on a date,
-  after a number of times). You can also type a date there ("next fri 3pm").
+- **Date:** set it in one tap with the Today, Tomorrow, Next Week and None buttons, or tap the date for the
+  scheduler: a calendar, a time, a duration, reminders and the repeat editor (*Repeat From:* due date or
+  completion; *Ends:* never, on a date, after a number of times). You can also type a date there ("next fri 3pm").
 - **Subtasks:** check them off, reorder them, or **Complete All**. When a repeating task comes around again, its
   subtasks reset (you can change that in Settings).
-- **Notes** in Markdown, with **Edit** and **Preview**. Checkboxes (`- [ ]`) work in the preview.
+- **Notes** in Markdown, shown formatted; tap them to edit. Checkboxes (`- [ ]`, `- [x]`) show as boxes.
 
 **Reminders** are notifications at the due time, or a set time before it, and the defaults are in Settings →
 Reminders. From a notification you can **Complete** or **Snooze**. Completing a task clears its pending reminders.
@@ -168,7 +177,7 @@ lists and get their own place in the sidebar.
 **Checklists.** Set a list's **Type** to *Checklist* (Edit List → Type) for things you check off instead of
 schedule: groceries, packing, gift ideas.
 
-- Its items stay out of the agenda's Unscheduled drawer and out of your completion stats.
+- Its items stay out of the agenda's Unscheduled tray and out of your completion stats.
 - Checked items stay at the bottom under **Checked**, ready to reuse. **Uncheck All** brings the whole list back for
   next week's shop. **Clear** deletes the checked items.
 - An item can still have a date if you type one, and then it shows in Today like any task.
@@ -231,10 +240,11 @@ Pull down (or **⌘F**) to search every task, whatever list you're in. Words mat
   | Say or run | Does |
   | --- | --- |
   | "Add a task in Dayline" | asks what to add and saves it without opening the app (dates, `#lists` and tags work) |
-  | "New Dayline task" | opens Quick Add |
+  | "New task in Dayline" | opens Quick Add |
   | "Complete a task in Dayline" | checks one off |
-  | "What's on my Dayline today" | reads out today's tasks |
-  | "Open Groceries in Dayline" | opens a list |
+  | "Reschedule a task in Dayline" | moves one to another day |
+  | "What's on my Dayline today", "What's overdue in Dayline" | reads them out |
+  | "Search Dayline", "Open Groceries in Dayline" | finds tasks or opens a list |
 
   Set the Action button to **Shortcut → Dayline → Add Task** to add by voice instead.
 - **Share sheet:** share a page or text from Safari or another app to **Dayline**. The title becomes a task (dates,
@@ -276,10 +286,15 @@ On iPad with a keyboard, hold **⌘** to see these.
 
 ### Sync, import and export
 
-**iCloud sync** is on when you're signed in to iCloud. Tasks go through your own private CloudKit database, and
-preferences through iCloud key-value storage. If the same task is changed on two devices, the later change wins.
-Turn sync off on a device in Settings → Sync & Privacy. A cloud icon in the sidebar shows when sync is off or has
-a problem.
+Choose how each device syncs in Settings → Sync & Privacy → **Sync With**. A cloud icon in the sidebar shows when
+sync is off or has a problem.
+
+- **iCloud** (the default): tasks go through your own private CloudKit database, and preferences through iCloud
+  key-value storage. If the same task is changed on two devices, the later change wins.
+- **Dayline Server**: a server you or someone you trust runs ([Self-hosting](#self-hosting)). Reopen Dayline, then
+  sign in with the server's address, or paste an invite link to create an account. Your existing tasks upload on
+  the first sync. Switch every device: one left on iCloud keeps syncing with iCloud only.
+- **Off**: tasks stay on that device.
 
 **Import** (Settings → Import & Export):
 
@@ -303,7 +318,7 @@ The format is documented in [docs/EXPORT_FORMAT.md](docs/EXPORT_FORMAT.md).
 | Agenda & Calendars | Default block length, which calendars to show, dismissed events |
 | Reminders | Reminders on this device, remind at the due time, default reminder, all-day reminder time |
 | Appearance | Theme, accent colour, compact rows, list colour in rows |
-| Sync & Privacy | iCloud sync on this device and its status, privacy details |
+| Sync & Privacy | Sync With (iCloud, Dayline Server or Off), status, your server account, privacy details |
 | Import & Export | Import from Todoist, TickTick or Dayline; export everything |
 | About | Version, license, acknowledgements |
 
@@ -312,8 +327,23 @@ shorter names: **Calendars**, **Sync** and **Data**.
 
 ## Privacy
 
-No accounts, no analytics, no tracking, and nothing is sent to the developer. Your tasks live on your devices and in
-your own iCloud. Calendar access is read-only and optional. Details: [docs/PRIVACY.md](docs/PRIVACY.md).
+No analytics, no tracking, and nothing is sent to the developer. Your tasks live on your devices and in your own
+iCloud, or on a Dayline Server you choose. Calendar access is read-only and optional, and calendars never leave your
+devices. Details: [docs/PRIVACY.md](docs/PRIVACY.md).
+
+## Self-hosting
+
+Dayline Server is a single container that syncs the apps for one or more private accounts, as an alternative to
+iCloud. It can also give AI assistants (Claude and others) access to your tasks over MCP, with every change listed on
+your account page and undoable. CI publishes a multi-arch image for each build of `main`:
+
+```bash
+docker compose up -d          # uses ghcr.io/sjoeboo/dayline-server
+docker compose logs dayline   # prints a one-time link to create the administrator
+```
+
+Put it behind HTTPS (a reverse proxy or a Cloudflare Tunnel). Setup, settings, backups and the assistant tools:
+[docs/SELF_HOSTING.md](docs/SELF_HOSTING.md).
 
 ## Building from source
 
@@ -354,6 +384,12 @@ All headless logic lives in the Swift package `Packages/DaylineKit`, covered by 
 swift test --package-path Packages/DaylineKit
 ```
 
+The server has its own package (also run on Linux in CI):
+
+```bash
+swift test --package-path Server
+```
+
 UI tests run in the iOS simulator:
 
 ```bash
@@ -364,7 +400,8 @@ Formatting uses [swift-format](https://github.com/swiftlang/swift-format), which
 (config in `.swift-format`):
 
 ```bash
-swift format lint --strict --recursive App Widgets Shared Share UITests Packages/DaylineKit/Sources Packages/DaylineKit/Tests
+swift format lint --strict --recursive App Widgets Shared Share UITests Packages/DaylineKit/Sources \
+  Packages/DaylineKit/Tests Server/Sources Server/Tests
 ```
 
 ### Docs
@@ -372,6 +409,9 @@ swift format lint --strict --recursive App Widgets Shared Share UITests Packages
 - [docs/PROJECT.md](docs/PROJECT.md): the product spec and the decision log
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how it's put together
 - [docs/SYNC.md](docs/SYNC.md): iCloud setup and testing
+- [docs/SELF_HOSTING.md](docs/SELF_HOSTING.md): running Dayline Server
+- [docs/PRIVACY.md](docs/PRIVACY.md): what's stored where
+- [docs/RELEASING.md](docs/RELEASING.md): TestFlight, the App Store and the server image
 - [docs/EXPORT_FORMAT.md](docs/EXPORT_FORMAT.md): the JSON export format
 - [docs/ROADMAP.md](docs/ROADMAP.md): what's next
 - [CONTRIBUTING.md](CONTRIBUTING.md)
