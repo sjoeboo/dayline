@@ -13,10 +13,11 @@ struct SettingsView: View {
         #if os(macOS)
             TabView {
                 ForEach(SettingsPane.allCases) { pane in
-                    Tab(pane.title, systemImage: pane.symbol) { pane.form }
+                    Tab(pane.tabTitle, systemImage: pane.symbol) { pane.form }
                 }
             }
-            .frame(width: 560, height: 520)
+            // Wide enough for every tab: ones that don't fit go to an overflow menu, where SwiftUI shows them disabled.
+            .frame(width: 760, height: 520)
         #else
             NavigationStack {
                 List(SettingsPane.allCases) { pane in
@@ -51,6 +52,16 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .sync: String(localized: "Sync & Privacy")
         case .data: String(localized: "Import & Export")
         case .about: String(localized: "About")
+        }
+    }
+
+    /// The Mac toolbar's label: short, so all nine tabs fit.
+    var tabTitle: String {
+        switch self {
+        case .agenda: String(localized: "Calendars")
+        case .sync: String(localized: "Sync")
+        case .data: String(localized: "Data")
+        default: title
         }
     }
 

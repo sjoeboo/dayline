@@ -307,7 +307,8 @@ The format is documented in [docs/EXPORT_FORMAT.md](docs/EXPORT_FORMAT.md).
 | Import & Export | Import from Todoist, TickTick or Dayline; export everything |
 | About | Version, license, acknowledgements |
 
-Most settings sync between your devices. A few, like notifications and the Mac shortcut, are per device.
+Most settings sync between your devices. A few, like notifications and the Mac shortcut, are per device. On the Mac, three tabs have
+shorter names: **Calendars**, **Sync** and **Data**.
 
 ## Privacy
 
