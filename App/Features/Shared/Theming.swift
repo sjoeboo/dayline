@@ -24,4 +24,15 @@ extension View {
             listRowBackground(Color.daylineCard)
         }
     }
+
+    /// The theme's canvas behind a plain (non-list) view, edge to edge; nothing under the system theme.
+    @ViewBuilder
+    func themedCanvas() -> some View {
+        if ThemeState.current == .system {
+            self
+        } else {
+            frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(Color.daylineCanvas.ignoresSafeArea())
+        }
+    }
 }

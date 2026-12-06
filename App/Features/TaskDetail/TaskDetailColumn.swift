@@ -8,16 +8,21 @@ struct TaskDetailColumn: View {
     @Environment(AppState.self) private var appState
 
     var body: some View {
-        switch appState.selectedTaskIDs.count {
-        case 0:
-            ContentUnavailableView(
-                "No Task Selected", systemImage: "checklist", description: Text("Select a task to see its details."))
-        case 1:
-            TaskDetailLoader(taskID: appState.selectedTaskIDs.first!)
-                .id(appState.selectedTaskIDs.first!)
-        default:
-            MultipleSelectionView(ids: appState.selectedTaskIDs)
+        Group {
+            switch appState.selectedTaskIDs.count {
+            case 0:
+                ContentUnavailableView(
+                    "No Task Selected", systemImage: "checklist",
+                    description: Text("Select a task to see its details."))
+            case 1:
+                TaskDetailLoader(taskID: appState.selectedTaskIDs.first!)
+                    .id(appState.selectedTaskIDs.first!)
+            default:
+                MultipleSelectionView(ids: appState.selectedTaskIDs)
+            }
         }
+        // The empty and multi-selection states have no form of their own; the column still takes the theme's canvas.
+        .themedCanvas()
     }
 }
 

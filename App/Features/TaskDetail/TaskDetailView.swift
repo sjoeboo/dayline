@@ -31,6 +31,7 @@ struct TaskDetailView: View {
                         .focused($focus, equals: .title)
                 }
             }
+            .themedRowBackground()
 
             // Date first: it's the field that changes most. The chips cover the common moves without the picker.
             Section {
@@ -48,6 +49,7 @@ struct TaskDetailView: View {
                 .schedulePicker(isPresented: $isPickingDate, taskIDs: [task.id])
                 QuickDateChips(task: task)
             }
+            .themedRowBackground()
 
             Section {
                 Picker("List", selection: listBinding) {
@@ -68,10 +70,13 @@ struct TaskDetailView: View {
                 }
                 TagTokenField(task: task, focus: $focus)
             }
+            .themedRowBackground()
 
             SubtaskEditor(task: task, focus: $focus)
+                .themedRowBackground()
 
             NotesEditor(task: task, focus: $focus)
+                .themedRowBackground()
 
             Section {
                 Group {
@@ -83,6 +88,7 @@ struct TaskDetailView: View {
                 Button("Delete Task", systemImage: "trash", role: .destructive) { isConfirmingDelete = true }
                     .foregroundStyle(Color.danger)
             }
+            .themedRowBackground()
         }
         .formStyle(.grouped)
         .themedBackground()
