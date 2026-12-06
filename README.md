@@ -317,7 +317,7 @@ your own iCloud. Calendar access is read-only and optional. Details: [docs/PRIVA
 
 ## Building from source
 
-Requirements: **Xcode 26** or later (iOS 26 / macOS 26 SDKs) and [XcodeGen](https://github.com/yonaskolb/XcodeGen)
+Requirements: **Xcode 27** or later (iOS 27 / macOS 27 SDKs; App Store Connect requires them from April 2027). The apps still run on iOS/macOS 26 and [XcodeGen](https://github.com/yonaskolb/XcodeGen)
 (`brew install xcodegen`).
 
 The Xcode project is **generated** from `project.yml` and isn't committed:
