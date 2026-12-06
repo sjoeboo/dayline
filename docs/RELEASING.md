@@ -82,9 +82,12 @@ build either way. To block merges on it: Settings → Branches → add a rule fo
 - **"The bundle version must be higher"**: a build with that number already exists (for example, one uploaded by hand
   from a commit that's ahead of `main`). Push another commit, or run the workflow after setting a higher
   `BUILD_NUMBER`.
-- Signing on a fresh runner creates an *Apple Development* certificate through the API key on each run. If they pile
-  up under Certificates, Identifiers & Profiles, revoke the old ones; they're only used to sign the archive before
-  export re-signs it for distribution.
+- Signing on a fresh runner creates an *Apple Development* certificate through the API key on each run; it only signs
+  the archive before export re-signs it for distribution. The `testflight` job revokes it afterwards
+  (`scripts/revoke-run-certificates.swift`: only development certificates whose key is in that runner's keychain, and
+  only when `CI=true`), so they don't pile up. If a run couldn't (a warning on the run), or the archive fails with
+  **"Your account has reached the maximum number of certificates"**, revoke the stale *Apple Development*
+  certificates under Certificates, Identifiers & Profiles (keep the one for your own Mac) and re-run the job.
 
 ## Each release
 

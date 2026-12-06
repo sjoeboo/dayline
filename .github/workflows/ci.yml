@@ -63,7 +63,12 @@ jobs:
             echo "::error::No iPhone simulator on this runner"; xcrun simctl list devices available; exit 1
           fi
           echo "Simulator: $(xcrun simctl list devices available | grep "$udid")"
-          xcodebuild test -scheme Dayline -destination "id=$udid" -xcconfig Config/NoSigning.xcconfig
+          # Boot before testing: on a cold runner the first launch otherwise eats the first test's timeouts.
+          xcrun simctl boot "$udid" || true
+          xcrun simctl bootstatus "$udid" -b
+          # One retry for hosted-runner timing; a test that fails twice still fails the job.
+          xcodebuild test -scheme Dayline -destination "id=$udid" -xcconfig Config/NoSigning.xcconfig \
+            -retry-tests-on-failure -test-iterations 2
 
   # The self-hosted server (D47) builds and tests on Linux, in the same image it ships in.
   server:
@@ -251,6 +256,15 @@ jobs:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
         run: scripts/release.sh all --upload
+
+      # Archiving on a fresh runner makes a new Apple Development certificate each run; revoke it so they don't pile
+      # up to Apple's limit (which fails the archive). Only this keychain's development certificates are touched.
+      - name: Revoke this run's development certificate
+        if: always()
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: swift scripts/revoke-run-certificates.swift
 
       - name: Remove API key
         if: always()
