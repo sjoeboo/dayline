@@ -28,7 +28,9 @@ struct RootView: View {
                     SidebarView()
                 } detail: {
                     NavigationStack { AgendaView().completionToast() }
-                        .inspector(isPresented: isInspectingTask) { TaskDetailColumn() }
+                        .inspector(isPresented: isInspectingTask) {
+                            TaskDetailColumn().persistentColumnWidth(.inspector)
+                        }
                 }
             } else {
                 NavigationSplitView {
@@ -36,6 +38,7 @@ struct RootView: View {
                 } content: {
                     if let selection = appState.selection {
                         TaskListView(selection: selection)
+                            .persistentColumnWidth(.taskList)
                     } else {
                         ContentUnavailableView(
                             "No List Selected", systemImage: "sidebar.left",

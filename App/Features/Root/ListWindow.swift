@@ -33,7 +33,7 @@ struct ListWindow: View {
         @Bindable var appState = appState
         NavigationSplitView {
             TaskListView(selection: .list(listID))
-                .navigationSplitViewColumnWidth(min: 280, ideal: 340)
+                .persistentColumnWidth(.listWindow)
         } detail: {
             TaskDetailColumn()
         }
