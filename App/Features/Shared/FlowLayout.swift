@@ -58,13 +58,16 @@ struct FlowLayout: Layout {
 struct TagChip: View {
     let name: String
     var colorHex: String?
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         Text("@\(name)")
             .font(.caption2)
             .padding(.horizontal, 6)
             .padding(.vertical, 2)
-            .background((Color(dayline: colorHex) ?? .secondary).opacity(0.15), in: Capsule())
+            .background(
+                (Color(dayline: colorHex) ?? .secondary).opacity(TintFill.opacity(0.15, in: colorScheme)), in: Capsule()
+            )
             .foregroundStyle(Color(dayline: colorHex) ?? .secondary)
     }
 }

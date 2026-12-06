@@ -257,7 +257,7 @@ private struct QuickAddEditor: View {
 
     private func receiptLine(_ receipt: Receipt) -> some View {
         HStack(spacing: 8) {
-            Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+            Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.success)
             Text(receipt.message)
                 .lineLimit(1)
                 .accessibilityIdentifier("quickAddReceipt")

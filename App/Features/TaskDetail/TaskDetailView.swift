@@ -81,10 +81,11 @@ struct TaskDetailView: View {
                 .font(.footnote)
                 .foregroundStyle(.secondary)
                 Button("Delete Task", systemImage: "trash", role: .destructive) { isConfirmingDelete = true }
-                    .foregroundStyle(.red)
+                    .foregroundStyle(Color.danger)
             }
         }
         .formStyle(.grouped)
+        .themedBackground()
         #if os(iOS)
             // The title field is the first thing on screen; repeating it in the bar above was noise.
             .navigationTitle("")

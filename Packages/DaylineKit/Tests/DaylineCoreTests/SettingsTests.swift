@@ -45,7 +45,8 @@ struct SettingsTests {
     }
 
     @Test(arguments: [
-        SettingsKey.appearance, SettingsKey.accentColorHex, SettingsKey.dayEndsAtHour, SettingsKey.weekStart,
+        SettingsKey.appearance, SettingsKey.accentColorHex, SettingsKey.theme, SettingsKey.dayEndsAtHour,
+        SettingsKey.weekStart,
         SettingsKey.defaultDuration, SettingsKey.resetSubtasksOnRepeat, SettingsKey.allDayReminderMinute,
         SettingsKey.defaultListID, SettingsKey.showDismissedEvents,
     ])

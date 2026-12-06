@@ -12,6 +12,7 @@ struct AgendaChip: View {
     @Environment(AppServices.self) private var services
     @Environment(AppState.self) private var appState
     @Environment(CalendarService.self) private var calendars
+    @Environment(\.colorScheme) private var colorScheme
     @State private var showsEvent = false
     /// Measured: overlapping items share a day column, so a chip can be a few dozen points wide.
     @State private var width: CGFloat = 200
@@ -60,7 +61,7 @@ struct AgendaChip: View {
         .font(.caption)
         .padding(.horizontal, width >= Self.checkboxMinWidth ? 4 : 3)
         .padding(.vertical, 2)
-        .background(tint.opacity(0.08), in: RoundedRectangle(cornerRadius: 5))
+        .background(tint.opacity(TintFill.opacity(0.08, in: colorScheme)), in: RoundedRectangle(cornerRadius: 5))
         .overlay(alignment: .leading) { Rectangle().fill(tint).frame(width: 3) }
         .clipShape(RoundedRectangle(cornerRadius: 5))
         .opacity(task.isCompleted ? 0.55 : 1)

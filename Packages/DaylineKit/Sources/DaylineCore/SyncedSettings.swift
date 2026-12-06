@@ -84,6 +84,8 @@ public enum SettingsKey {
     public static let defaultReminderOffset = "defaultReminderOffset"
     public static let appearance = "appearance"
     public static let accentColorHex = "accentColorHex"
+    /// `DaylineTheme` raw value (D50).
+    public static let theme = "theme"
     public static let compactRows = "compactRows"
     public static let showListColorInRows = "showListColorInRows"
     // Device state, not user preferences.
@@ -151,6 +153,7 @@ public enum SettingsRegistry {
         SettingsKey.defaultReminderOffset: .synced,
         SettingsKey.appearance: .synced,
         SettingsKey.accentColorHex: .synced,
+        SettingsKey.theme: .synced,
         SettingsKey.compactRows: .synced,
         SettingsKey.showListColorInRows: .synced,
         SettingsKey.iCloudSyncEnabled: .device,

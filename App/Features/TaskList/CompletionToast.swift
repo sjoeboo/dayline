@@ -56,7 +56,7 @@ struct CompletionToastOverlay: ViewModifier {
     private func toastView(_ toast: CompletionToast) -> some View {
         HStack(spacing: 12) {
             Image(systemName: "checkmark.circle.fill")
-                .foregroundStyle(.green)
+                .foregroundStyle(Color.success)
                 .accessibilityHidden(true)
             Text(toast.message)
                 .lineLimit(1)

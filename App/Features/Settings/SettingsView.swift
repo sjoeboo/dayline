@@ -303,12 +303,19 @@ private struct AppearanceSettings: View {
     var body: some View {
         @Bindable var store = store
         Section {
-            Picker("Theme", selection: $store.settings.appearance) {
+            Picker("Appearance", selection: $store.settings.appearance) {
                 Text("System").tag(AppearancePreference.system)
                 Text("Light").tag(AppearancePreference.light)
                 Text("Dark").tag(AppearancePreference.dark)
             }
             .pickerStyle(.segmented)
+        }
+        Section {
+            ThemeChooser(selection: $store.settings.theme)
+        } header: {
+            Text("Theme")
+        } footer: {
+            Text("Every theme has a light and a dark version; Appearance chooses which.")
         }
         Section("Accent Color") {
             AccentChooser(stored: $store.settings.accentColor)
@@ -318,6 +325,71 @@ private struct AppearanceSettings: View {
             Toggle("Show List Color in Rows", isOn: $store.settings.showListColorInRows)
         } footer: {
             Text("Compact rows fit more tasks on screen. Changes apply right away.")
+        }
+    }
+}
+
+/// The named themes (D50), each previewed in its light and dark variants. Drawn from the theme data rather than the
+/// live colors, so every tile shows its own theme whichever one is active.
+private struct ThemeChooser: View {
+    @Binding var selection: DaylineTheme
+
+    var body: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: 12)], spacing: 12) {
+            ForEach(DaylineTheme.allCases) { theme in
+                Button {
+                    selection = theme
+                } label: {
+                    VStack(spacing: 6) {
+                        HStack(spacing: 0) {
+                            ThemeSwatch(variant: theme.variant(dark: false), dark: false)
+                            ThemeSwatch(variant: theme.variant(dark: true), dark: true)
+                        }
+                        .frame(height: 52)
+                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .strokeBorder(
+                                    selection == theme ? AnyShapeStyle(.tint) : AnyShapeStyle(.separator),
+                                    lineWidth: selection == theme ? 2.5 : 1)
+                        }
+                        Text(theme.name).font(.caption)
+                    }
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(theme.name)
+                .accessibilityAddTraits(selection == theme ? .isSelected : [])
+            }
+        }
+        .padding(.vertical, 4)
+    }
+}
+
+/// Half a theme tile: the canvas, a card, the accent and a few palette colors. `nil` previews the system look.
+private struct ThemeSwatch: View {
+    let variant: ThemeVariant?
+    let dark: Bool
+
+    private func color(_ hex: String?, system: String) -> Color { Color(hex: hex ?? system) ?? .gray }
+
+    var body: some View {
+        let entries: [DaylinePalette] = [.red, .orange, .green, .blue]
+        ZStack {
+            color(variant?.canvas, system: dark ? "#000000" : "#F2F2F7")
+            VStack(alignment: .leading, spacing: 4) {
+                Capsule().fill(color(variant?.accent, system: dark ? "#0A84FF" : "#007AFF")).frame(width: 22, height: 6)
+                HStack(spacing: 3) {
+                    ForEach(entries) { entry in
+                        Circle()
+                            .fill(color(variant?.palette[entry], system: dark ? entry.darkHex : entry.lightHex))
+                            .frame(width: 6, height: 6)
+                    }
+                }
+            }
+            .padding(6)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            .background(color(variant?.card, system: dark ? "#1C1C1E" : "#FFFFFF"), in: .rect(cornerRadius: 5))
+            .padding(6)
         }
     }
 }
@@ -340,7 +412,7 @@ private struct AccentChooser: View {
             stored = entry?.key ?? ""
         } label: {
             Circle()
-                .fill(entry.map { Color($0) } ?? Color.blue)
+                .fill(entry.map { Color($0) } ?? Color.daylineAccent("") ?? Color.blue)
                 .overlay {
                     if entry == nil { Text("A").font(.caption.bold()).foregroundStyle(.white) }
                 }

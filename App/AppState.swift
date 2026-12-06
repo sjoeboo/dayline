@@ -30,6 +30,8 @@ final class AppState {
     /// The create/edit sheet for a folder, list or tag.
     var organizationEditor: OrganizationEditRequest?
     /// The quick-add sheet (⌘N, "+").
+    /// iOS: Settings is a sheet over the whole window, above the theme rebuild (D50).
+    var isSettingsPresented = false
     var isQuickAddPresented = false {
         didSet { if !isQuickAddPresented { quickAddPlacement = nil } }
     }

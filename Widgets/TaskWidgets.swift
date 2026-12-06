@@ -69,6 +69,7 @@ struct TaskWidgetProvider: AppIntentTimelineProvider {
     @MainActor
     private func entry(for configuration: TaskWidgetConfiguration) -> TaskWidgetEntry {
         let settings = SharedStore.settings
+        ThemeState.current = settings.theme
         let today = SharedStore.today
         let tasks =
             (try? WidgetData.fetch(
@@ -90,7 +91,7 @@ struct TodayWidget: Widget {
         ) {
             entry in
             TodayWidgetView(entry: entry)
-                .containerBackground(.fill.tertiary, for: .widget)
+                .daylineWidgetBackground()
                 .widgetURL(DeepLink.today.url)
         }
         .configurationDisplayName("Today")
@@ -127,7 +128,7 @@ struct TodayWidgetView: View {
             default: list(lines: 5)
             }
         }
-        .tint(Color(dayline: entry.accent) ?? .accentColor)
+        .tint(Color.daylineAccent(entry.accent) ?? .accentColor)
     }
 
     private var title: String { entry.filterName ?? String(localized: "Today") }
@@ -139,7 +140,7 @@ struct TodayWidgetView: View {
                 Text(title).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                 Spacer(minLength: 4)
                 if !entry.overdue.isEmpty {
-                    Text("\(entry.overdue.count) late").font(.caption2.weight(.semibold)).foregroundStyle(.red)
+                    Text("\(entry.overdue.count) late").font(.caption2.weight(.semibold)).foregroundStyle(Color.danger)
                 }
             }
             Text("\(all.count)")
@@ -168,7 +169,7 @@ struct TodayWidgetView: View {
         return VStack(alignment: .leading, spacing: 4) {
             WidgetHeader(title: title, count: all.count)
             if all.isEmpty { EmptyDay() }
-            if labelled { SectionLabel(text: String(localized: "Overdue"), color: .red) }
+            if labelled { SectionLabel(text: String(localized: "Overdue"), color: .danger) }
             ForEach(overdue) { WidgetTaskRow(task: $0, entry: entry, isOverdue: true) }
             if labelled, !dueToday.isEmpty { SectionLabel(text: String(localized: "Today"), color: .secondary) }
             ForEach(dueToday) { WidgetTaskRow(task: $0, entry: entry, isOverdue: false) }
@@ -219,7 +220,7 @@ struct UpcomingWidget: Widget {
             kind: "UpcomingWidget", intent: TaskWidgetConfiguration.self, provider: TaskWidgetProvider()
         ) { entry in
             UpcomingWidgetView(entry: entry)
-                .containerBackground(.fill.tertiary, for: .widget)
+                .daylineWidgetBackground()
         }
         .configurationDisplayName("Upcoming")
         .description("The next seven days, grouped by day.")
@@ -257,7 +258,7 @@ struct UpcomingWidgetView: View {
             MoreRow(count: total - Self.taskCount(rows))
             Spacer(minLength: 0)
         }
-        .tint(Color(dayline: entry.accent) ?? .accentColor)
+        .tint(Color.daylineAccent(entry.accent) ?? .accentColor)
     }
 
     enum Row {
@@ -347,7 +348,7 @@ struct WidgetTaskRow: View {
             Text(time).font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
         } else if isOverdue {
             Text(DueText.day(task.dueDay, today: entry.today, calendar: calendar))
-                .font(.caption2).foregroundStyle(.red)
+                .font(.caption2).foregroundStyle(Color.danger)
         }
         if entry.showsListColor, let color = Color(dayline: task.listColorHex) {
             Circle().fill(color).frame(width: 6, height: 6)
@@ -420,4 +421,16 @@ private struct EmptyDay: View {
     UpcomingWidget()
 } timeline: {
     TaskWidgetEntry.placeholder(.now)
+}
+
+extension View {
+    /// The theme's card color under a named theme (D50); the system's widget fill otherwise.
+    @ViewBuilder
+    func daylineWidgetBackground() -> some View {
+        if ThemeState.current == .system {
+            containerBackground(.fill.tertiary, for: .widget)
+        } else {
+            containerBackground(Color.daylineCard, for: .widget)
+        }
+    }
 }
