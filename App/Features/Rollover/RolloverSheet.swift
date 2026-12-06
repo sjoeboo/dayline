@@ -111,7 +111,7 @@ private struct RolloverRow: View {
                 Text(task.title)
                 HStack(spacing: 6) {
                     if let day = task.dueLocalDay {
-                        Text(DueText.day(day, today: today, calendar: calendar)).foregroundStyle(.red)
+                        Text(DueText.day(day, today: today, calendar: calendar)).foregroundStyle(Color.danger)
                     }
                     if task.isRepeating { Image(systemName: "repeat").accessibilityLabel("Repeats") }
                     if let list = task.list { Text(NameIcon.split(list.name).title) }

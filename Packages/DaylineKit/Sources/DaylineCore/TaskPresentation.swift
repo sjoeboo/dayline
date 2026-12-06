@@ -41,6 +41,8 @@ public struct DaylineSettings: Equatable, Sendable {
 
     // Appearance
     public var appearance = AppearancePreference.system
+    /// The color theme (D50); `appearance` picks its light or dark variant.
+    public var theme = DaylineTheme.system
     /// A palette key or `#RRGGBB`; empty = the system accent.
     public var accentColor = ""
     public var compactRows = false
@@ -91,6 +93,7 @@ public struct DaylineSettings: Equatable, Sendable {
             (value(SettingsKey.defaultReminderOffset) as Int?).map { max($0, 0) }
             ?? notifications.defaultOffset
         appearance = (value(SettingsKey.appearance) as String?).flatMap(AppearancePreference.init) ?? appearance
+        theme = (value(SettingsKey.theme) as String?).flatMap(DaylineTheme.init) ?? theme
         accentColor = value(SettingsKey.accentColorHex) ?? accentColor
         compactRows = value(SettingsKey.compactRows) ?? compactRows
         globalQuickAddShortcut =
@@ -121,6 +124,7 @@ public struct DaylineSettings: Equatable, Sendable {
             SettingsKey.allDayReminderMinute: notifications.allDayReminderMinute,
             SettingsKey.defaultReminderOffset: notifications.defaultOffset,
             SettingsKey.appearance: appearance.rawValue,
+            SettingsKey.theme: theme.rawValue,
             SettingsKey.accentColorHex: accentColor,
             SettingsKey.compactRows: compactRows,
             SettingsKey.globalQuickAddShortcut: globalQuickAddShortcut,

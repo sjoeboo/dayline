@@ -111,6 +111,12 @@ struct DaylineApp: App {
     var body: some Scene {
         WindowGroup {
             RootView()
+                // A theme change rebuilds the window's views so every color re-resolves (D50). Navigation lives in
+                // AppState, so the selection survives; Settings is presented above this on iOS, so it stays open.
+                .id(settings.settings.theme)
+                #if os(iOS)
+                    .sheet(isPresented: $appState.isSettingsPresented) { SettingsView().sheetGrabber() }
+                #endif
                 .environment(appState)
                 .environment(services)
                 .environment(settings)
@@ -118,7 +124,7 @@ struct DaylineApp: App {
                 .environment(calendarService)
                 .environment(notifications)
                 .preferredColorScheme(settings.settings.appearance.colorScheme)
-                .tint(Color(dayline: settings.settings.accentColor))
+                .tint(Color.daylineAccent(settings.settings.accentColor))
                 #if os(macOS)
                     .task {
                         NSApp.servicesProvider = servicesProvider
@@ -152,12 +158,13 @@ struct DaylineApp: App {
         WindowGroup("List", id: ListWindow.sceneID, for: UUID.self) { $listID in
             if let listID {
                 ListWindow(listID: listID, context: container.mainContext)
+                    .id(settings.settings.theme)
                     .environment(settings)
                     .environment(sync)
                     .environment(calendarService)
                     .environment(notifications)
                     .preferredColorScheme(settings.settings.appearance.colorScheme)
-                    .tint(Color(dayline: settings.settings.accentColor))
+                    .tint(Color.daylineAccent(settings.settings.accentColor))
             }
         }
         .modelContainer(container)

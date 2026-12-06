@@ -9,7 +9,7 @@ import WidgetKit
 
 #if os(iOS)
 
-    // The Timeline widget (PROJECT.md §5.10, D49): the rest of today as the agenda's Timeline shows it, with tasks and
+    // The Timeline widget (PROJECT.md §5.10, D50): the rest of today as the agenda's Timeline shows it, with tasks and
     // calendar events. The day is built exactly as the app builds it (`AgendaMerge` → `DayTimeline`); what fits is
     // `TimelineWidgetContent`. Entries are spaced so the now marker and the free time stay current without reloads.
 
@@ -106,6 +106,7 @@ import WidgetKit
         static func entries(now: Date, limit: Int, configuration: TimelineWidgetConfiguration) -> [TimelineWidgetEntry]
         {
             let settings = SharedStore.settings
+            ThemeState.current = settings.theme
             let calendar = SharedStore.calendar
             let today = SharedStore.today
             let day = agendaDay(today, settings: settings, calendar: calendar)
@@ -163,7 +164,7 @@ import WidgetKit
                 provider: TimelineWidgetProvider()
             ) { entry in
                 TimelineWidgetView(entry: entry)
-                    .containerBackground(.fill.tertiary, for: .widget)
+                    .daylineWidgetBackground()
                     .widgetURL(DeepLink.timeline.url)
             }
             .configurationDisplayName("Timeline")
@@ -188,7 +189,7 @@ import WidgetKit
                 default: large
                 }
             }
-            .tint(Color(dayline: entry.accent) ?? .accentColor)
+            .tint(Color.daylineAccent(entry.accent) ?? .accentColor)
         }
 
         /// The date, then what's under way and next, without free time.
@@ -376,7 +377,7 @@ import WidgetKit
                         } ?? ""
                     )
                     .font(.caption2.weight(.semibold).monospacedDigit())
-                    .foregroundStyle(.red)
+                    .foregroundStyle(Color.danger)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
                     .frame(width: metrics.timeWidth, alignment: .trailing)

@@ -132,7 +132,7 @@ struct TimelineDayView: View {
         HStack(spacing: 12) {
             Text(timeText(minute, on: day))
                 .font(.caption.weight(.semibold).monospacedDigit())
-                .foregroundStyle(.red)
+                .foregroundStyle(Color.danger)
                 .frame(width: TimelineMetrics.timeWidth, alignment: .trailing)
             Circle().fill(.red).frame(width: 10, height: 10).frame(width: TimelineMetrics.nodeWidth)
             Rectangle().fill(.red).frame(height: 1.5)

@@ -209,3 +209,8 @@ xcrun simctl io booted screenshot shot.png
 - Cards (D48, prompt 31): rows go on cards with `.taskCard(isSelected:compact:)` and the list gets `.taskCardCanvas()`
   (`TaskCard.swift`). Keep cards inside `List` (row background + insets) so selection, swipes and reorder stay
   system; never swap the list for a `ScrollView`. The ring's numbers are `TodayProgress`, sizes `TaskCardMetrics`.
+- Themes (D50): `DaylineTheme`/`ThemeVariant` (DaylineModels, with the AA math) define each theme's light and dark
+  variants. App code takes colors from `Color(dayline:)`, `Color(_ palette:)`, `.danger`/`.warning`/`.success`/`.info`,
+  `.daylineCanvas`/`.daylineCard` and `Color.daylineAccent(_:)`; never hard-code `.red`/`.orange` for status or
+  `secondarySystemGroupedBackground` for cards. `ThemeState.current` is what dynamic colors read. Preview a theme with
+  the launch argument `-theme everforest` (any `DaylineTheme` raw value). Tint fills use `TintFill.opacity(_:in:)`.

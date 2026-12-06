@@ -10,7 +10,11 @@ import Observation
 @Observable
 final class SettingsStore {
     var settings: DaylineSettings {
-        didSet { save() }
+        didSet {
+            // Before anything redraws: dynamic colors read the theme at draw time (D50).
+            ThemeState.current = settings.theme
+            save()
+        }
     }
 
     @ObservationIgnored let store: SyncedSettingsStore

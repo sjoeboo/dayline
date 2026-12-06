@@ -39,7 +39,6 @@ struct SidebarView: View {
         #endif
     }
     @State private var pendingDeletion: OrganizationItem?
-    @State private var showsSettings = false
 
     var body: some View {
         @Bindable var appState = appState
@@ -66,11 +65,13 @@ struct SidebarView: View {
                     }
                     .onMove { services.reorder(folders, from: $0, to: $1) }
                 }
+                .themedRowBackground(usesTiles)
             }
             if !looseLists.isEmpty {
                 Section("Lists") {
                     listRows(looseLists, in: nil)
                 }
+                .themedRowBackground(usesTiles)
             }
             if !tags.isEmpty {
                 Section("Tags") {
@@ -81,6 +82,7 @@ struct SidebarView: View {
                     }
                     .onMove { services.reorder(tags, from: $0, to: $1) }
                 }
+                .themedRowBackground(usesTiles)
             }
             if !archivedLists.isEmpty {
                 Section {
@@ -105,9 +107,7 @@ struct SidebarView: View {
             }
         }
         .navigationTitle("Dayline")
-        #if os(iOS)
-            .sheet(isPresented: $showsSettings) { SettingsView().sheetGrabber() }
-        #endif
+        .themedBackground()
         .confirmationDialog(
             deletionTitle, isPresented: isConfirmingDeletion, titleVisibility: .visible, presenting: pendingDeletion
         ) { item in
@@ -129,7 +129,7 @@ struct SidebarView: View {
                 ToolbarItem(placement: .topBarTrailing) { addMenu }
                 ToolbarItem(placement: .topBarTrailing) { EditButton() }
                 ToolbarItem(placement: .bottomBar) {
-                    Button("Settings", systemImage: "gearshape") { showsSettings = true }
+                    Button("Settings", systemImage: "gearshape") { appState.isSettingsPresented = true }
                 }
                 ToolbarItem(placement: .bottomBar) {
                     SyncStatusLabel().labelStyle(.iconOnly)
@@ -384,7 +384,7 @@ private struct SmartListGrid: View {
             }
             SmartListTile(
                 selection: .agenda, title: String(localized: "Agenda"), symbol: "calendar.day.timeline.left",
-                color: .purple, counts: nil, today: today)
+                color: .dayline(.purple, fallback: .systemPurple), counts: nil, today: today)
         }
         .padding(.vertical, 4)
     }
@@ -437,14 +437,14 @@ private struct SmartListTile: View {
                     .lineLimit(1)
                 Spacer(minLength: 4)
                 if late > 0 {
-                    Text("\(late) late").font(.caption.weight(.semibold)).foregroundStyle(.red)
+                    Text("\(late) late").font(.caption.weight(.semibold)).foregroundStyle(Color.danger)
                 }
             }
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
         #if os(iOS)
-            .background(Color(uiColor: .secondarySystemGroupedBackground), in: .rect(cornerRadius: 14))
+            .background(Color.daylineCard, in: .rect(cornerRadius: 14))
         #endif
         .contentShape(.rect(cornerRadius: 14))
         .accessibilityElement(children: .combine)
@@ -472,11 +472,11 @@ extension SmartList {
     /// Each smart list's tile colour (iPhone sidebar).
     fileprivate var tileColor: Color {
         switch self {
-        case .inbox: .blue
-        case .today: .orange
-        case .upcoming: .red
-        case .all: .gray
-        case .completed: .green
+        case .inbox: .info
+        case .today: .warning
+        case .upcoming: .danger
+        case .all: .dayline(.gray, fallback: .systemGray)
+        case .completed: .success
         }
     }
 

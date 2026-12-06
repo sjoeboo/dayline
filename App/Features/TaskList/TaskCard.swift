@@ -9,14 +9,14 @@ import SwiftUI
 /// reordering, context menus and keyboard handling stay the system's.
 enum TaskCardStyle {
     #if os(iOS)
-        static let canvas = Color(uiColor: .systemGroupedBackground)
-        static let card = Color(uiColor: .secondarySystemGroupedBackground)
+        static let canvas = Color.daylineCanvas
+        static let card = Color.daylineCard
         static let margin: CGFloat = 16
         /// Close to iOS 26's form sections (task detail, settings), so moving between them feels like one surface.
         static let cornerRadius: CGFloat = 24
     #else
-        static let canvas = Color(nsColor: .windowBackgroundColor)
-        static let card = Color(nsColor: .controlBackgroundColor)
+        static let canvas = Color.daylineCanvas
+        static let card = Color.daylineCard
         static let margin: CGFloat = 10
         static let cornerRadius: CGFloat = 12
     #endif
@@ -41,7 +41,7 @@ struct TaskCardBackground: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: TaskCardStyle.cornerRadius, style: .continuous)
         shape
-            .fill(isSelected ? AnyShapeStyle(.tint) : AnyShapeStyle(TaskCardStyle.card))
+            .fill(isSelected ? selectionFill : AnyShapeStyle(TaskCardStyle.card))
             .overlay {
                 // Increase Contrast: an outline, since the card's fill differs only slightly from the canvas.
                 if contrast == .increased, !isSelected { shape.strokeBorder(.separator) }
@@ -49,6 +49,11 @@ struct TaskCardBackground: View {
             .shadow(color: .black.opacity(colorScheme == .light && !isSelected ? 0.05 : 0), radius: 2, y: 1)
             .padding(.horizontal, TaskCardStyle.margin)
             .padding(.vertical, TaskCardStyle.gap)
+    }
+
+    /// The tint, or under a named theme a darker accent that keeps the selected row's white text readable (D50).
+    private var selectionFill: AnyShapeStyle {
+        Color.themedSelection.map(AnyShapeStyle.init) ?? AnyShapeStyle(.tint)
     }
 }
 
@@ -78,11 +83,12 @@ struct TodayRing: View {
     let progress: TodayProgress
     var size: CGFloat = 52
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         let width = size * 0.16
         ZStack {
-            Circle().stroke(.tint.opacity(0.18), lineWidth: width)
+            Circle().stroke(.tint.opacity(TintFill.opacity(0.18, in: colorScheme)), lineWidth: width)
             Circle()
                 .trim(from: 0, to: progress.fraction)
                 .stroke(.tint, style: StrokeStyle(lineWidth: width, lineCap: .round))

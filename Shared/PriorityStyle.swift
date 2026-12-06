@@ -24,9 +24,9 @@ extension Priority {
     var color: Color {
         switch self {
         case .none: .secondary
-        case .low: .blue
-        case .medium: .orange
-        case .high: .red
+        case .low: .info
+        case .medium: .warning
+        case .high: .danger
         }
     }
 }
