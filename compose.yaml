@@ -9,8 +9,10 @@ services:
       context: .
       dockerfile: Server/Dockerfile
     restart: unless-stopped
+    # The container always listens on 8080; DAYLINE_HOST_PORT picks the port on this machine. Set DAYLINE_BIND to
+    # 127.0.0.1 when only a tunnel or proxy on this machine should reach it (e.g. cloudflared).
     ports:
-      - "8080:8080"
+      - "${DAYLINE_BIND:-0.0.0.0}:${DAYLINE_HOST_PORT:-8080}:8080"
     volumes:
       - dayline-data:/data
     environment:
