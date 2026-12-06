@@ -18,6 +18,9 @@ struct TaskRowView: View {
     @Environment(AppServices.self) private var services
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(SettingsStore.self) private var settings
+    #if os(iOS)
+        @Environment(\.editMode) private var editMode
+    #endif
     /// Shows the completed look briefly before the write, since completed tasks then leave the list.
     @State private var isCompleting = false
     /// The checkbox glyph's width (`.title3`), so the duration track centres under it.
@@ -27,6 +30,15 @@ struct TaskRowView: View {
         TaskRowMetadata(task: task, today: today, contextListID: contextListID, contextDay: contextDay)
     }
     private var looksCompleted: Bool { task.isCompleted || isCompleting }
+
+    /// iPhone/iPad edit mode: a tap anywhere on the row selects it, so the checkbox and the date don't take taps.
+    private var isEditing: Bool {
+        #if os(iOS)
+            editMode?.wrappedValue.isEditing == true
+        #else
+            false
+        #endif
+    }
 
     /// The list's colour as a bar on the row's leading edge (setting "Show list color in rows"). None in the list's
     /// own view (`metadata` leaves the list out there), for tasks without a list, or for uncoloured lists; the space
@@ -46,6 +58,7 @@ struct TaskRowView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             mainRow
+                .allowsHitTesting(!isEditing)
             if showsBlock, let end = metadata.endTime, let day = metadata.dueDay {
                 HStack(spacing: 10) {
                     Color.clear.frame(width: checkboxWidth, height: 1)
