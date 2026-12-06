@@ -28,12 +28,10 @@ struct TaskListView: View {
             text: $appState.searchText, isPresented: $appState.isSearchPresented,
             prompt: "Search, or #list @tag due:today is:done"
         )
-        #if os(iOS)
-            .environment(\.editMode, $editMode)
-        #endif
         .toolbar {
             ToolbarItem(placement: .secondaryAction) {
                 Menu("View Options", systemImage: "line.3.horizontal.decrease.circle") {
+                    Section { editOrganizationButton }
                     Picker("Sort By", selection: sort) {
                         ForEach(TaskSort.allCases) { Text($0.title).tag($0) }
                     }
@@ -49,16 +47,15 @@ struct TaskListView: View {
                 .symbolVariant(appState.tagFilter != nil && canFilterByTag ? .fill : .none)
             }
             #if os(iOS)
-                ToolbarItem(placement: .topBarTrailing) { EditButton() }
+                ToolbarItem(placement: .topBarTrailing) {
+                    // Not `EditButton`: it would toggle the navigation stack's edit mode, not this view's.
+                    Button(editMode.isEditing ? "Done" : "Edit") { setEditing(!editMode.isEditing) }
+                        .fontWeight(editMode.isEditing ? .semibold : .regular)
+                        .accessibilityIdentifier("taskListEdit")
+                }
                 if editMode.isEditing {
-                    ToolbarItem(placement: .bottomBar) {
-                        Menu("Actions", systemImage: "ellipsis.circle") {
-                            TaskActionsMenu(ids: appState.selectedTaskIDs)
-                        }
-                        .disabled(appState.selectedTaskIDs.isEmpty)
-                    }
-                    ToolbarItem(placement: .status) {
-                        Text("\(appState.selectedTaskIDs.count) Selected").font(.footnote)
+                    ToolbarItemGroup(placement: .bottomBar) {
+                        BulkActionsBar(ids: appState.selectedTaskIDs, isChecklist: isChecklist)
                     }
                 } else {
                     ToolbarItem(placement: .bottomBar) { Spacer() }
@@ -72,6 +69,33 @@ struct TaskListView: View {
                         .help("New Task (⌘N)")
                 }
             #endif
+        }
+        #if os(iOS)
+            // Outside `.toolbar`, so the Edit button and the bulk-actions bar see the same edit mode as the list.
+            .environment(\.editMode, $editMode)
+            .onChange(of: selection) { setEditing(false) }
+        #endif
+    }
+
+    #if os(iOS)
+        /// Selection starts empty each way: entering edit mode shouldn't carry the pushed task, and leaving it
+        /// shouldn't leave a hidden multi-selection behind.
+        private func setEditing(_ editing: Bool) {
+            appState.selectedTaskIDs = []
+            withAnimation { editMode = editing ? .active : .inactive }
+        }
+    #endif
+
+    /// "Edit List…" / "Edit Tag…": the same editor as the sidebar's context menu, from the screen itself.
+    @ViewBuilder
+    private var editOrganizationButton: some View {
+        switch selection {
+        case .list(let id):
+            Button("Edit List…", systemImage: "pencil") { appState.organizationEditor = .list(id) }
+        case .tag(let id):
+            Button("Edit Tag…", systemImage: "pencil") { appState.organizationEditor = .tag(id) }
+        default:
+            EmptyView()
         }
     }
 
@@ -179,6 +203,13 @@ private struct TaskListContent: View {
         }
         .taskCardCanvas()
         .completionToast()
+        #if os(iOS)
+            // Completing, moving or deleting takes tasks out of view; they shouldn't stay selected out of sight.
+            .onChange(of: visible.map(\.id)) { _, ids in
+                guard editMode?.wrappedValue.isEditing == true else { return }
+                appState.selectedTaskIDs.formIntersection(ids)
+            }
+        #endif
         .overlay {
             // Completed shows its stats even before anything's in the list.
             if visible.isEmpty, selection != .smart(.completed) || isSearching {
