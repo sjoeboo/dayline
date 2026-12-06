@@ -382,8 +382,8 @@ import WidgetKit
                     .minimumScaleFactor(0.7)
                     .frame(width: metrics.timeWidth, alignment: .trailing)
                 }
-                Circle().fill(.red).frame(width: 8, height: 8).frame(width: TimelineRowMetrics.nodeWidth)
-                Rectangle().fill(.red).frame(height: 1.5)
+                Circle().fill(Color.danger).frame(width: 8, height: 8).frame(width: TimelineRowMetrics.nodeWidth)
+                Rectangle().fill(Color.danger).frame(height: 1.5)
             }
             .frame(height: 10)
             .accessibilityLabel("Now")

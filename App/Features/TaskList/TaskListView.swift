@@ -414,7 +414,7 @@ private struct TaskListContent: View {
                     Button(task.isCompleted ? "Reopen" : "Complete", systemImage: "checkmark") {
                         services.toggleCompletion([task.id])
                     }
-                    .tint(.green)
+                    .tint(Color.success)
                 }
                 // A full swipe defers to tomorrow, the most common reschedule. Delete stays a deliberate tap,
                 // so a long swipe can't lose a task.
@@ -422,7 +422,7 @@ private struct TaskListContent: View {
                     Button("Tomorrow", systemImage: "sunrise") {
                         withAnimation { services.schedule([task.id], .tomorrow) }
                     }
-                    .tint(.orange)
+                    .tint(Color.warning)
                     Button("Schedule", systemImage: "calendar") { scheduleTarget = task.id }
                     .tint(.indigo)
                     Button("Delete", systemImage: "trash", role: .destructive) { services.delete([task.id]) }

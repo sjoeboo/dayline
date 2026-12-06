@@ -74,6 +74,8 @@ struct AgendaView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if mode != .list { UnscheduledTray(isExpanded: $isTrayExpanded) }
         }
+        // Outside `.clipped()`, so the canvas reaches under the bars; it stays put while the range pages.
+        .themedCanvas()
         .navigationTitle(title)
         #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)

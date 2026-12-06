@@ -11,7 +11,7 @@ struct CalendarsSettingsView: View {
     @State private var selectedEvent: AgendaEvent?
 
     var body: some View {
-        Form {
+        ThemedForm {
             switch calendars.access {
             case .notDetermined:
                 ProgressView()

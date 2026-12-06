@@ -58,6 +58,7 @@ struct OnboardingView: View {
             .keyboardShortcut(.defaultAction)
         }
         .padding(24)
+        .themedCanvas()
         #if os(macOS)
             .frame(width: 460, height: 440)
         #endif

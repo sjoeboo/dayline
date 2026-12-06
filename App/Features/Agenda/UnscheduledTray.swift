@@ -54,7 +54,7 @@ struct UnscheduledTray: View {
             }
         }
         .frame(maxWidth: .infinity)
-        .background(.bar)
+        .themedBar()
         .overlay(alignment: .top) { Divider() }
     }
 }

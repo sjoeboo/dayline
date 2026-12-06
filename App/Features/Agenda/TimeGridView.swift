@@ -290,8 +290,8 @@ private struct NowLine: View {
         let parts = Calendar.current.dateComponents([.hour, .minute], from: now)
         let y = (Double(parts.hour ?? 0) + Double(parts.minute ?? 0) / 60) * hourHeight
         HStack(spacing: 0) {
-            Circle().fill(.red).frame(width: 8, height: 8)
-            Rectangle().fill(.red).frame(height: 1.5)
+            Circle().fill(Color.danger).frame(width: 8, height: 8)
+            Rectangle().fill(Color.danger).frame(height: 1.5)
         }
         .offset(x: -4, y: y - 4)
         .allowsHitTesting(false)

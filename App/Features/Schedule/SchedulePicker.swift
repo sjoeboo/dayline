@@ -72,7 +72,7 @@ struct SchedulePicker: View {
     private func done() { onDone(draft) }
 
     private var form: some View {
-        Form {
+        ThemedForm {
             Section {
                 typedDateField
                 FlowLayout(spacing: 6) {

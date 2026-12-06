@@ -97,7 +97,7 @@ struct OrganizationEditor: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            ThemedForm {
                 Section {
                     HStack(spacing: 10) {
                         preview

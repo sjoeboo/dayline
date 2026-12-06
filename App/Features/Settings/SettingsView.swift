@@ -26,7 +26,9 @@ struct SettingsView: View {
                     } label: {
                         Label(pane.title, systemImage: pane.symbol)
                     }
+                    .themedRowBackground()
                 }
+                .themedBackground()
                 .navigationTitle("Settings")
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
@@ -83,15 +85,15 @@ enum SettingsPane: String, CaseIterable, Identifiable {
     var form: some View {
         Group {
             switch self {
-            case .general: Form { GeneralSettings() }
-            case .tasks: Form { TaskSettings() }
-            case .rollover: Form { RolloverSettingsSection() }
+            case .general: ThemedForm { GeneralSettings() }
+            case .tasks: ThemedForm { TaskSettings() }
+            case .rollover: ThemedForm { RolloverSettingsSection() }
             case .agenda: AgendaSettings()
-            case .notifications: Form { NotificationSettingsSection() }
-            case .appearance: Form { AppearanceSettings() }
-            case .sync: Form { SyncSettingsSection() }
+            case .notifications: ThemedForm { NotificationSettingsSection() }
+            case .appearance: ThemedForm { AppearanceSettings() }
+            case .sync: ThemedForm { SyncSettingsSection() }
             case .data: DataSettings()
-            case .about: Form { AboutSettings() }
+            case .about: ThemedForm { AboutSettings() }
             }
         }
         .formStyle(.grouped)
@@ -184,7 +186,7 @@ private struct AgendaSettings: View {
 
     var body: some View {
         @Bindable var store = store
-        Form {
+        ThemedForm {
             Section {
                 Stepper(value: $store.settings.defaultDuration, in: 5...240, step: 5) {
                     LabeledContent("Default Duration", value: ScheduleText.duration(store.settings.defaultDuration))
@@ -462,7 +464,7 @@ struct SyncSettingsSection: View {
             } else if choice != sync.service {
                 Label("Takes effect the next time Dayline opens.", systemImage: "arrow.clockwise")
                     .font(.footnote)
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(Color.warning)
             }
         } header: {
             Text("Sync")
@@ -580,7 +582,7 @@ private struct ServerAccountSection: View {
                 SecureField("Password", text: $password)
                     .textContentType(isInvite ? .newPassword : .password)
                 if let error {
-                    Text(error).font(.footnote).foregroundStyle(.red)
+                    Text(error).font(.footnote).foregroundStyle(Color.danger)
                 }
                 Button {
                     signIn()

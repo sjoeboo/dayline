@@ -221,7 +221,8 @@ private struct QuickAddEditor: View {
             let name = source.hasPrefix("\"") ? String(source.dropFirst().dropLast()) : String(source)
             return Color(dayline: catalog.list(named: name)?.colorHex) ?? .accentColor
         case .tag:
-            return Color(dayline: catalog.tag(named: String(source))?.colorHex) ?? .purple
+            return Color(dayline: catalog.tag(named: String(source))?.colorHex)
+                ?? .dayline(.purple, fallback: .systemPurple)
         case .priority:
             let parsed = QuickAddParser.parse(String(draft.text[token.range]), context: parserContext)
             return parsed.priority.flatMap { Priority(rawValue: $0.rawValue) }?.color ?? .orange
@@ -489,7 +490,9 @@ private struct QuickAddEditor: View {
                         set: { isOn in setTag(entry, isOn: isOn, parsed: parsed, plan: plan) }))
             }
         } label: {
-            selectorLabel(title, symbol: "tag", tint: singleTint ?? (plan.tagNames.isEmpty ? .secondary : .purple))
+            selectorLabel(
+                title, symbol: "tag",
+                tint: singleTint ?? (plan.tagNames.isEmpty ? .secondary : .dayline(.purple, fallback: .systemPurple)))
         }
         .fixedSize()
         .accessibilityLabel(

@@ -19,7 +19,7 @@ struct NotificationPermissionHint: View {
                     Button("Open Settings") { Self.openSettings() }.buttonStyle(.borderless)
                 }
             } icon: {
-                Image(systemName: "bell.slash").foregroundStyle(.orange)
+                Image(systemName: "bell.slash").foregroundStyle(Color.warning)
             }
             .font(.footnote)
         }
@@ -91,7 +91,7 @@ struct SyncStatusLabel: View {
 
     private var tint: Color {
         switch status.state {
-        case .error, .noAccount: .orange
+        case .error, .noAccount: .warning
         default: .secondary
         }
     }

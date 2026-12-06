@@ -255,7 +255,7 @@ private struct MetadataLine: View {
         // Under its own day's header the time is plain detail; the header carries "today".
         if metadata.hidesDueDay { return nil }
         return switch metadata.dueState {
-        case .overdue: AnyShapeStyle(.red)
+        case .overdue: AnyShapeStyle(Color.danger)
         case .today: isSelected ? AnyShapeStyle(.primary) : AnyShapeStyle(.tint)
         default: nil
         }

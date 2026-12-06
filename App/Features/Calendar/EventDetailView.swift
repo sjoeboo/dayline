@@ -26,7 +26,7 @@ struct EventDetailView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            ThemedForm {
                 Section {
                     LabeledContent(
                         "When", value: EventText.when(event, today: appState.today, calendar: appState.calendar))

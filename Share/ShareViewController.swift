@@ -36,6 +36,8 @@ final class ShareViewController: PlatformViewController {
     #endif
 
     private func start() {
+        // The app's theme (D50), from the settings copy in the app-group defaults, as the widgets read it.
+        ThemeState.current = SharedStore.settings.theme
         let items = (extensionContext?.inputItems as? [NSExtensionItem]) ?? []
         let title = items.compactMap { $0.attributedContentText?.string ?? $0.attributedTitle?.string }.first ?? ""
         let providers = items.flatMap { $0.attachments ?? [] }
@@ -101,7 +103,7 @@ private struct ShareView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            ThemedForm {
                 Section {
                     TextField("Task", text: $text, prompt: Text("Task"), axis: .vertical)
                         .labelsHidden()
@@ -118,7 +120,7 @@ private struct ShareView: View {
                 if failed {
                     Text(
                         "Couldn't add that. Give the task a name (a date alone isn't enough), or open Dayline and try again."
-                    ).foregroundStyle(.red)
+                    ).foregroundStyle(Color.danger)
                 }
             }
             .formStyle(.grouped)

@@ -134,8 +134,8 @@ struct TimelineDayView: View {
                 .font(.caption.weight(.semibold).monospacedDigit())
                 .foregroundStyle(Color.danger)
                 .frame(width: TimelineMetrics.timeWidth, alignment: .trailing)
-            Circle().fill(.red).frame(width: 10, height: 10).frame(width: TimelineMetrics.nodeWidth)
-            Rectangle().fill(.red).frame(height: 1.5)
+            Circle().fill(Color.danger).frame(width: 10, height: 10).frame(width: TimelineMetrics.nodeWidth)
+            Rectangle().fill(Color.danger).frame(height: 1.5)
         }
         .frame(height: 24)
         .accessibilityElement(children: .ignore)
