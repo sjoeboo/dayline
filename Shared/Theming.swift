@@ -35,4 +35,40 @@ extension View {
                 .background(Color.daylineCanvas.ignoresSafeArea())
         }
     }
+
+    /// Plain-list rows that sit straight on the canvas (no card): under a named theme their system row background
+    /// would show as white or black stripes over it.
+    @ViewBuilder
+    func themedClearRowBackground() -> some View {
+        if ThemeState.current == .system {
+            self
+        } else {
+            listRowBackground(Color.clear)
+        }
+    }
+
+    /// A bar along an edge of a screen (the agenda's tray): the system bar material, or under a named theme its card
+    /// color, so it doesn't read as a gray strip on a tinted canvas.
+    @ViewBuilder
+    func themedBar() -> some View {
+        if ThemeState.current == .system {
+            background(.bar)
+        } else {
+            background(Color.daylineCard.ignoresSafeArea(edges: .bottom))
+        }
+    }
+}
+
+/// A grouped `Form` in the theme's colors (D50): canvas behind, card-colored rows. Use it in place of `Form` on every
+/// screen, so a new section can't come out in system colors. (A `Group`'s modifiers reach each child, so every
+/// section takes the row background.)
+struct ThemedForm<Content: View>: View {
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        Form {
+            Group { content }.themedRowBackground()
+        }
+        .themedBackground()
+    }
 }

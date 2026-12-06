@@ -15,7 +15,7 @@ struct DataSettings: View {
     @State private var message: String?
 
     var body: some View {
-        Form {
+        ThemedForm {
             Section {
                 Button("Export All Data…", systemImage: "square.and.arrow.up") { export() }
             } header: {
@@ -125,7 +125,7 @@ struct ImportPreviewSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            ThemedForm {
                 Section {
                     LabeledContent("File", value: pending.fileName)
                     LabeledContent("Format", value: plan.source.displayName)

@@ -20,13 +20,14 @@ struct QuickAddTests {
 
     func add(
         _ text: String, in f: Fixture, placement: NewTaskPlacement = NewTaskPlacement(),
-        ignoring: Set<QuickAddContextDefault> = []
+        ignoring: Set<QuickAddContextDefault> = [], picks: QuickAddPicks = QuickAddPicks()
     ) throws -> TodoTask {
         let catalog = QuickAddCatalog.from(
             lists: try f.context.fetch(FetchDescriptor<TaskList>()),
             tags: try f.context.fetch(FetchDescriptor<DaylineModels.Tag>()))
         let parsed = QuickAddDraft(text: text).parse(context: parserContext)
-        let plan = QuickAddPlan(parsed: parsed, placement: placement, catalog: catalog, ignoring: ignoring)
+        let plan = QuickAddPlan(
+            parsed: parsed, placement: placement, catalog: catalog, ignoring: ignoring, picks: picks)
         return try plan.add(tasks: f.tasks, organization: f.organization).task
     }
 
@@ -315,5 +316,68 @@ struct OrganizationResolutionTests {
         #expect(list.name == "Renamed list")
         let tag = try f.organization.tag(named: "@CAFÉ")
         #expect(try f.organization.tag(named: "cafe").id == tag.id)
+    }
+}
+
+// MARK: - Sheet selectors
+
+extension QuickAddTests {
+    @Test func picksBeatContextDefaults() throws {
+        let f = try Fixture()
+        let home = try f.organization.createList(name: "Home")
+        let work = try f.organization.createList(name: "Work")
+        let task = try add(
+            "call plumber", in: f,
+            placement: NewTaskPlacement(listID: home.id, dueDay: today, priority: .low),
+            picks: QuickAddPicks(list: .list(work.id), day: .day(today.adding(days: 3)), priority: .high))
+        #expect(task.list?.id == work.id)
+        #expect(task.dueDay == "2026-12-04")
+        #expect(task.priorityLevel == .high)
+    }
+
+    @Test func pickedInboxAndNoDateClearContext() throws {
+        let f = try Fixture()
+        let home = try f.organization.createList(name: "Home")
+        let task = try add(
+            "call plumber", in: f, placement: NewTaskPlacement(listID: home.id, dueDay: today, dueMinute: 600),
+            picks: QuickAddPicks(list: .inbox, day: .noDate))
+        #expect(task.list == nil)
+        #expect(task.dueDay == nil)
+        #expect(task.dueMinute == nil)
+    }
+
+    @Test func typedValuesBeatPicks() throws {
+        let f = try Fixture()
+        let home = try f.organization.createList(name: "Home")
+        let work = try f.organization.createList(name: "Work")
+        let task = try add(
+            "call plumber tomorrow #Home !1", in: f,
+            picks: QuickAddPicks(list: .list(work.id), day: .day(today.adding(days: 5)), priority: .high))
+        #expect(task.list?.id == home.id)
+        #expect(task.dueDay == "2026-12-02")
+        #expect(task.priorityLevel == .low)
+    }
+
+    @Test func typedTimeKeepsPickedDay() throws {
+        let f = try Fixture()
+        let task = try add("call plumber at 3pm", in: f, picks: QuickAddPicks(day: .day(today.adding(days: 2))))
+        #expect(task.dueDay == "2026-12-03")
+        #expect(task.dueMinute == 15 * 60)
+    }
+
+    @Test func pickedTagsAddToTypedOnes() throws {
+        let f = try Fixture()
+        let errand = try f.organization.tag(named: "errand")
+        let work = try f.organization.tag(named: "work")
+        let task = try add(
+            "buy stamps @work", in: f, picks: QuickAddPicks(tagIDs: [work.id, errand.id]))
+        #expect(Set((task.tags ?? []).map(\.name)) == ["work", "errand"])
+    }
+
+    @Test func removingTokensTidiesSpaces() {
+        var draft = QuickAddDraft(text: "#Home call plumber !2 tomorrow")
+        let parsed = draft.parse(context: parserContext)
+        draft.remove(parsed.tokens.filter { $0.kind == .list || $0.kind == .priority })
+        #expect(draft.text == "call plumber tomorrow")
     }
 }

@@ -41,11 +41,12 @@ struct QuickAddSheet: View {
                 ?? .for(appState.selection, today: appState.today, settings: settings.settings)
         }
         .padding()
+        .themedCanvas()
         #if os(macOS)
             .frame(width: 480)
-            .frame(minHeight: 180)
+            .frame(minHeight: 210)
         #else
-            .presentationDetents([.height(240), .medium])
+            .presentationDetents([.height(290), .medium])
             .presentationDragIndicator(.visible)
         #endif
     }

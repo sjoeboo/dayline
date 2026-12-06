@@ -33,7 +33,9 @@ struct RolloverSheet: View {
                 } footer: {
                     Text("Rescheduled tasks keep their time, and their subtasks are unchecked.")
                 }
+                .themedRowBackground()
             }
+            .themedBackground()
             .navigationTitle("Good Morning")
             #if os(iOS)
                 .navigationBarTitleDisplayMode(.inline)

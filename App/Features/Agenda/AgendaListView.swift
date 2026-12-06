@@ -23,9 +23,11 @@ struct AgendaListView: View {
                     Text(DueText.day(day.day, today: appState.today, calendar: appState.calendar))
                         .foregroundStyle(day.day == appState.today ? Color.accentColor : .secondary)
                 }
+                .themedClearRowBackground()
             }
         }
         .listStyle(.plain)
+        .themedBackground()
     }
 }
 
