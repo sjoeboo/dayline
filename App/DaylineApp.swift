@@ -21,6 +21,7 @@ struct DaylineApp: App {
     #if os(macOS)
         /// The global Quick Add shortcut and its floating panel (D38).
         private let quickAddPanel: QuickAddPanelController
+        private let menuBarToday: MenuBarToday
         /// Services menu → Add to Dayline (D39); handed to `NSApp` once the app is running.
         private let servicesProvider: ServicesProvider
     #endif
@@ -72,6 +73,7 @@ struct DaylineApp: App {
         #if os(macOS)
             let quickAddPanel = QuickAddPanelController(appState: appState, services: services, settings: settings)
             self.quickAddPanel = quickAddPanel
+            menuBarToday = MenuBarToday(appState: appState, context: services.context)
             servicesProvider = ServicesProvider(services: services, appState: appState)
         #endif
         settings.onChange = {
@@ -196,10 +198,8 @@ struct DaylineApp: App {
             .menuBarExtraStyle(.window)
 
             MenuBarExtra(isInserted: menuBarIcon(.today)) {
-                MenuBarTodayMenu { quickAddPanel.show() }
-                    .environment(appState)
+                MenuBarTodayMenu(model: menuBarToday) { quickAddPanel.show() }
                     .environment(services)
-                    .modelContainer(container)
             } label: {
                 Label("Dayline", systemImage: Self.menuBarSymbol)
             }
@@ -210,12 +210,14 @@ struct DaylineApp: App {
     #if os(macOS)
         private static let menuBarSymbol = "checkmark.circle"
 
-        /// Shown when the icon is on and `action` is the chosen click. ⌘-dragging the icon out of the menu bar turns
-        /// it off, as for any menu bar extra.
+        /// Shown when the icon is on and `action` is the chosen click. Read-only: SwiftUI writes `false` into these
+        /// bindings on scene updates (for the shown extra too, when the app becomes active), and acting on that either
+        /// hid the icon or, since writing `settings` re-runs this body, looped until the stack overflowed. The icon is
+        /// turned off in Settings → General.
         private func menuBarIcon(_ action: MenuBarAction) -> Binding<Bool> {
             Binding(
                 get: { settings.settings.showMenuBarIcon && settings.settings.menuBarAction == action },
-                set: { inserted in if !inserted { settings.settings.showMenuBarIcon = false } })
+                set: { _ in })
         }
     #endif
 
