@@ -1,4 +1,8 @@
-# Releasing to TestFlight
+# Releasing
+
+CI puts every green build of `main` on TestFlight. From there, a public TestFlight link and the App Store are
+manual steps in App Store Connect: see [Public beta](#public-beta-testflight-link) and
+[The App Store](#the-app-store).
 
 TestFlight and App Store builds sync with CloudKit's **Production** environment. Every Debug build you run from Xcode
 syncs with **Development**. They're separate databases: data from one doesn't appear in the other.
@@ -108,6 +112,102 @@ Before a release, also check:
 
 - The CHANGELOG `[Unreleased]` section is up to date. Move it under the new version.
 - A schema change since the last release has been deployed to Production (step 2).
+
+## Public beta (TestFlight link)
+
+The quickest way to let people try Dayline: a link anyone can open on their iPhone, iPad or Mac, no App Store
+review of the listing, up to 10,000 testers. Builds expire after 90 days, and CI keeps uploading new ones.
+
+1. App Store Connect → the app → **TestFlight** → **Test Information**: a beta description, a feedback email, and a
+   privacy policy URL (`https://github.com/sjoeboo/dayline/blob/main/docs/PRIVACY.md` works). Do it for iOS and for
+   macOS.
+2. **External Testing → +** → a group, e.g. *Public*. Add the latest build (iOS and macOS separately).
+3. The first build of each version goes to **Beta App Review** (usually under a day). Later builds of the same
+   version usually go straight out.
+4. In the group, **Enable Public Link**, optionally with a tester limit. Put the link in the README's *Install*
+   section.
+
+Turn on **Automatically distribute** builds in the group so each CI upload reaches testers without a click.
+
+## The App Store
+
+The app record already exists for TestFlight (both platforms, one record), so going to the App Store is filling in
+the listing and submitting a build you've already tested. iOS and macOS are separate versions in the same record;
+submit them together or one at a time.
+
+### 1. Business and compliance (once)
+
+- **Business → Agreements**: the *Free Apps* agreement is active (it is if TestFlight works). Paid apps would also
+  need the *Paid Apps* agreement, banking and tax forms.
+- **Business → Compliance → Digital Services Act**: declare whether you're a *trader*. A free hobby app is usually
+  *not a trader*; if you are one, your address and phone number are shown on the EU store. Without a declaration
+  the app isn't offered in the EU.
+- Export compliance is answered already: `ITSAppUsesNonExemptEncryption = false` in `project.yml`, so builds don't
+  ask.
+
+### 2. App information (once, shared by both platforms)
+
+App Store Connect → the app → **General → App Information**:
+
+- **Name** (30 characters, unique on the store) and **Subtitle** (30), e.g. *Tasks, agenda and calendar*.
+- **Category**: Productivity (secondary: maybe Utilities).
+- **Content Rights**: no third-party content.
+- **Age Rating**: answer the questionnaire; Dayline has no user-generated content shared with others, no web
+  browsing, nothing mature, so it lands at the lowest rating.
+- **Privacy Policy URL** (required): the PRIVACY.md link above.
+
+**App Privacy** → *Get Started* → **"No, we do not collect data from this app"** (reasoning in
+[PRIVACY.md](PRIVACY.md#app-store-privacy-answers)). This shows as *Data Not Collected* on the listing.
+
+**Pricing and Availability**: Free, all territories (or pick). Decide whether to offer the iPad app on Apple Vision
+Pro (it's on by default and untested there).
+
+### 3. The version page (per platform)
+
+**iOS App → 1.0 Prepare for Submission** (and the same under **macOS App**):
+
+- **Screenshots** (up to 10 each; the largest size is required and scaled down for smaller devices):
+  - iPhone 6.9": 1320 × 2868 (iPhone 17 Pro Max simulator, `xcrun simctl io booted screenshot`).
+  - iPad 13": 2064 × 2752 (iPad Pro 13-inch simulator).
+  - Mac: 16:10, e.g. 2880 × 1800 or 1440 × 900.
+  The README images in `docs/images/` are a good shot list; capture them full size with
+  `-DaylineInMemory -DaylineSeedSampleData` so no personal data shows.
+- **Promotional text** (170, editable any time), **Description** (4000), **Keywords** (100 characters, comma
+  separated, don't repeat the name: e.g. `todo,tasks,planner,agenda,calendar,reminders,checklist,gtd,habits,todoist`).
+- **Support URL** (required): `https://github.com/sjoeboo/dayline/issues`. **Marketing URL**: the repo, optional.
+- **Copyright**: `2026 <your name>`.
+- **Build**: pick a TestFlight build (the one you've been testing; only builds of this version are offered).
+- **App Review Information**: your contact details, **Sign-in required: off**, and notes, e.g.:
+
+  > Dayline works without an account: tasks are stored on the device and synced through the user's own iCloud.
+  > Calendar access is optional and read-only (Agenda). "Dayline Server" in Settings → Sync is an optional,
+  > self-hosted alternative to iCloud; a demo server is at <url>, sign in as <user> / <password>.
+
+  Reviewers test whatever they can see. If you can, run a small demo Dayline Server and give them an account;
+  otherwise say plainly that it's for people who run their own server.
+- **Version Release**: *Manually release this version* for the first one, so you choose launch day. On iOS you can
+  also turn on **Phased Release** (7 days, for automatic updates only).
+
+### 4. Submit
+
+**Add for Review** → **Submit to App Review**. Review usually takes a day or two. If it's rejected, the message in
+App Store Connect cites a guideline; reply there or fix and resubmit the same version with a new build.
+
+Likely questions for Dayline:
+
+- **5.1.1(v), account deletion**: the app can create a Dayline Server account (Settings → Sync, invite link), so it
+  must also delete one. Settings → Sync → **Delete Account…** does (with the password). If a reviewer asks, point
+  them there.
+- **2.1, completeness**: every feature must work for the reviewer, which is why the demo server helps.
+- **Purpose strings**: calendars and local network are in `project.yml`; notifications need none.
+
+### 5. After approval
+
+- **Release** (if manual), then share the App Store link. The TestFlight public link can stay up for betas.
+- **Bump `MARKETING_VERSION`** in `project.yml` straight away (1.0.1 or 1.1.0). Once 1.0.0 is approved, App Store
+  Connect rejects new uploads with that version, so CI's TestFlight job fails until you do.
+- Each later release: bump the version, merge, let CI upload, then **+ Version or Platform** in App Store Connect,
+  fill in **What's New** (from the CHANGELOG), pick the build and submit. Updates are reviewed too, usually faster.
 
 ## Troubleshooting
 
