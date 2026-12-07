@@ -108,7 +108,7 @@ import WidgetKit
         static func entries(now: Date, limit: Int, configuration: TimelineWidgetConfiguration) -> [TimelineWidgetEntry]
         {
             let settings = SharedStore.settings
-            ThemeState.current = settings.theme
+            ThemeState.current = settings.themes
             let calendar = SharedStore.calendar
             let today = SharedStore.today
             let day = agendaDay(today, settings: settings, calendar: calendar)

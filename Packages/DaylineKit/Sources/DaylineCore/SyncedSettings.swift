@@ -86,6 +86,8 @@ public enum SettingsKey {
     public static let accentColorHex = "accentColorHex"
     /// `DaylineTheme` raw value (D50).
     public static let theme = "theme"
+    /// `DaylineTheme` raw value for dark appearances; "" = the same as `theme` (D50).
+    public static let darkTheme = "darkTheme"
     public static let compactRows = "compactRows"
     public static let showListColorInRows = "showListColorInRows"
     // Device state, not user preferences.
@@ -156,6 +158,7 @@ public enum SettingsRegistry {
         SettingsKey.appearance: .synced,
         SettingsKey.accentColorHex: .synced,
         SettingsKey.theme: .synced,
+        SettingsKey.darkTheme: .synced,
         SettingsKey.compactRows: .synced,
         SettingsKey.showListColorInRows: .synced,
         SettingsKey.iCloudSyncEnabled: .device,

@@ -37,7 +37,7 @@ final class ShareViewController: PlatformViewController {
 
     private func start() {
         // The app's theme (D50), from the settings copy in the app-group defaults, as the widgets read it.
-        ThemeState.current = SharedStore.settings.theme
+        ThemeState.current = SharedStore.settings.themes
         let items = (extensionContext?.inputItems as? [NSExtensionItem]) ?? []
         let title = items.compactMap { $0.attributedContentText?.string ?? $0.attributedTitle?.string }.first ?? ""
         let providers = items.flatMap { $0.attachments ?? [] }

@@ -113,7 +113,7 @@ struct DaylineApp: App {
             RootView()
                 // A theme change rebuilds the window's views so every color re-resolves (D50). Navigation lives in
                 // AppState, so the selection survives; Settings is presented above this on iOS, so it stays open.
-                .id(settings.settings.theme)
+                .id(settings.settings.themes)
                 #if os(iOS)
                     .sheet(isPresented: $appState.isSettingsPresented) { SettingsView().sheetGrabber() }
                 #endif
@@ -158,7 +158,7 @@ struct DaylineApp: App {
         WindowGroup("List", id: ListWindow.sceneID, for: UUID.self) { $listID in
             if let listID {
                 ListWindow(listID: listID, context: container.mainContext)
-                    .id(settings.settings.theme)
+                    .id(settings.settings.themes)
                     .environment(settings)
                     .environment(sync)
                     .environment(calendarService)

@@ -10,12 +10,12 @@ import Synchronization
     typealias PlatformColor = NSColor
 #endif
 
-/// The theme colors resolve against (D50). Set from settings by the app (and by widgets from the app-group copy);
-/// read inside dynamic platform colors at draw time, so it has to be readable from any thread.
+/// The themes colors resolve against, one per appearance (D50). Set from settings by the app (and by widgets from the
+/// app-group copy); read inside dynamic platform colors at draw time, so it has to be readable from any thread.
 enum ThemeState {
-    private static let storage = Mutex(DaylineTheme.system)
+    private static let storage = Mutex(ThemeChoice.system)
 
-    static var current: DaylineTheme {
+    static var current: ThemeChoice {
         get { storage.withLock { $0 } }
         set { storage.withLock { $0 = newValue } }
     }
@@ -43,10 +43,18 @@ extension Color {
     }
 
     /// The app tint: the stored accent, or the theme's accent when it is "System Accent". nil = the system accent.
+    /// When only one appearance has a named theme, the other falls back to the system accent.
     static func daylineAccent(_ stored: String) -> Color? {
         if let color = Color(dayline: stored) { return color }
-        guard ThemeState.current != .system else { return nil }
-        return .themed { variant, _, high in variant.map { high ? $0.highContrast($0.accent) : $0.accent } }
+        guard !ThemeState.current.isSystem else { return nil }
+        #if canImport(UIKit)
+            let systemAccent = PlatformColor.systemBlue
+        #else
+            let systemAccent = PlatformColor.controlAccentColor
+        #endif
+        return .themed(fallback: systemAccent) { variant, _, high in
+            variant.map { high ? $0.highContrast($0.accent) : $0.accent }
+        }
     }
 
     /// A status color (overdue, priority, success) that follows the theme; `fallback` is the system color.
@@ -69,10 +77,10 @@ extension Color {
     static var success: Color { dayline(.success, fallback: .systemGreen) }
     static var info: Color { dayline(.info, fallback: .systemBlue) }
 
-    /// The selected-card fill under a named theme (white text stays readable); nil under the system theme, where the
-    /// tint fills selected cards.
-    static var themedSelection: Color? {
-        guard ThemeState.current != .system else { return nil }
+    /// The selected-card fill under a named theme (white text stays readable); nil when this appearance uses the
+    /// system theme, where the tint fills selected cards.
+    static func themedSelection(in scheme: ColorScheme) -> Color? {
+        guard !ThemeState.current.isSystem(dark: scheme == .dark) else { return nil }
         return .themed { variant, _, _ in variant?.selection }
     }
 

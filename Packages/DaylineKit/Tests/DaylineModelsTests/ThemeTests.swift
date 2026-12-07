@@ -17,6 +17,20 @@ struct ThemeTests {
         #expect(DaylineTheme.system.variant(dark: true) == nil)
     }
 
+    @Test func mixedChoiceDrawsEachSideFromItsOwnTheme() {
+        let choice = ThemeChoice(light: .catppuccin, dark: .tokyoNight)
+        #expect(choice.variant(dark: false) == DaylineTheme.catppuccin.variant(dark: false))
+        #expect(choice.variant(dark: true) == DaylineTheme.tokyoNight.variant(dark: true))
+        #expect(!choice.isSystem)
+
+        let half = ThemeChoice(light: .system, dark: .dracula)
+        #expect(half.isSystem(dark: false))
+        #expect(!half.isSystem(dark: true))
+        #expect(half.variant(dark: false) == nil)
+        #expect(!half.isSystem)
+        #expect(ThemeChoice.system.isSystem)
+    }
+
     @Test(arguments: variants.map(\.name))
     func colorsMeetAAOnRows(_ name: String) throws {
         let variant = try #require(Self.variants.first { $0.name == name })

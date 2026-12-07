@@ -213,7 +213,8 @@ xcrun simctl io booted screenshot shot.png
   variants. App code takes colors from `Color(dayline:)`, `Color(_ palette:)`, `.danger`/`.warning`/`.success`/`.info`,
   `.daylineCanvas`/`.daylineCard` and `Color.daylineAccent(_:)`; never hard-code `.red`/`.orange` for status or
   `secondarySystemGroupedBackground` for cards. `ThemeState.current` is what dynamic colors read. Preview a theme with
-  the launch argument `-theme everforest` (any `DaylineTheme` raw value). Tint fills use `TintFill.opacity(_:in:)`.
+  the launch argument `-theme everforest` (any `DaylineTheme` raw value; add `-darkTheme tokyoNight` for a different dark
+  theme). `ThemeState.current` is a light/dark `ThemeChoice`: check `isSystem(dark:)` with the color scheme, never `== .system`. Tint fills use `TintFill.opacity(_:in:)`.
   Every screen is themed with the helpers in `Shared/Theming.swift`: `ThemedForm` instead of `Form`, `themedBackground`
   / `themedRowBackground` on lists, `themedCanvas` on plain screens and sheets (outside any `.clipped()`), `themedBar`
   for edge bars. `ThemeConsistencyTests` fails on a bare `Form {`, `.red`/`.orange` status colors or `.background(.bar)`.

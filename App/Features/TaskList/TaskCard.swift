@@ -53,7 +53,7 @@ struct TaskCardBackground: View {
 
     /// The tint, or under a named theme a darker accent that keeps the selected row's white text readable (D50).
     private var selectionFill: AnyShapeStyle {
-        Color.themedSelection.map(AnyShapeStyle.init) ?? AnyShapeStyle(.tint)
+        Color.themedSelection(in: colorScheme).map(AnyShapeStyle.init) ?? AnyShapeStyle(.tint)
     }
 }
 

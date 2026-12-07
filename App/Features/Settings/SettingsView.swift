@@ -313,11 +313,28 @@ private struct AppearanceSettings: View {
             .pickerStyle(.segmented)
         }
         Section {
-            ThemeChooser(selection: $store.settings.theme)
+            Toggle("Separate Light and Dark Themes", isOn: separateThemes)
+            if store.settings.darkTheme == nil {
+                ThemeChooser(selection: $store.settings.theme, shows: .both)
+            }
         } header: {
             Text("Theme")
         } footer: {
-            Text("Every theme has a light and a dark version; Appearance chooses which.")
+            if store.settings.darkTheme == nil {
+                Text("Every theme has a light and a dark version; Appearance chooses which.")
+            }
+        }
+        if store.settings.darkTheme != nil {
+            Section("Light Theme") {
+                ThemeChooser(selection: $store.settings.theme, shows: .light)
+            }
+            Section {
+                ThemeChooser(selection: darkTheme, shows: .dark)
+            } header: {
+                Text("Dark Theme")
+            } footer: {
+                Text("Appearance chooses which one is used.")
+            }
         }
         Section("Accent Color") {
             AccentChooser(stored: $store.settings.accentColor)
@@ -329,12 +346,29 @@ private struct AppearanceSettings: View {
             Text("Compact rows fit more tasks on screen. Changes apply right away.")
         }
     }
+
+    /// On: the dark theme starts as the current theme, so nothing changes until one is picked. Off: one theme again.
+    private var separateThemes: Binding<Bool> {
+        Binding(
+            get: { store.settings.darkTheme != nil },
+            set: { store.settings.darkTheme = $0 ? store.settings.theme : nil })
+    }
+
+    private var darkTheme: Binding<DaylineTheme> {
+        Binding(
+            get: { store.settings.darkTheme ?? store.settings.theme },
+            set: { store.settings.darkTheme = $0 })
+    }
 }
 
-/// The named themes (D50), each previewed in its light and dark variants. Drawn from the theme data rather than the
-/// live colors, so every tile shows its own theme whichever one is active.
+/// The named themes (D50), each previewed in its light and dark variants (or only the one a separate light or dark
+/// choice uses). Drawn from the theme data rather than the live colors, so every tile shows its own theme whichever
+/// one is active.
 private struct ThemeChooser: View {
+    enum Shows { case both, light, dark }
+
     @Binding var selection: DaylineTheme
+    let shows: Shows
 
     var body: some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: 12)], spacing: 12) {
@@ -344,8 +378,8 @@ private struct ThemeChooser: View {
                 } label: {
                     VStack(spacing: 6) {
                         HStack(spacing: 0) {
-                            ThemeSwatch(variant: theme.variant(dark: false), dark: false)
-                            ThemeSwatch(variant: theme.variant(dark: true), dark: true)
+                            if shows != .dark { ThemeSwatch(variant: theme.variant(dark: false), dark: false) }
+                            if shows != .light { ThemeSwatch(variant: theme.variant(dark: true), dark: true) }
                         }
                         .frame(height: 52)
                         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
