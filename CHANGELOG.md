@@ -84,6 +84,9 @@ follow [Semantic Versioning](https://semver.org/).
 ### Fixed
 - Mac: the sidebar keeps the width you drag it to in every view, and after hiding it or relaunching. It also
   starts a little wider.
+- Quick add understands more ways to say when: `mon-fri`, `M-F`, `monday through friday` and `tue to thu` repeat on
+  those days; `on the weekend` and `next weekend` are dates; and `every weekday morning` sets the time. "Monday
+  through Friday" used to leave "monday through" in the title.
 - Undo after deleting tasks: a "Deleted … Undo" bar appears, and ⌘Z works too. Deleting used to be immediate and
   final, even for many tasks at once.
 - Quick add no longer crashes on out-of-range numbers ("for 1e400 hours", "in 9999 years"); Todoist import had
