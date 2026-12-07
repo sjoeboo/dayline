@@ -132,6 +132,24 @@ public struct AgendaItem: Hashable, Sendable, Identifiable {
         }
     }
 
+    /// A task not yet checked off: it isn't over when its time is, unlike an event.
+    public var isOpenTask: Bool {
+        if case .task(let task) = kind { !task.isCompleted } else { false }
+    }
+
+    /// Whether the item is behind the user at `minute`: an event (or a done task) that has ended. An open task is
+    /// never over, however late.
+    public func isOver(at minute: Int) -> Bool {
+        guard let end = endMinute, end <= minute else { return false }
+        return !isOpenTask
+    }
+
+    /// An open task whose time has passed.
+    public func isLate(at minute: Int) -> Bool {
+        guard let end = endMinute, end <= minute else { return false }
+        return isOpenTask
+    }
+
     /// For sorting: all-day first, then by start, then title.
     fileprivate var sortKey: (Int, Int, String) { (isAllDay ? 0 : 1, startMinute ?? 0, title) }
 }

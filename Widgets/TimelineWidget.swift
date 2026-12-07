@@ -22,11 +22,13 @@ import WidgetKit
         let accent: String
         let showsListColor: Bool
         var showsFreeTime = true
+        /// Open tasks due before today.
+        var overdue: [AgendaItem] = []
 
         func content(lines: Int, showsGaps: Bool = true) -> TimelineWidgetContent {
             TimelineWidgetContent(
                 DayTimeline(day, nowMinute: nowMinute), nowMinute: nowMinute, lines: lines,
-                showsGaps: showsGaps && showsFreeTime)
+                showsGaps: showsGaps && showsFreeTime, overdue: overdue)
         }
 
         /// A believable day for the gallery: a holiday, events and tasks around 10:15, an Anytime task.
@@ -110,6 +112,7 @@ import WidgetKit
             let calendar = SharedStore.calendar
             let today = SharedStore.today
             let day = agendaDay(today, settings: settings, calendar: calendar)
+            let overdue = overdueItems(today)
             let access = EKEventStore.authorizationStatus(for: .event) == .fullAccess
 
             let nowMinute = TimelineWidgetData.minute(of: now, on: today, calendar: calendar)
@@ -124,7 +127,17 @@ import WidgetKit
                     // The first entry is now itself, not the start of its minute.
                     date: minute == nowMinute ? now : start.addingTimeInterval(TimeInterval(minute * 60)),
                     day: day, nowMinute: minute, showsCalendarHint: !access, accent: settings.accentColor,
-                    showsListColor: settings.showListColorInRows, showsFreeTime: configuration.showsFreeTime)
+                    showsListColor: settings.showListColorInRows, showsFreeTime: configuration.showsFreeTime,
+                    overdue: overdue)
+            }
+        }
+
+        /// Open tasks due before today, untimed on the widget: their time was on another day.
+        @MainActor
+        private static func overdueItems(_ today: LocalDay) -> [AgendaItem] {
+            let tasks = (try? SharedStore.container.mainContext.fetch(TaskQueries.overdue(today))) ?? []
+            return tasks.compactMap(AgendaTask.init).map {
+                AgendaItem(kind: .task($0), day: $0.dueDay, startMinute: nil, endMinute: nil)
             }
         }
 
@@ -169,7 +182,10 @@ import WidgetKit
             }
             .configurationDisplayName("Timeline")
             .description("The rest of your day: tasks, calendar events and the free time between them.")
-            .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .systemExtraLarge, .accessoryRectangular])
+            .supportedFamilies([
+                .systemSmall, .systemMedium, .systemLarge, .systemExtraLarge, .accessoryRectangular, .accessoryInline,
+                .accessoryCircular,
+            ])
         }
     }
 
@@ -186,6 +202,8 @@ import WidgetKit
                 case .systemMedium: medium
                 case .systemExtraLarge: extraLarge
                 case .accessoryRectangular: rectangular
+                case .accessoryInline: inline
+                case .accessoryCircular: circular
                 default: large
                 }
             }
@@ -210,7 +228,7 @@ import WidgetKit
                     DateHeader(day: entry.day.day, style: .stacked)
                     ForEach(content.allDay.prefix(2)) { AllDayChip(item: $0) }
                     Spacer(minLength: 0)
-                    AnytimeCount(count: content.anytime.count { !$0.isDoneTask })
+                    AnytimeCount(overdue: content.overdue.count, anytime: content.anytime.count(where: \.isOpenTask))
                 }
                 .frame(width: 76, alignment: .leading)
                 VStack(alignment: .leading, spacing: 0) {
@@ -224,8 +242,9 @@ import WidgetKit
         private var large: some View {
             let probe = entry.content(lines: 1)
             let allDay = Array(probe.allDay.prefix(2))
-            let anytime = WidgetData.fit(probe.anytime, lines: probe.anytime.isEmpty ? 0 : 3)
-            let anytimeLines = anytime.shown.count + (anytime.more > 0 ? 1 : 0) + (probe.anytime.isEmpty ? 0 : 1)
+            let untimed = probe.overdue + probe.anytime
+            let anytime = WidgetData.fit(untimed, lines: untimed.isEmpty ? 0 : 3)
+            let anytimeLines = anytime.shown.count + (anytime.more > 0 ? 1 : 0) + (untimed.isEmpty ? 0 : 1)
             let lines = max(11 - allDay.count - anytimeLines - (entry.showsCalendarHint ? 1 : 0), 4)
             let content = entry.content(lines: lines)
             return VStack(alignment: .leading, spacing: 4) {
@@ -241,7 +260,7 @@ import WidgetKit
         /// iPad: the timeline on the left, all-day events and Anytime tasks on the right.
         private var extraLarge: some View {
             let content = entry.content(lines: 12)
-            let anytime = WidgetData.fit(content.anytime, lines: 9)
+            let anytime = WidgetData.fit(content.overdue + content.anytime, lines: 9)
             return HStack(alignment: .top, spacing: 20) {
                 VStack(alignment: .leading, spacing: 4) {
                     DateHeader(day: entry.day.day, style: .wide)
@@ -261,29 +280,104 @@ import WidgetKit
             }
         }
 
-        /// Lock Screen: what's on now (or next), then what follows.
-        private var rectangular: some View {
-            let items = entry.content(lines: 3, showsGaps: false).rows.compactMap { row -> AgendaItem? in
+        /// For the Lock Screen: what's on now or next, and how many tasks are behind (late or untimed, overdue
+        /// included). Fitted generously so every late task is counted; the views pick what fits.
+        private var lockScreen: (next: [AgendaItem], behind: [AgendaItem]) {
+            let content = entry.content(lines: 50, showsGaps: false)
+            let now = entry.nowMinute ?? Int.min
+            let timed = content.rows.compactMap { row -> AgendaItem? in
                 if case .item(let item) = row { item } else { nil }
             }
+            let late = timed.filter { $0.isLate(at: now) }
+            return (timed.filter { !$0.isLate(at: now) }, late + content.untimedOpen)
+        }
+
+        /// Lock Screen: what's on now (or next) and what follows; then what's still to check off. Late tasks don't
+        /// push the next meeting off the screen.
+        private var rectangular: some View {
+            let (next, behind) = lockScreen
             return VStack(alignment: .leading, spacing: 1) {
-                if items.isEmpty {
-                    Text("Timeline").font(.headline).widgetAccentable()
-                    Text("Nothing else today").foregroundStyle(.secondary)
+                if next.isEmpty {
+                    Text(behind.isEmpty ? "Timeline" : "\(behind.count) left today").font(.headline).widgetAccentable()
+                    if behind.isEmpty {
+                        Text("Nothing else today").foregroundStyle(.secondary)
+                    }
                 }
-                ForEach(Array(items.prefix(2).enumerated()), id: \.element.id) { index, item in
-                    let underWay = (item.startMinute ?? 0) <= (entry.nowMinute ?? 0)
+                ForEach(Array(next.prefix(behind.isEmpty ? 2 : 1).enumerated()), id: \.element.id) { index, item in
                     HStack(spacing: 4) {
-                        Text(underWay ? String(localized: "Now") : timeText(item.startMinute, on: item.day))
-                            .monospacedDigit()
-                            .widgetAccentable()
+                        Text(whenText(item)).monospacedDigit().widgetAccentable()
                         Text(item.title)
                     }
                     .font(index == 0 ? .headline : .caption)
                     .lineLimit(1)
                 }
+                ForEach(behind.prefix(next.isEmpty ? 2 : 1)) { item in
+                    Label {
+                        Text(item.title)
+                    } icon: {
+                        Image(systemName: "circle")
+                    }
+                    .font(.caption)
+                    .lineLimit(1)
+                }
+                if !next.isEmpty, behind.count > 1 {
+                    Text("+\(behind.count - 1) more to check off").font(.caption2).foregroundStyle(.secondary)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+        }
+
+        /// Lock Screen, above the clock: one line, the next thing or what's left.
+        private var inline: some View {
+            let (next, behind) = lockScreen
+            return Group {
+                if let item = next.first {
+                    Text("\(whenText(item)) \(item.title)")
+                } else if let first = behind.first {
+                    Label(
+                        behind.count == 1 ? first.title : String(localized: "\(behind.count) left to check off"),
+                        systemImage: "circle.dashed")
+                } else {
+                    Label("Nothing else today", systemImage: "sun.max")
+                }
+            }
+        }
+
+        /// Lock Screen circle: when the next thing starts (or "Now"), else how many tasks are left, else a tick.
+        private var circular: some View {
+            let (next, behind) = lockScreen
+            return ZStack {
+                AccessoryWidgetBackground()
+                VStack(spacing: 0) {
+                    if let item = next.first {
+                        Image(systemName: "calendar.day.timeline.left").font(.caption2)
+                        Text(shortTime(item))
+                            .font(.system(.headline, design: .rounded).monospacedDigit())
+                            .minimumScaleFactor(0.6)
+                    } else if !behind.isEmpty {
+                        Text("\(behind.count)").font(.title2.bold())
+                        Image(systemName: "checklist").font(.caption2)
+                    } else {
+                        Image(systemName: "checkmark").font(.title2.bold())
+                    }
+                }
+                .padding(4)
+            }
+            .widgetAccentable()
+        }
+
+        /// "Now" for the item under way, else its start.
+        private func whenText(_ item: AgendaItem) -> String {
+            if let start = item.startMinute, let now = entry.nowMinute, start <= now { return String(localized: "Now") }
+            return timeText(item.startMinute, on: item.day)
+        }
+
+        /// "Now", or the start without AM/PM ("2:30"): the circle is small.
+        private func shortTime(_ item: AgendaItem) -> String {
+            if let start = item.startMinute, let now = entry.nowMinute, start <= now { return String(localized: "Now") }
+            guard let time = item.startMinute.flatMap(TimeOfDay.init(minutes:)) else { return "" }
+            return item.day.date(at: time, in: .current).formatted(
+                .dateTime.hour(.defaultDigits(amPM: .omitted)).minute())
         }
 
         private func timeText(_ minute: Int?, on day: LocalDay) -> String {
@@ -346,11 +440,17 @@ import WidgetKit
             if !content.hasUpcoming { emptyState }
         }
 
+        /// Nothing timed is left. Free only when every task is checked off too.
         private var emptyState: some View {
-            Label(
-                content.finished > 0 ? "Free for the rest of the day" : "Nothing scheduled today",
-                systemImage: content.finished > 0 ? "checkmark.circle" : "sun.max"
-            )
+            Group {
+                if content.openTasks > 0 {
+                    Label("\(content.openTasks) left to check off", systemImage: "circle.dashed")
+                } else if content.finished > 0 {
+                    Label("Free for the rest of the day", systemImage: "checkmark.circle")
+                } else {
+                    Label("Nothing scheduled today", systemImage: "sun.max")
+                }
+            }
             .font(.caption)
             .foregroundStyle(.secondary)
             .padding(.top, 4)
@@ -402,7 +502,7 @@ import WidgetKit
                 if metrics.timeWidth > 0 {
                     Text(time)
                         .font(.caption2.monospacedDigit())
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(isLate ? AnyShapeStyle(Color.danger) : AnyShapeStyle(.secondary))
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
                         .frame(width: metrics.timeWidth, alignment: .trailing)
@@ -412,14 +512,21 @@ import WidgetKit
                     if metrics.stacksTime {
                         VStack(alignment: .leading, spacing: 0) {
                             title
-                            Text(time).font(.caption2.monospacedDigit()).foregroundStyle(.secondary).lineLimit(1)
+                            Text(time).font(.caption2.monospacedDigit())
+                                .foregroundStyle(isLate ? AnyShapeStyle(Color.danger) : AnyShapeStyle(.secondary))
+                                .lineLimit(1)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     } else {
                         HStack(spacing: 4) {
                             title
                             Spacer(minLength: 2)
-                            if metrics.showsLength, let length {
+                            if isOverdue {
+                                Text(DueText.day(item.day, today: entry.day.day, calendar: .current))
+                                    .font(.caption2)
+                                    .foregroundStyle(Color.danger)
+                                    .lineLimit(1)
+                            } else if metrics.showsLength, let length {
                                 Text(DayTimeline.durationText(minutes: length))
                                     .font(.caption2.monospacedDigit())
                                     .foregroundStyle(.tertiary)
@@ -479,6 +586,12 @@ import WidgetKit
         }
 
         private var isDone: Bool { item.isDoneTask }
+
+        /// Due on an earlier day.
+        private var isOverdue: Bool { item.isOpenTask && item.day < entry.day.day }
+
+        /// Overdue, or today with its time gone by.
+        private var isLate: Bool { isOverdue || entry.nowMinute.map(item.isLate(at:)) == true }
 
         private var isDismissed: Bool {
             if case .event(_, let dismissed) = item.kind { dismissed } else { false }
@@ -564,7 +677,8 @@ import WidgetKit
         var body: some View {
             if !items.isEmpty || more > 0 {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("Anytime").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                    Text(items.contains { $0.day < entry.day.day } ? "Still to do" : "Anytime")
+                        .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                     ForEach(items) { item in
                         TimelineItemRow(
                             item: item, entry: entry,
@@ -580,12 +694,20 @@ import WidgetKit
     }
 
     private struct AnytimeCount: View {
-        let count: Int
+        let overdue: Int
+        let anytime: Int
 
         var body: some View {
-            if count > 0 {
-                Label("\(count) anytime", systemImage: "tray").font(.caption2).foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 1) {
+                if overdue > 0 {
+                    Label("\(overdue) overdue", systemImage: "exclamationmark.circle")
+                        .foregroundStyle(Color.danger)
+                }
+                if anytime > 0 {
+                    Label("\(anytime) anytime", systemImage: "tray").foregroundStyle(.secondary)
+                }
             }
+            .font(.caption2)
         }
     }
 
