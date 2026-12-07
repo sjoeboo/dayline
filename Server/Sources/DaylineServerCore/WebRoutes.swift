@@ -55,6 +55,7 @@ struct WebRoutes {
             return Response.redirect(to: "/account?notice=\(undone ? "Undone." : "That change was already undone.")")
         }
         router.post("account/password") { request, context in try await changePassword(request, context) }
+        router.post("account/delete") { request, context in try await deleteAccount(request, context) }
         router.get("admin") { request, context in
             guard let auth = try await signedIn(request) else { return Response.redirect(to: "/login") }
             guard auth.user.isAdmin else { throw HTTPError(.forbidden) }
@@ -153,7 +154,7 @@ struct WebRoutes {
     private func login(_ request: Request, _ context: AppContext) async throws -> Response {
         let form = try await Self.form(request, context)
         let username = form["username"] ?? ""
-        let key = username.lowercased()
+        let key = LoginThrottle.key(username)
         func fail(_ message: String) throws -> Response {
             try HTMLPage(html: loginPage(error: message), status: .unauthorized).response(
                 from: request, context: context)
@@ -185,6 +186,8 @@ struct WebRoutes {
         let code = try context.parameters.require("code")
         let form = try await Self.form(request, context)
         do {
+            // The invite first: hashing is slow on purpose, so an anonymous request shouldn't get one for free.
+            guard try await store.invite(code: code) != nil else { throw StoreError.inviteInvalid }
             let hash = try await passwords.hash(form["password"] ?? "")
             let user = try await store.redeemInvite(code: code, username: form["username"] ?? "", passwordHash: hash)
             return try await startSession(for: user, request: request)
@@ -279,6 +282,11 @@ struct WebRoutes {
             <label><span>Current password</span><input type="password" name="current" autocomplete="current-password" required></label>
             <label><span>New password</span><input type="password" name="new" autocomplete="new-password" minlength="8" required></label>
             </div><div class="actions"><button>Change password</button></div></form>
+            <form method="post" action="/account/delete">\(csrf)<h2 id="delete">Delete account</h2><div class="card">
+            <p>Deletes this account and every task, list and setting stored for it on this server, and signs out its
+            devices and assistants. Tasks already on your devices stay there. This can't be undone.</p>
+            <label><span>Password</span><input type="password" name="password" autocomplete="current-password" required></label>
+            </div><div class="actions"><button style="background:var(--danger)">Delete account</button></div></form>
             """
         return HTMLPage(html: Layout.page("Account", user: auth.user, csrf: csrfValue, notice: notice, body))
     }
@@ -306,6 +314,31 @@ struct WebRoutes {
         // Other browsers sign out; apps and assistants keep their tokens.
         try await store.revokeTokens(userID: auth.user.id, kinds: [.session], except: auth.token.id)
         return Response.redirect(to: "/account?notice=Password changed.")
+    }
+
+    private func deleteAccount(_ request: Request, _ context: AppContext) async throws -> Response {
+        let (auth, form) = try await requireSession(request, context)
+        let key = LoginThrottle.key(auth.user.username)
+        guard await !throttle.isLocked(key) else {
+            return Response.redirect(to: "/account?notice=Too many attempts. Try again in a few minutes.")
+        }
+        guard let found = try await store.credentials(username: auth.user.username),
+            try await passwords.verify(form["password"] ?? "", hash: found.passwordHash)
+        else {
+            await throttle.failed(key)
+            return Response.redirect(to: "/account?notice=The password is wrong.")
+        }
+        do {
+            try await store.deleteUser(id: auth.user.id)
+        } catch let error as StoreError {
+            return Response.redirect(to: "/account?notice=\(Self.query(error.description))")
+        }
+        var response = try HTMLPage(
+            html: Layout.page(
+                "Account deleted", "<p>Your account and its data are gone from this server.</p>")
+        ).response(from: request, context: context)
+        response.setCookie(cookie(value: "", maxAge: 0))
+        return response
     }
 
     static func query(_ text: String) -> String {

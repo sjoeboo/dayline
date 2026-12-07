@@ -21,7 +21,7 @@ public struct HLC: Hashable, Comparable, Sendable, CustomStringConvertible {
     }
 
     public var description: String {
-        String(format: "%015lld-%06d-", millis, counter) + node
+        String(format: "%015lld-%06ld-", millis, counter) + node
     }
 
     public init?(_ string: String) {

@@ -583,6 +583,8 @@ private struct ServerAccountSection: View {
     @State private var isWorking = false
     @State private var error: String?
     @State private var confirmSignOut = false
+    @State private var confirmDelete = false
+    @State private var deletePassword = ""
 
     private var server: ServerSyncBackend { sync.server }
     /// An invite link creates an account instead of signing in.
@@ -600,6 +602,15 @@ private struct ServerAccountSection: View {
                     .disabled(server.status.state == .syncing)
                 }
                 Button("Sign Out", role: .destructive) { confirmSignOut = true }
+                Button("Delete Account…", role: .destructive) {
+                    deletePassword = ""
+                    error = nil
+                    confirmDelete = true
+                }
+                .disabled(isWorking)
+                if let error {
+                    Text(error).font(.footnote).foregroundStyle(Color.danger)
+                }
             } else {
                 TextField("Server", text: $address, prompt: Text(verbatim: "https://dayline.example.com"))
                     .textContentType(.URL)
@@ -646,9 +657,35 @@ private struct ServerAccountSection: View {
         } message: {
             Text("Your tasks stay on this device. Changes you make while signed out sync when you sign in again.")
         }
+        .alert("Delete your Dayline Server account?", isPresented: $confirmDelete) {
+            SecureField("Password", text: $deletePassword)
+                .textContentType(.password)
+            Button("Delete Account", role: .destructive) { deleteAccount() }
+                .disabled(deletePassword.isEmpty)
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(
+                "This deletes the account and everything stored for it on the server, and signs out its other devices. Tasks on this device stay. This can't be undone."
+            )
+        }
         .onAppear {
             if address.isEmpty { address = server.lastAddress ?? "" }
             if username.isEmpty { username = server.account?.username ?? "" }
+        }
+    }
+
+    private func deleteAccount() {
+        let password = deletePassword
+        deletePassword = ""
+        isWorking = true
+        error = nil
+        Task {
+            defer { isWorking = false }
+            do {
+                try await server.deleteAccount(password: password)
+            } catch {
+                self.error = error.localizedDescription
+            }
         }
     }
 

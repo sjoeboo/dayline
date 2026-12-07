@@ -373,6 +373,19 @@ struct QuickAddParserTests {
         #expect(parsed.priority == row.priority)
     }
 
+    /// Out-of-range numbers leave the words in the title instead of trapping (every keystroke and Todoist import
+    /// parse).
+    @Test(arguments: [
+        "x for 1e400 hours", "x for nan min", "x for inf minutes", "x for 99999999999999999999 min",
+        "call in 9999 years", "call in 8000 years",
+    ])
+    func outOfRangeNumbersDontTrap(_ input: String) {
+        let parsed = QuickAddParser.parse(input, context: context(baseNow))
+        #expect(parsed.durationMinutes == nil)
+        #expect(parsed.dueDay == nil)
+        #expect(parsed.title == input)
+    }
+
     /// Every token's range maps exactly onto the source text, in order, without overlaps, and is gone from the title.
     @Test(arguments: all)
     func tokenRangesMapToTheSource(_ row: ParseCase) {

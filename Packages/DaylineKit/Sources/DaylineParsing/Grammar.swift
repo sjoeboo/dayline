@@ -141,7 +141,7 @@ struct Grammar {
         case "next":
             switch word(index + 1) {
             case "week": return (startOfWeek(today).adding(days: 7), nil, index + 2)
-            case "month": return (addingMonths(firstOfMonth(today), 1), nil, index + 2)
+            case "month": return addingMonths(firstOfMonth(today), 1).map { ($0, nil, index + 2) }
             case "year": return (LocalDay(year: today.year + 1, month: 1, day: 1)!, nil, index + 2)
             default:
                 guard let weekday = Vocabulary.weekday(word(index + 1), allowAbbreviation: true) else { return nil }
@@ -154,8 +154,8 @@ struct Grammar {
             case "day", "days": return (today.adding(days: amount), nil, index + 3)
             case "week", "weeks": return (today.adding(days: 7 * amount), nil, index + 3)
             case "fortnight", "fortnights": return (today.adding(days: 14 * amount), nil, index + 3)
-            case "month", "months": return (addingMonths(today, amount), nil, index + 3)
-            case "year", "years": return (addingMonths(today, 12 * amount), nil, index + 3)
+            case "month", "months": return addingMonths(today, amount).map { ($0, nil, index + 3) }
+            case "year", "years": return addingMonths(today, 12 * amount).map { ($0, nil, index + 3) }
             default: return nil
             }
         case "the":
@@ -320,8 +320,10 @@ struct Grammar {
             }
             if word(cursor) == "and", Self.startsDuration(word(cursor + 1)) { cursor += 1 }
         }
+        // `Double` reads "nan", "inf" and "1e400"; check before converting, which traps on those.
+        guard cursor > index + 1, total.isFinite, total > 0, total.rounded() <= 24 * 60 else { return nil }
         let minutes = Int(total.rounded())
-        guard cursor > index + 1, minutes > 0, minutes <= 24 * 60 else { return nil }
+        guard minutes > 0 else { return nil }
         return (minutes, cursor)
     }
 
@@ -568,18 +570,19 @@ struct Grammar {
 
     func firstOfMonth(_ day: LocalDay) -> LocalDay { LocalDay(year: day.year, month: day.month, day: 1)! }
 
-    /// Adds months, clamping the day to the target month's length.
-    func addingMonths(_ day: LocalDay, _ months: Int) -> LocalDay {
+    /// Adds months, clamping the day to the target month's length. Nil past the last representable year ("in 9999
+    /// years"), so the words stay in the title instead of trapping.
+    func addingMonths(_ day: LocalDay, _ months: Int) -> LocalDay? {
         let zeroBased = day.year * 12 + (day.month - 1) + months
         let year = zeroBased / 12
         let month = zeroBased % 12 + 1
-        return LocalDay(year: year, month: month, day: min(day.day, LocalDay.daysInMonth(year: year, month: month)))!
+        return LocalDay(year: year, month: month, day: min(day.day, LocalDay.daysInMonth(year: year, month: month)))
     }
 
     /// The next day numbered `day` on or after today, skipping months that are too short.
     func nextDayOfMonth(_ day: Int) -> LocalDay? {
         for offset in 0..<13 {
-            let month = addingMonths(firstOfMonth(today), offset)
+            guard let month = addingMonths(firstOfMonth(today), offset) else { return nil }
             if let candidate = LocalDay(year: month.year, month: month.month, day: day), candidate >= today {
                 return candidate
             }

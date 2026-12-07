@@ -59,7 +59,10 @@ final class AppServices {
 
     /// Deletes a quick-added task, and the list made for it if it's still empty.
     func undoQuickAdd(taskID: UUID, createdListID: UUID?) {
-        delete([taskID])
+        // Directly: this is itself an undo, so it mustn't offer a "Deleted" toast of its own.
+        let added = tasks(withIDs: [taskID])
+        appState.selectedTaskIDs.remove(taskID)
+        perform("Undo add") { try tasks.delete(added) }
         guard let listID = createdListID, let list = list(withID: listID), (list.tasks ?? []).isEmpty else { return }
         perform("Undo new list") { try organization.delete(list) }
     }
@@ -87,13 +90,20 @@ final class AppServices {
         }
     }
 
-    /// The toast's Undo: puts the tasks back as they were, repeating ones on their previous occurrence.
-    func undoCompletion(_ toast: CompletionToast) {
+    /// The toast's Undo: puts completed tasks back as they were (repeating ones on their previous occurrence), or
+    /// brings deleted ones back.
+    func undoToast(_ toast: CompletionToast) {
         if appState.completionToast?.id == toast.id { appState.completionToast = nil }
-        // Once per completion: the toast and ⌘Z can both reach this, and a second run would delete a newer
-        // completion record of the same task.
+        // Once per toast: the toast and ⌘Z can both reach this, and a second run would delete a newer completion
+        // record of the same task, or restore deleted tasks twice.
         guard undoneCompletions.insert(toast.id).inserted else { return }
-        perform("Undo completion") { try tasks.undoCompletion(toast.undo) }
+        if toast.isDeletion {
+            var restored: [TodoTask] = []
+            perform("Undo delete") { restored = try tasks.restore(toast.deleted) }
+            if !restored.isEmpty { appState.selectedTaskIDs = Set(restored.map(\.id)) }
+        } else {
+            perform("Undo completion") { try tasks.undoCompletion(toast.undo) }
+        }
     }
 
     /// Toasts whose completion was already undone (see `undoCompletion`).
@@ -136,10 +146,15 @@ final class AppServices {
         if !copies.isEmpty { appState.selectedTaskIDs = copies }
     }
 
+    /// Deletes and offers Undo (the toast and ⌘Z), which brings the tasks back.
     func delete(_ ids: Set<UUID>) {
         let targets = tasks(withIDs: ids)
+        guard !targets.isEmpty else { return }
         appState.selectedTaskIDs.subtract(ids)
-        perform("Delete") { try tasks.delete(targets) }
+        perform("Delete") {
+            let deleted = try tasks.deleteForUndo(targets)
+            appState.completionToast = CompletionToast(deleted: deleted)
+        }
     }
 
     func deleteSelection() { delete(appState.selectedTaskIDs) }
