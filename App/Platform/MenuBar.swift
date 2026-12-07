@@ -78,43 +78,29 @@ enum MainWindow {
     }
 
     /// The menu bar icon's menu (`MenuBarAction.today`): today's open tasks (overdue first), New Task, Open Dayline.
+    ///
+    /// No `@Query` here: a `.menu` menu bar extra is rendered with the app's scene list, so a query refreshing
+    /// during that update (a CloudKit import at launch) re-entered it until the stack ran out. `MenuBarToday` fetches
+    /// outside view updates and hands the menu plain values.
     struct MenuBarTodayMenu: View {
+        let model: MenuBarToday
         /// Opens the floating Quick Add panel (the global shortcut's).
         let onNewTask: () -> Void
-        @Environment(AppState.self) private var appState
-
-        var body: some View {
-            MenuBarTodayItems(today: appState.today, onNewTask: onNewTask)
-        }
-    }
-
-    private struct MenuBarTodayItems: View {
-        let onNewTask: () -> Void
-        @Environment(AppState.self) private var appState
         @Environment(AppServices.self) private var services
         @Environment(\.openWindow) private var openWindow
-        @Query private var tasks: [TodoTask]
-
-        /// Enough to be useful without the menu growing past the screen.
-        private static let limit = 12
-
-        init(today: LocalDay, onNewTask: @escaping () -> Void) {
-            self.onNewTask = onNewTask
-            _tasks = Query(TaskQueries.today(today))
-        }
 
         var body: some View {
             Button("New Task…", action: onNewTask)
                 .keyboardShortcut("n")
             Divider()
-            Section(tasks.isEmpty ? "Nothing due today" : "Today") {
-                ForEach(tasks.prefix(Self.limit)) { task in
-                    Button(label(for: task)) {
-                        MainWindow.show(.task(task.id), services: services, openWindow: openWindow)
+            Section(model.items.isEmpty ? "Nothing due today" : "Today") {
+                ForEach(model.items) { item in
+                    Button(item.label) {
+                        MainWindow.show(.task(item.id), services: services, openWindow: openWindow)
                     }
                 }
-                if tasks.count > Self.limit {
-                    Button("\(tasks.count - Self.limit) More in Today…") {
+                if model.more > 0 {
+                    Button("\(model.more) More in Today…") {
                         MainWindow.show(.today, services: services, openWindow: openWindow)
                     }
                 }
@@ -128,14 +114,74 @@ enum MainWindow {
             Button("Quit Dayline") { NSApp.terminate(nil) }
                 .keyboardShortcut("q")
         }
+    }
+
+    /// Today's open tasks for the menu bar menu, as plain values. Refetches after saves, merged remote changes and a
+    /// new logical day, each time in a later main-actor turn so it never changes state mid-update.
+    @MainActor @Observable
+    final class MenuBarToday {
+        struct Item: Identifiable, Equatable {
+            let id: UUID
+            let label: String
+        }
+
+        private(set) var items: [Item] = []
+        /// Tasks due today beyond the ones listed.
+        private(set) var more = 0
+
+        /// Enough to be useful without the menu growing past the screen.
+        private static let limit = 12
+
+        @ObservationIgnored private let appState: AppState
+        @ObservationIgnored private let context: ModelContext
+        @ObservationIgnored private var observers: [NSObjectProtocol] = []
+        @ObservationIgnored private var pending = false
+
+        init(appState: AppState, context: ModelContext) {
+            self.appState = appState
+            self.context = context
+            let names: [(Notification.Name, AnyObject?)] = [
+                (ModelContext.didSave, context), (.daylineRemoteChangesMerged, nil),
+            ]
+            observers = names.map { name, object in
+                NotificationCenter.default.addObserver(forName: name, object: object, queue: .main) { [weak self] _ in
+                    MainActor.assumeIsolated { self?.scheduleRefresh() }
+                }
+            }
+            scheduleRefresh()
+        }
+
+        private func scheduleRefresh() {
+            guard !pending else { return }
+            pending = true
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                pending = false
+                refresh()
+            }
+        }
+
+        private func refresh() {
+            // Re-armed on every refresh, so a new logical day refetches too.
+            let today = withObservationTracking {
+                appState.today
+            } onChange: { [weak self] in
+                Task { @MainActor in self?.scheduleRefresh() }
+            }
+            let tasks = (try? context.fetch(TaskQueries.today(today))) ?? []
+            let newItems = tasks.prefix(Self.limit).map { Item(id: $0.id, label: label(for: $0, today: today)) }
+            let newMore = max(tasks.count - Self.limit, 0)
+            if newItems != items { items = newItems }
+            if newMore != more { more = newMore }
+        }
 
         /// "9:30 AM  Standup", "Overdue · Taxes", or just the title.
-        private func label(for task: TodoTask) -> String {
-            if let day = task.dueLocalDay, day < appState.today {
+        private func label(for task: TodoTask, today: LocalDay) -> String {
+            if let day = task.dueLocalDay, day < today {
                 return String(localized: "Overdue · \(task.title)")
             }
             if let time = task.dueTime {
-                return "\(DueText.time(time, on: appState.today, calendar: appState.calendar))  \(task.title)"
+                return "\(DueText.time(time, on: today, calendar: appState.calendar))  \(task.title)"
             }
             return task.title
         }

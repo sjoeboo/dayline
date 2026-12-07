@@ -7,7 +7,7 @@ follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 - Mac: a **menu bar icon**. Click it for Quick Add under the icon, or choose a menu of today's tasks instead
-  (Settings → General). Turn it off there, or ⌘-drag it out of the menu bar.
+  (Settings → General). Turn it off there.
 - **Dayline Server**: sync through a server you run instead of iCloud (Settings → Sync & Privacy → Sync With).
   One container, private accounts, invite links and a web admin page; your tasks come with you on the first sync.
   See [docs/SELF_HOSTING.md](docs/SELF_HOSTING.md).
@@ -82,6 +82,7 @@ follow [Semantic Versioning](https://semver.org/).
   one after another.
 
 ### Fixed
+- Mac: the app no longer crashes at launch (or when it comes to the front) with the menu bar icon on.
 - Tapping a reminder notification opens its task again. So do task links from widgets and Spotlight, and the
   Mac's Quick Add "open" button: the task's list shows with the task selected, instead of the list alone. On a Mac,
   a notification tap opens a window if every window was closed.
