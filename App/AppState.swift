@@ -21,6 +21,25 @@ final class AppState {
     /// Set to the task whose title the detail view should focus (Return on a row, new tasks).
     var titleFocusRequest: UUID?
 
+    /// Opens a task from outside its list (a notification, a widget or Spotlight link): shows `selection` and selects
+    /// the task there. Selecting a list normally clears the task selection (`selectionDidChange`); this one survives
+    /// that, as long as `selection` is still what's showing.
+    func reveal(task id: UUID, in selection: SidebarSelection) {
+        revealing = (id, selection)
+        self.selection = selection
+        selectedTaskID = id
+    }
+
+    /// The sidebar selection changed: start with no task selected, unless one is being revealed there.
+    func selectionDidChange() {
+        defer { revealing = nil }
+        if let revealing, revealing.selection == selection, selectedTaskID == revealing.taskID { return }
+        selectedTaskIDs = []
+    }
+
+    /// Set by `reveal` until the selection change it causes has been handled.
+    @ObservationIgnored private var revealing: (taskID: UUID, selection: SidebarSelection)?
+
     /// The single selected task, if exactly one is selected. Setting it replaces the selection.
     var selectedTaskID: UUID? {
         get { selectedTaskIDs.count == 1 ? selectedTaskIDs.first : nil }

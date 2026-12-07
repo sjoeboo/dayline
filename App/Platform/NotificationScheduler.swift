@@ -175,8 +175,12 @@ final class NotificationScheduler: NSObject {
     fileprivate func handle(action: String, taskID: UUID, snapshot: NotificationSnapshot) async {
         guard let task = services.task(withID: taskID) else { return }
         guard let known = NotificationAction(rawValue: action) else {
-            // Tapped the notification itself: open the task.
-            services.open(.task(taskID))
+            // Tapped the notification itself: open the task (on a Mac, in a new window if all were closed).
+            #if os(macOS)
+                MainWindow.show(.task(taskID), services: services)
+            #else
+                services.open(.task(taskID))
+            #endif
             return
         }
         var snoozeMinutes: Int?

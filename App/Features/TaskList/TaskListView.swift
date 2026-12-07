@@ -73,7 +73,9 @@ struct TaskListView: View {
         #if os(iOS)
             // Outside `.toolbar`, so the Edit button and the bulk-actions bar see the same edit mode as the list.
             .environment(\.editMode, $editMode)
-            .onChange(of: selection) { setEditing(false) }
+            // Leave edit mode on another list. Not otherwise: clearing the selection here would drop a task that
+            // a notification or link just revealed (RootView clears it on a plain list change).
+            .onChange(of: selection) { if editMode.isEditing { setEditing(false) } }
         #endif
     }
 
