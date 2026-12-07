@@ -52,7 +52,7 @@ open source (MIT).
 
 Dayline runs on **iOS 26, iPadOS 26 and macOS 26** or later.
 
-- **Try the beta:** [join on TestFlight](https://testflight.apple.com/join/XXXXXXXX) from your iPhone, iPad or Mac.
+- **Try the beta:** [join on TestFlight](https://testflight.apple.com/join/erdjEMHr) from your iPhone, iPad or Mac.
 - **Build it yourself:** see [CONTRIBUTING.md](CONTRIBUTING.md#building-from-source). No Apple developer account
   needed to run it on a Mac or in the simulator.
 
