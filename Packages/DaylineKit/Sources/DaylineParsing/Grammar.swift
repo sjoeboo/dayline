@@ -143,6 +143,7 @@ struct Grammar {
             case "week": return (startOfWeek(today).adding(days: 7), nil, index + 2)
             case "month": return addingMonths(firstOfMonth(today), 1).map { ($0, nil, index + 2) }
             case "year": return (LocalDay(year: today.year + 1, month: 1, day: 1)!, nil, index + 2)
+            case "weekend": return (nextWeekend(), nil, index + 2)
             default:
                 guard let weekday = Vocabulary.weekday(word(index + 1), allowAbbreviation: true) else { return nil }
                 return (onOrAfter(today.adding(days: 1), weekday), nil, index + 2)
@@ -158,6 +159,9 @@ struct Grammar {
             case "year", "years": return addingMonths(today, 12 * amount).map { ($0, nil, index + 3) }
             default: return nil
             }
+        // "on the weekend", "by the weekend", "on weekend": with a cue only, as "plan weekend trip" is a title.
+        case "weekend" where cued: return (thisWeekend(), nil, index + 1)
+        case "the" where cued && word(index + 1) == "weekend": return (thisWeekend(), nil, index + 2)
         case "the":
             guard let day = Vocabulary.dayOfMonth(word(index + 1), allowPlain: false) else { return nil }
             var end = index + 2
@@ -243,6 +247,13 @@ struct Grammar {
         var start = index
         if word(start) == "at" || word(start) == "from" { start += 1 }
         if let (minute, duration, end) = matchTimeRange(at: start) { return (minute, duration, end) }
+        // "every weekday morning": a bare part of day reads as a time right after a repeat, as it does after a date
+        // ("tomorrow morning"). Elsewhere it stays in the title ("morning pages").
+        if start == index, word(index) != "tonight", let part = Vocabulary.partsOfDay[word(index) ?? ""],
+            endsRecurrence(at: index)
+        {
+            return (minute(for: part), nil, index + 1)
+        }
         switch word(start) {
         case "noon", "midday": return (12 * 60, nil, start + 1)
         case "midnight": return (0, nil, start + 1)
@@ -378,6 +389,11 @@ struct Grammar {
 
     // MARK: - Recurrence
 
+    /// Whether a repeat phrase ends right before word `index`.
+    private func endsRecurrence(at index: Int) -> Bool {
+        (max(0, index - 6)..<index).contains { matchRecurrence(at: $0)?.1 == index }
+    }
+
     /// A repeat phrase, then optionally "until <date>" or "(for) N times". `every!` (no space) repeats after
     /// completion instead of by schedule.
     func matchRecurrence(at index: Int) -> (RecurrenceRule, Int)? {
@@ -420,8 +436,14 @@ struct Grammar {
         case "weekends": return (.everyWeekend, index + 1)
         case "on" where word(index + 1) == "weekdays": return (.everyWeekday, index + 2)
         case "on" where word(index + 1) == "weekends": return (.everyWeekend, index + 2)
-        default: return nil
+        case "m-f": return (.everyWeekday, index + 1)
+        case "on" where word(index + 1) == "m-f": return (.everyWeekday, index + 2)
+        default: break
         }
+        // A range of days repeats on each of them: "mon-fri", "monday through friday", "on tue to thu".
+        let rangeStart = first == "on" ? index + 1 : index
+        if let (weekdays, end) = weekdayRange(at: rangeStart) { return (.weekly(on: weekdays), end) }
+        return nil
     }
 
     private func matchEvery(at start: Int) -> (RecurrenceRule, Int)? {
@@ -448,7 +470,7 @@ struct Grammar {
         case "year", "years": return yearlySuffix(interval: interval, at: index + 1)
         default: break
         }
-        if let (weekdays, end) = weekdayList(at: index) {
+        if let (weekdays, end) = weekdayRange(at: index) ?? weekdayList(at: index) {
             return (.weekly(on: weekdays, every: interval), end)
         }
         guard interval == 1 else { return nil }
@@ -537,6 +559,37 @@ struct Grammar {
         return nil
     }
 
+    /// "mon-fri", "monday–friday", "mon - fri", "monday through friday", "tue to thu", "fri thru mon" (wrapping past
+    /// the weekend): every day from the first to the last. Not "from mon to fri", which reads as a move.
+    func weekdayRange(at index: Int) -> (Set<Weekday>, Int)? {
+        guard let text = word(index) else { return nil }
+        var bounds: (Weekday, Weekday, end: Int)?
+        if let dash = ["-", "\u{2013}"].first(where: text.contains) {
+            let halves = text.components(separatedBy: dash)
+            if halves.count == 2, let first = Vocabulary.weekday(halves[0], allowAbbreviation: true),
+                let last = Vocabulary.weekday(halves[1], allowAbbreviation: true)
+            {
+                bounds = (first, last, index + 1)
+            }
+        } else if let first = Vocabulary.weekday(text, allowAbbreviation: true),
+            let separator = word(index + 1), ["-", "\u{2013}", "to", "through", "thru"].contains(separator),
+            // "from monday to friday" moves something; "until" ends a repeat ("every monday until friday").
+            separator != "to" || word(index - 1) != "from",
+            let last = Vocabulary.weekday(word(index + 2), allowAbbreviation: true)
+        {
+            bounds = (first, last, index + 3)
+        }
+        guard let (first, last, end) = bounds, first != last else { return nil }
+        var weekdays: Set<Weekday> = []
+        var day = first.rawValue
+        while true {
+            weekdays.insert(Weekday(rawValue: day)!)
+            if day == last.rawValue { break }
+            day = day % 7 + 1
+        }
+        return (weekdays, end)
+    }
+
     /// "mon, wed, fri", "monday and thursday", "tue & thu", "mon wed fri".
     func weekdayList(at index: Int) -> (Set<Weekday>, Int)? {
         guard let first = Vocabulary.weekday(word(index), allowAbbreviation: true) else { return nil }
@@ -566,6 +619,12 @@ struct Grammar {
     /// The coming Saturday, or today if it's already the weekend.
     func thisWeekend() -> LocalDay {
         Weekday(today) == .sunday ? today : onOrAfter(today, .saturday)
+    }
+
+    /// The Saturday after this weekend's: "next weekend" on a Tuesday skips the coming one, as "next week" does.
+    func nextWeekend() -> LocalDay {
+        let thisSaturday = Weekday(today) == .sunday ? today.adding(days: -1) : onOrAfter(today, .saturday)
+        return thisSaturday.adding(days: 7)
     }
 
     func firstOfMonth(_ day: LocalDay) -> LocalDay { LocalDay(year: day.year, month: day.month, day: 1)! }

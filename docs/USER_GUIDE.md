@@ -31,12 +31,12 @@ adding several in a row.
 
 | Type | You get |
 | --- | --- |
-| `today`, `tomorrow`, `tonight`, `this weekend` | That day. "Today" follows your *Day Ends At* setting, so 1 AM can still be "tonight". |
+| `today`, `tomorrow`, `tonight`, `this weekend`, `on the weekend`, `next weekend` | That day. "Today" follows your *Day Ends At* setting, so 1 AM can still be "tonight". |
 | `friday`, `next tuesday`, `on fri`, `in 3 weeks`, `next month` | Short weekday names need a cue word (`on fri`), so "sat exam prep" stays a title. |
 | `dec 12`, `12/24`, `the 15th`, `2026-12-12` | A date. |
 | `6pm`, `18:00`, `at 7`, `noon`, `tomorrow morning` | A time. A time on its own means its next occurrence. |
 | `for 2h`, `for 90 minutes`, `9-10:30am` | A duration, which is a block's length in the agenda. |
-| `every weekday`, `every mon, wed, fri`, `every other week`, `every last friday`, `every month on the 15th`, `yearly` | A repeat. |
+| `every weekday`, `weekdays`, `weekends`, `mon-fri`, `monday through friday`, `every mon, wed, fri`, `every other week`, `every last friday`, `every month on the 15th`, `yearly` | A repeat. A part of day right after it sets the time: `every weekday morning`. |
 | `every! 3 days` | Repeats counted from when you *finish*, not from the due date. |
 | `until dec 31`, `10 times` | When a repeat ends. |
 | `#Home`, `#"Side Projects"` | A list. A name that doesn't exist yet creates the list (undo removes it again). |
