@@ -107,7 +107,8 @@
                 onOpen: { [weak self, weak panel] id in
                     panel?.close()
                     NSApp.activate()
-                    self?.appState.selectedTaskID = id
+                    // Its list may not be the one showing.
+                    self?.services.open(.task(id))
                 }
             )
             .environment(appState)

@@ -27,6 +27,17 @@ enum MainWindow {
             }
             if let link { services.open(link) }
         }
+
+        /// `openWindow` as the main window last saw it, for callers outside any view (a notification tap) that may
+        /// find every window closed.
+        @MainActor static var opener: OpenWindowAction?
+
+        /// `show` for callers outside any view. Without an opener (no main window has appeared yet), just follows
+        /// the link in whatever window there is.
+        @MainActor
+        static func show(_ link: DeepLink, services: AppServices) {
+            if let opener { show(link, services: services, openWindow: opener) } else { services.open(link) }
+        }
     }
 
     /// The menu bar icon's Quick Add (D51, `MenuBarAction.quickAdd`): a small window under the icon with the Quick

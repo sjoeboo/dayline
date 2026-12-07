@@ -82,6 +82,9 @@ follow [Semantic Versioning](https://semver.org/).
   one after another.
 
 ### Fixed
+- Tapping a reminder notification opens its task again. So do task links from widgets and Spotlight, and the
+  Mac's Quick Add "open" button: the task's list shows with the task selected, instead of the list alone. On a Mac,
+  a notification tap opens a window if every window was closed.
 - Mac: the sidebar keeps the width you drag it to in every view, and after hiding it or relaunching. It also
   starts a little wider.
 - Quick add understands more ways to say when: `mon-fri`, `M-F`, `monday through friday` and `tue to thu` repeat on

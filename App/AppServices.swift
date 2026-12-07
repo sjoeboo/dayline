@@ -277,8 +277,8 @@ final class AppServices {
             appState.selectedTaskID = nil
         case .task(let id):
             guard let task = task(withID: id) else { return }
-            appState.selection = task.list.map { .list($0.id) } ?? .smart(task.isCompleted ? .completed : .inbox)
-            appState.selectedTaskID = id
+            appState.reveal(
+                task: id, in: task.list.map { .list($0.id) } ?? .smart(task.isCompleted ? .completed : .inbox))
         case .newTask:
             // Adds to the Inbox with the default priority, like the sidebar's "+".
             appState.presentQuickAdd(placement: NewTaskPlacement(priority: settings().defaultPriority))

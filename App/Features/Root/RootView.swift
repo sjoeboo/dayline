@@ -12,6 +12,9 @@ struct RootView: View {
     @Environment(AppState.self) private var appState
     @Environment(AppServices.self) private var services
     @Environment(NotificationScheduler.self) private var notifications
+    #if os(macOS)
+        @Environment(\.openWindow) private var openWindow
+    #endif
     /// Device-local (SettingsRegistry); not a synced key, so `@AppStorage` is fine here.
     @AppStorage(SettingsKey.hasSeenOnboarding) private var hasSeenOnboarding = false
     /// Decided once at launch; in-memory runs are UI tests and demos.
@@ -54,6 +57,9 @@ struct RootView: View {
         .focusedSceneValue(\.appServices, services)
         .focusedSceneValue(\.appState, appState)
         .task { if !showsOnboarding { services.checkRollover() } }
+        #if os(macOS)
+            .onAppear { MainWindow.opener = openWindow }
+        #endif
         // The platform notification, not `scenePhase`: in this split-view hierarchy the phase can stay `inactive`.
         .onReceive(NotificationCenter.default.publisher(for: Self.didBecomeActive)) { _ in
             appState.refreshToday()
@@ -83,7 +89,7 @@ struct RootView: View {
             .sheetGrabber()
         }
         .onChange(of: appState.selection) {
-            appState.selectedTaskID = nil
+            appState.selectionDidChange()
             appState.tagFilter = nil
         }
     }
