@@ -40,6 +40,7 @@ public enum RecurrenceFormatter {
         case .weekly:
             let weekdays = rule.weekdays ?? []
             if n == 1, weekdays == Weekday.workdays { return "Every weekday" }
+            if n == 1, weekdays == Weekday.weekend { return "Every weekend" }
             if n == 1, weekdays.count == 7 { return "Every day" }
             let prefix = n == 1 ? "Weekly" : "Every \(n) weeks"
             guard !weekdays.isEmpty else { return prefix }

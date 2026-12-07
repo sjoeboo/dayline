@@ -4,6 +4,8 @@ public enum Weekday: Int, CaseIterable, Comparable, Sendable {
 
     /// Monday to Friday.
     public static let workdays: Set<Weekday> = [.monday, .tuesday, .wednesday, .thursday, .friday]
+    /// Saturday and Sunday.
+    public static let weekend: Set<Weekday> = [.saturday, .sunday]
 
     public init(_ day: LocalDay) {
         self = Weekday(rawValue: day.weekday)!
