@@ -193,6 +193,21 @@ struct QuickAddParserTests {
         ParseCase(input: "stretch daily", title: "stretch", due: "2026-12-01", rule: .daily),
         ParseCase(
             input: "clean every weekend", title: "clean", due: "2026-12-05", rule: .weekly(on: [.saturday, .sunday])),
+        ParseCase(input: "clean every weekends", title: "clean", due: "2026-12-05", rule: .everyWeekend),
+        ParseCase(
+            input: "long run weekends 8am", title: "long run", due: "2026-12-05", time: "08:00", rule: .everyWeekend),
+        ParseCase(input: "pancakes on weekends", title: "pancakes", due: "2026-12-05", rule: .everyWeekend),
+        ParseCase(
+            input: "standup weekdays 9:30", title: "standup", due: "2026-12-01", time: "09:30", rule: .everyWeekday),
+        ParseCase(
+            input: "commute on weekdays @work", title: "commute", due: "2026-12-01", rule: .everyWeekday, tags: ["work"]
+        ),
+        ParseCase(
+            input: "yoga every other weekend", title: "yoga", due: "2026-12-05",
+            rule: .weekly(on: Weekday.weekend, every: 2)),
+        // A bare singular stays in the title; "this weekend" is still a date.
+        ParseCase(input: "plan weekend trip", title: "plan weekend trip"),
+        ParseCase(input: "plan trip this weekend", title: "plan trip", due: "2026-12-05"),
         ParseCase(input: "bins every mon", title: "bins", due: "2026-12-07", rule: .weekly(on: [.monday])),
         ParseCase(
             input: "gym every monday and thursday", title: "gym", due: "2026-12-03",

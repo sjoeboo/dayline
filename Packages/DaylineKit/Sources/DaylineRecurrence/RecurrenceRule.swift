@@ -80,6 +80,7 @@ public struct RecurrenceRule: Hashable, Sendable {
 
     public static let daily = RecurrenceRule(frequency: .daily)
     public static let everyWeekday = RecurrenceRule(frequency: .weekly, weekdays: Weekday.workdays)
+    public static let everyWeekend = RecurrenceRule(frequency: .weekly, weekdays: Weekday.weekend)
 
     public static func weekly(on weekdays: Set<Weekday>, every interval: Int = 1) -> RecurrenceRule {
         RecurrenceRule(frequency: .weekly, interval: interval, weekdays: weekdays)

@@ -413,6 +413,11 @@ struct Grammar {
         case "monthly": return monthlySuffix(interval: 1, at: index + 1)
         case "yearly", "annually": return yearlySuffix(interval: 1, at: index + 1)
         case "every", "each": return matchEvery(at: index + 1)
+        // Plural only, like "daily": a bare "weekend" is too often part of a title ("plan weekend trip").
+        case "weekdays": return (.everyWeekday, index + 1)
+        case "weekends": return (.everyWeekend, index + 1)
+        case "on" where word(index + 1) == "weekdays": return (.everyWeekday, index + 2)
+        case "on" where word(index + 1) == "weekends": return (.everyWeekend, index + 2)
         default: return nil
         }
     }
@@ -434,7 +439,7 @@ struct Grammar {
         case "weekday", "weekdays":
             guard interval == 1 else { return nil }
             return (.everyWeekday, index + 1)
-        case "weekend", "weekends": return (.weekly(on: [.saturday, .sunday], every: interval), index + 1)
+        case "weekend", "weekends": return (.weekly(on: Weekday.weekend, every: interval), index + 1)
         case "week", "weeks": return weeklySuffix(RecurrenceRule(frequency: .weekly, interval: interval), at: index + 1)
         case "fortnight": return weeklySuffix(RecurrenceRule(frequency: .weekly, interval: 2 * interval), at: index + 1)
         case "month", "months": return monthlySuffix(interval: interval, at: index + 1)

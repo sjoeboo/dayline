@@ -3,6 +3,8 @@
 public enum RecurrencePreset: String, CaseIterable, Sendable {
     case daily
     case weekdays
+    /// Saturday and Sunday.
+    case weekends
     /// Weekly on the due day's weekday.
     case weekly
     /// Every 2 weeks on the due day's weekday.
@@ -22,6 +24,7 @@ public enum RecurrencePreset: String, CaseIterable, Sendable {
         switch self {
         case .daily: return .daily
         case .weekdays: return .everyWeekday
+        case .weekends: return .everyWeekend
         case .weekly: return .weekly(on: [weekday])
         case .biweekly: return .weekly(on: [weekday], every: 2)
         case .monthlyByDate: return .monthly(.dayOfMonth(dueDay.day))

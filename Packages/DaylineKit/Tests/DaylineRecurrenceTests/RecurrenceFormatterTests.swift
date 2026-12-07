@@ -10,7 +10,8 @@ struct RecurrenceFormatterTests {
         (RecurrenceRule.everyWeekday, "Every weekday"),
         (RecurrenceRule.weekly(on: Set(Weekday.allCases)), "Every day"),
         (RecurrenceRule.weekly(on: [.thursday, .monday], every: 2), "Every 2 weeks on Mon, Thu"),
-        (RecurrenceRule.weekly(on: [.saturday, .sunday]), "Weekly on Sun, Sat"),
+        (RecurrenceRule.everyWeekend, "Every weekend"),
+        (RecurrenceRule.weekly(on: Weekday.weekend, every: 2), "Every 2 weeks on Sun, Sat"),
         (RecurrenceRule.weekly(on: Weekday.workdays, every: 2), "Every 2 weeks on Mon, Tue, Wed, Thu, Fri"),
         (RecurrenceRule.monthly(.ordinalWeekday(ordinal: -1, weekday: .friday)), "Monthly on the last Friday"),
         (
@@ -30,9 +31,14 @@ struct RecurrenceFormatterTests {
     }
 
     @Test func weekdayOrderFollowsTheWeekStart() {
-        let rule = RecurrenceRule.weekly(on: [.saturday, .sunday])
-        #expect(RecurrenceFormatter.summary(for: rule, calendar: weekCalendar(firstWeekday: 1)) == "Weekly on Sun, Sat")
-        #expect(RecurrenceFormatter.summary(for: rule, calendar: weekCalendar(firstWeekday: 2)) == "Weekly on Sat, Sun")
+        // Saturday and Sunday straddle a Monday week start; "Every weekend" hides the order at interval 1.
+        let rule = RecurrenceRule.weekly(on: [.saturday, .sunday, .monday])
+        #expect(
+            RecurrenceFormatter.summary(for: rule, calendar: weekCalendar(firstWeekday: 1)) == "Weekly on Sun, Mon, Sat"
+        )
+        #expect(
+            RecurrenceFormatter.summary(for: rule, calendar: weekCalendar(firstWeekday: 2)) == "Weekly on Mon, Sat, Sun"
+        )
     }
 
     @Test func anchorFillsMissingParts() {
@@ -57,6 +63,7 @@ struct RecurrencePresetTests {
         switch preset {
         case .daily: return "Every day"
         case .weekdays: return "Every weekday"
+        case .weekends: return "Every weekend"
         case .weekly: return "Weekly on \(RecurrenceFormatter.shortName(weekday))"
         case .biweekly: return "Every 2 weeks on \(RecurrenceFormatter.shortName(weekday))"
         case .monthlyByDate: return "Monthly on the \(RecurrenceFormatter.ordinalNumber(due.day))"

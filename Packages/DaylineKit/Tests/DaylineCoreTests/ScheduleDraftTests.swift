@@ -30,6 +30,8 @@ struct ScheduleDraftTests {
             let weekend = Weekday(due) == .saturday || Weekday(due) == .sunday
             if preset == .weekdays, weekend {
                 #expect(draft.dueDay.map(Weekday.init) == .monday, "a weekend day snaps to the next weekday")
+            } else if preset == .weekends, !weekend {
+                #expect(draft.dueDay.map(Weekday.init) == .saturday, "a weekday snaps to the next Saturday")
             } else {
                 #expect(draft.dueDay == due, "a preset built from the day keeps the day")
             }
@@ -44,7 +46,8 @@ struct ScheduleDraftTests {
     }
 
     @Test(arguments: [
-        (RecurrencePreset.daily, "Every day"), (.weekdays, "Every weekday"), (.weekly, "Weekly on Tue"),
+        (RecurrencePreset.daily, "Every day"), (.weekdays, "Every weekday"), (.weekends, "Every weekend"),
+        (.weekly, "Weekly on Tue"),
         (.biweekly, "Every 2 weeks on Tue"), (.monthlyByDate, "Monthly on the 1st"),
         (.monthlyByWeekday, "Monthly on the first Tuesday"), (.yearly, "Every year on Dec 1"),
     ])
