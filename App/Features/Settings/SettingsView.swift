@@ -13,7 +13,8 @@ struct SettingsView: View {
         #if os(macOS)
             TabView {
                 ForEach(SettingsPane.allCases) { pane in
-                    Tab(pane.tabTitle, systemImage: pane.symbol) { pane.form }
+                    // A NavigationLink outside a navigation container is drawn disabled (Calendars → Calendars).
+                    Tab(pane.tabTitle, systemImage: pane.symbol) { NavigationStack { pane.form } }
                 }
             }
             // Wide enough for every tab: ones that don't fit go to an overflow menu, where SwiftUI shows them disabled.
