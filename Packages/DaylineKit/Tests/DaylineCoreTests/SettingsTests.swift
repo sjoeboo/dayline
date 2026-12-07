@@ -45,8 +45,8 @@ struct SettingsTests {
     }
 
     @Test(arguments: [
-        SettingsKey.appearance, SettingsKey.accentColorHex, SettingsKey.theme, SettingsKey.dayEndsAtHour,
-        SettingsKey.weekStart,
+        SettingsKey.appearance, SettingsKey.accentColorHex, SettingsKey.theme, SettingsKey.darkTheme,
+        SettingsKey.dayEndsAtHour, SettingsKey.weekStart,
         SettingsKey.defaultDuration, SettingsKey.resetSubtasksOnRepeat, SettingsKey.allDayReminderMinute,
         SettingsKey.defaultListID, SettingsKey.showDismissedEvents,
     ])
@@ -69,11 +69,27 @@ struct SettingsTests {
         s.notifications.enabled = false
         s.notifications.defaultOffset = 15
         s.appearance = .dark
+        s.theme = .catppuccin
+        s.darkTheme = .tokyoNight
         s.accentColor = "green"
         s.compactRows = true
         s.showListColorInRows = false
         let stored = s.values()
         #expect(DaylineSettings(values: { stored[$0] }) == s)
+    }
+
+    @Test func darkThemeFollowsThemeUntilSet() {
+        var s = DaylineSettings()
+        s.theme = .everforest
+        #expect(s.themes == ThemeChoice(.everforest))
+        // Stored as "" when it matches, and an empty or unknown value reads back as "same as the theme".
+        #expect(s.values()[SettingsKey.darkTheme] as? String == "")
+        for stored in ["", "sepia"] {
+            let values: [String: Any] = [SettingsKey.theme: "everforest", SettingsKey.darkTheme: stored]
+            #expect(DaylineSettings(values: { values[$0] }).darkTheme == nil)
+        }
+        s.darkTheme = .system
+        #expect(s.themes == ThemeChoice(light: .everforest, dark: .system))
     }
 
     @Test func badValuesKeepDefaults() {

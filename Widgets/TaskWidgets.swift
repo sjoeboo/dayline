@@ -72,7 +72,7 @@ struct TaskWidgetProvider: AppIntentTimelineProvider {
     @MainActor
     private func entry(for configuration: TaskWidgetConfiguration) -> TaskWidgetEntry {
         let settings = SharedStore.settings
-        ThemeState.current = settings.theme
+        ThemeState.current = settings.themes
         let today = SharedStore.today
         let tasks =
             (try? WidgetData.fetch(
@@ -460,12 +460,19 @@ private struct EmptyDay: View {
 
 extension View {
     /// The theme's card color under a named theme (D50); the system's widget fill otherwise.
+    func daylineWidgetBackground() -> some View { modifier(WidgetBackground()) }
+}
+
+/// Light and dark can use different themes, either possibly the system's (D50), so this reads the color scheme.
+private struct WidgetBackground: ViewModifier {
+    @Environment(\.colorScheme) private var colorScheme
+
     @ViewBuilder
-    func daylineWidgetBackground() -> some View {
-        if ThemeState.current == .system {
-            containerBackground(.fill.tertiary, for: .widget)
+    func body(content: Content) -> some View {
+        if ThemeState.current.isSystem(dark: colorScheme == .dark) {
+            content.containerBackground(.fill.tertiary, for: .widget)
         } else {
-            containerBackground(Color.daylineCard, for: .widget)
+            content.containerBackground(Color.daylineCard, for: .widget)
         }
     }
 }

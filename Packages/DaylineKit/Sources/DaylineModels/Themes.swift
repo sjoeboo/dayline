@@ -35,6 +35,35 @@ public enum DaylineTheme: String, CaseIterable, Sendable, Identifiable {
     }
 }
 
+/// The themes in use: one for light appearances and one for dark (D50). Usually the same theme, whose light and dark
+/// variants then pair up; a different dark theme mixes them (Catppuccin Latte by day, Tokyo Night by night). Either
+/// side can be `system`, so the native look can pair with a named theme.
+public struct ThemeChoice: Hashable, Sendable {
+    public var light: DaylineTheme
+    public var dark: DaylineTheme
+
+    public init(light: DaylineTheme, dark: DaylineTheme) {
+        self.light = light
+        self.dark = dark
+    }
+
+    /// One theme for both appearances.
+    public init(_ theme: DaylineTheme) { self.init(light: theme, dark: theme) }
+
+    public static let system = ThemeChoice(.system)
+
+    public func theme(dark: Bool) -> DaylineTheme { dark ? self.dark : light }
+
+    /// The variant drawn in this appearance: the light theme's light variant, or the dark theme's dark one.
+    public func variant(dark: Bool) -> ThemeVariant? { theme(dark: dark).variant(dark: dark) }
+
+    /// True when this appearance uses platform colors.
+    public func isSystem(dark: Bool) -> Bool { theme(dark: dark) == .system }
+
+    /// True when both appearances use platform colors: nothing is themed at all.
+    public var isSystem: Bool { light == .system && dark == .system }
+}
+
 /// Semantic colors every view can ask for, so status colors follow the theme.
 public enum ThemeRole: Sendable, CaseIterable {
     /// Overdue, high priority, errors.

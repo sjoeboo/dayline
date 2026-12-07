@@ -41,8 +41,11 @@ public struct DaylineSettings: Equatable, Sendable {
 
     // Appearance
     public var appearance = AppearancePreference.system
-    /// The color theme (D50); `appearance` picks its light or dark variant.
+    /// The color theme (D50); `appearance` picks its light or dark variant. With a `darkTheme`, this is the light
+    /// appearance's theme only.
     public var theme = DaylineTheme.system
+    /// The dark appearance's theme when it differs from `theme`; nil = `theme` for both. Stored as "" when nil.
+    public var darkTheme: DaylineTheme?
     /// A palette key or `#RRGGBB`; empty = the system accent.
     public var accentColor = ""
     public var compactRows = false
@@ -51,6 +54,9 @@ public struct DaylineSettings: Equatable, Sendable {
     public var showListColorInRows = true
 
     public init() {}
+
+    /// The themes each appearance draws with (D50).
+    public var themes: ThemeChoice { ThemeChoice(light: theme, dark: darkTheme ?? theme) }
 
     /// The view the app opens to.
     public enum LaunchView: String, CaseIterable, Sendable, Identifiable {
@@ -94,6 +100,7 @@ public struct DaylineSettings: Equatable, Sendable {
             ?? notifications.defaultOffset
         appearance = (value(SettingsKey.appearance) as String?).flatMap(AppearancePreference.init) ?? appearance
         theme = (value(SettingsKey.theme) as String?).flatMap(DaylineTheme.init) ?? theme
+        darkTheme = (value(SettingsKey.darkTheme) as String?).flatMap(DaylineTheme.init)
         accentColor = value(SettingsKey.accentColorHex) ?? accentColor
         compactRows = value(SettingsKey.compactRows) ?? compactRows
         globalQuickAddShortcut =
@@ -125,6 +132,7 @@ public struct DaylineSettings: Equatable, Sendable {
             SettingsKey.defaultReminderOffset: notifications.defaultOffset,
             SettingsKey.appearance: appearance.rawValue,
             SettingsKey.theme: theme.rawValue,
+            SettingsKey.darkTheme: darkTheme?.rawValue ?? "",
             SettingsKey.accentColorHex: accentColor,
             SettingsKey.compactRows: compactRows,
             SettingsKey.globalQuickAddShortcut: globalQuickAddShortcut,

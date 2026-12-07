@@ -13,7 +13,7 @@ final class SettingsStore {
     var settings: DaylineSettings {
         didSet {
             // Before anything redraws: dynamic colors read the theme at draw time (D50).
-            ThemeState.current = settings.theme
+            ThemeState.current = settings.themes
             save()
         }
     }
