@@ -90,6 +90,19 @@ public actor ServerStore {
         get throws { Int(try db.query("SELECT COUNT(*) AS n FROM users").first?.int("n") ?? 0) }
     }
 
+    /// Whether a client's clock stamp is one the server should take. The server's clock observes every pushed stamp
+    /// and is shared by all accounts, so one far in the future (or with a huge counter) would push every later
+    /// server-made change there, and a counter near `Int.max` would trap on the next `+ 1`.
+    public nonisolated func isPlausible(_ stamp: HLC) -> Bool {
+        let latest = now().millis + Self.maxClockSkew
+        return stamp.millis > 0 && stamp.millis <= latest && (0...Self.maxCounter).contains(stamp.counter)
+    }
+
+    /// How far ahead of the server a device's clock may be.
+    static let maxClockSkew: Int64 = 24 * 60 * 60 * 1000
+    /// Stamps print the counter in six digits; more would break their sort order.
+    static let maxCounter = 999_999
+
     /// Lowercased; nil if it isn't a valid username.
     public nonisolated static func normalizedUsername(_ raw: String) -> String? {
         let name = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()

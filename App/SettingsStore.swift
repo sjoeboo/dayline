@@ -104,6 +104,11 @@ final class SettingsStore {
         onChange()
     }
 
+    static let keptOnReset: Set<String> = [
+        SettingsKey.syncService, SettingsKey.iCloudSyncEnabled, SettingsKey.serverURL, SettingsKey.serverUsername,
+        SettingsKey.serverUserID, SettingsKey.syncDeviceID,
+    ]
+
     private static func equal(_ lhs: Any?, _ rhs: Any) -> Bool {
         (lhs as? NSObject)?.isEqual(rhs) ?? false
     }
@@ -121,9 +126,13 @@ final class SettingsStore {
         settings = DaylineSettings(values: { incoming[$0]?.value ?? current[$0] })
     }
 
-    /// Erases this device's preferences (Reset Local Data). Synced ones come back from iCloud if sync is on.
+    /// Erases this device's preferences (Reset Local Data). Synced ones come back from iCloud if sync is on. The sync
+    /// choice and server account stay: a missing `syncService` reads as iCloud, so clearing it would quietly turn
+    /// iCloud back on for a device the user had set to Off or to a server.
     func resetDevicePreferences() {
-        for key in SettingsRegistry.scopes.keys { store.local.set(nil, forKey: key) }
+        for key in SettingsRegistry.scopes.keys where !Self.keptOnReset.contains(key) {
+            store.local.set(nil, forKey: key)
+        }
         load()
         onChange()
     }

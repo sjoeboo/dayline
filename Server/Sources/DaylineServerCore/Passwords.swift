@@ -8,6 +8,8 @@ struct Passwords: Sendable {
 
     func hash(_ password: String) async throws -> String {
         guard password.count >= 8 else { throw StoreError.weakPassword }
+        // bcrypt reads at most 72 bytes and stops at a NUL, so longer passwords would only seem to count in full.
+        guard password.utf8.count <= 72, !password.utf8.contains(0) else { throw StoreError.longPassword }
         let cost = cost
         return try await NIOThreadPool.singleton.runIfActive { Bcrypt.hash(password, cost: cost) }
     }
@@ -30,6 +32,10 @@ actor LoginThrottle {
         self.window = window
         self.now = now
     }
+
+    /// The throttle's key for a typed username: normalized as sign-in does, so "alice", "Alice " and "alice\n",
+    /// which all sign in as alice, share one budget. Names that can't exist share one key.
+    static func key(_ username: String) -> String { ServerStore.normalizedUsername(username) ?? "" }
 
     func isLocked(_ username: String) -> Bool {
         prune(username)

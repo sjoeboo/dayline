@@ -49,6 +49,7 @@ public enum StoreError: Error, Equatable, CustomStringConvertible {
     case usernameTaken
     case invalidUsername
     case weakPassword
+    case longPassword
     case inviteInvalid
     case notFound
     case lastAdmin
@@ -58,6 +59,7 @@ public enum StoreError: Error, Equatable, CustomStringConvertible {
         case .usernameTaken: "That username is taken."
         case .invalidUsername: "Usernames are 1–32 characters: letters, digits, dots, dashes and underscores."
         case .weakPassword: "Passwords need at least 8 characters."
+        case .longPassword: "Passwords can be at most 72 bytes (about 72 letters, fewer with emoji)."
         case .inviteInvalid: "This invite link has expired or was already used."
         case .notFound: "Not found."
         case .lastAdmin: "The server needs at least one administrator."

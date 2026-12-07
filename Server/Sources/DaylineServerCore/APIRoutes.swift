@@ -24,6 +24,10 @@ struct APIRoutes {
         var deviceName: String?
     }
 
+    struct DeleteAccountRequest: Decodable {
+        var password: String
+    }
+
     struct RegisterRequest: Decodable {
         var invite: String
         var username: String
@@ -76,13 +80,14 @@ struct APIRoutes {
             try await store.revokeToken(id: auth.token.id, userID: auth.user.id)
             return HTTPResponse.Status.noContent
         }
+        signedIn.post("account/delete") { request, context in try await deleteAccount(request, context) }
         signedIn.post("sync/push") { request, context in try await push(request, context) }
         signedIn.get("sync/pull") { request, context in try await pull(request, context) }
     }
 
     private func login(_ request: Request, _ context: AppContext) async throws -> SessionResponse {
         let body = try await request.decode(as: LoginRequest.self, context: context)
-        let key = body.username.lowercased()
+        let key = LoginThrottle.key(body.username)
         guard await !throttle.isLocked(key) else {
             throw HTTPError(.tooManyRequests, message: "Too many attempts. Try again in a few minutes.")
         }
@@ -96,9 +101,37 @@ struct APIRoutes {
         return try await session(for: found.user, deviceName: body.deviceName)
     }
 
+    /// Deletes the signed-in account and everything stored for it (App Store guideline 5.1.1(v): an app that can
+    /// create accounts must be able to delete them). The password is asked again, and throttled like sign-in.
+    private func deleteAccount(_ request: Request, _ context: AppContext) async throws -> HTTPResponse.Status {
+        let auth = try context.requireAuth()
+        let body = try await request.decode(as: DeleteAccountRequest.self, context: context)
+        let key = LoginThrottle.key(auth.user.username)
+        guard await !throttle.isLocked(key) else {
+            throw HTTPError(.tooManyRequests, message: "Too many attempts. Try again in a few minutes.")
+        }
+        guard let found = try await store.credentials(username: auth.user.username),
+            try await passwords.verify(body.password, hash: found.passwordHash)
+        else {
+            await throttle.failed(key)
+            // Not 401: the token is fine, and apps read 401 as "signed out".
+            throw HTTPError(.forbidden, message: "Wrong password.")
+        }
+        do {
+            try await store.deleteUser(id: auth.user.id)
+        } catch StoreError.lastAdmin {
+            throw HTTPError(
+                .conflict,
+                message: "This is the server's only administrator. Make someone else an administrator first.")
+        }
+        return .noContent
+    }
+
     private func register(_ request: Request, _ context: AppContext) async throws -> SessionResponse {
         let body = try await request.decode(as: RegisterRequest.self, context: context)
         do {
+            // The invite first: hashing is slow on purpose, so an anonymous request shouldn't get one for free.
+            guard try await store.invite(code: body.invite) != nil else { throw StoreError.inviteInvalid }
             let hash = try await passwords.hash(body.password)
             let user = try await store.redeemInvite(code: body.invite, username: body.username, passwordHash: hash)
             return try await session(for: user, deviceName: body.deviceName)
@@ -123,6 +156,11 @@ struct APIRoutes {
             guard operation.entity.id.count <= 100, (operation.field?.count ?? 0) <= 64,
                 !(operation.field?.isEmpty ?? false), operation.stamp.node.count <= 64
             else { throw HTTPError(.badRequest, message: "Malformed operation for \(operation.entity).") }
+            guard store.isPlausible(operation.stamp) else {
+                throw HTTPError(
+                    .badRequest,
+                    message: "The clock stamp on \(operation.entity) is out of range. Check this device's date.")
+            }
         }
         return PushResponse(accepted: try await store.append(body.operations, userID: auth.user.id))
     }

@@ -50,12 +50,15 @@ dayline.example.com {
 
 Set `DAYLINE_PUBLIC_URL` to that address so invite links point at it.
 
+`compose.yaml` publishes the server on `127.0.0.1` only, so a proxy on the same machine can reach it and nothing
+else can: it speaks plain HTTP, and passwords and tokens must not cross the internet unencrypted. If the proxy runs
+on another machine, or you only use Dayline on your own network, set `DAYLINE_BIND=0.0.0.0` in `.env`.
+
 A [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/) works too, and
 needs no open ports. Cloudflare serves HTTPS, so keep secure cookies on. With `cloudflared` on the same machine,
-publish the server only on localhost, on any free port, in a `.env` file next to `compose.yaml`:
+pick any free port in a `.env` file next to `compose.yaml` (it's published on localhost only, as above):
 
 ```
-DAYLINE_BIND=127.0.0.1
 DAYLINE_HOST_PORT=8787
 DAYLINE_PUBLIC_URL=https://dayline.example.com
 ```

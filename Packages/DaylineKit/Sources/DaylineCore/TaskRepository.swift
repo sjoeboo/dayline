@@ -275,6 +275,64 @@ extension TaskRepository {
         try context.save()
     }
 
+    /// Deletes tasks and returns what `restore` needs to bring them back (⌘Z, the Undo bar).
+    public func deleteForUndo(_ tasks: [TodoTask]) throws -> [DeletedTask] {
+        let snapshots = tasks.map(DeletedTask.init)
+        try delete(tasks)
+        return snapshots
+    }
+
+    /// Recreates deleted tasks with new IDs, in their list (if it still exists) and with their tags and subtasks.
+    /// New IDs because sync treats a delete as final: a task recreated under its old ID would be deleted again by
+    /// the next server sync. Completions recorded for the old ID move to the new one, so stats and "reopen" still
+    /// find them. Returns the new tasks.
+    @discardableResult
+    public func restore(_ deleted: [DeletedTask]) throws -> [TodoTask] {
+        let stamp = now()
+        let listIDs = deleted.compactMap(\.listID)
+        let tagIDs = Array(Set(deleted.flatMap(\.tagIDs)))
+        let oldIDs = deleted.map(\.id)
+        let lists = Dictionary(
+            try context.fetch(FetchDescriptor<TaskList>(predicate: #Predicate { listIDs.contains($0.id) })).map {
+                ($0.id, $0)
+            }, uniquingKeysWith: { first, _ in first })
+        let tags = Dictionary(
+            try context.fetch(FetchDescriptor<Tag>(predicate: #Predicate { tagIDs.contains($0.id) })).map {
+                ($0.id, $0)
+            },
+            uniquingKeysWith: { first, _ in first })
+        let completions = try context.fetch(
+            FetchDescriptor<Completion>(predicate: #Predicate { $0.taskID.flatMap { oldIDs.contains($0) } ?? false }))
+        var restored: [TodoTask] = []
+        for snapshot in deleted {
+            let task = TodoTask(
+                title: snapshot.title, list: snapshot.listID.flatMap { lists[$0] }, sortOrder: snapshot.sortOrder,
+                now: snapshot.createdAt)
+            context.insert(task)
+            task.notesMarkdown = snapshot.notesMarkdown
+            task.priority = snapshot.priority
+            task.dueDay = snapshot.dueDay
+            task.dueMinute = snapshot.dueMinute
+            task.durationMinutes = snapshot.durationMinutes
+            task.reminderOffsetsData = snapshot.reminderOffsetsData
+            task.recurrence = snapshot.recurrence
+            task.isCompleted = snapshot.isCompleted
+            task.completedAt = snapshot.completedAt
+            task.tags = snapshot.tagIDs.compactMap { tags[$0] }
+            for subtask in snapshot.subtasks {
+                let copy = Subtask(title: subtask.title, sortOrder: subtask.sortOrder)
+                context.insert(copy)
+                copy.isCompleted = subtask.isCompleted
+                copy.task = task
+            }
+            task.updatedAt = stamp
+            for completion in completions where completion.taskID == snapshot.id { completion.taskID = task.id }
+            restored.append(task)
+        }
+        try context.save()
+        return restored
+    }
+
     /// Sets the due day. Clearing it also clears the time and duration, which only mean something with a day.
     public func schedule(_ tasks: [TodoTask], on day: LocalDay?) throws {
         let stamp = now()
@@ -452,5 +510,53 @@ public struct CompletionUndo: Hashable, Sendable {
         recurrence = task.recurrence
         completedSubtaskIDs = Set((task.subtasks ?? []).filter(\.isCompleted).map(\.id))
         recordedCompletion = task.list?.isChecklist != true
+    }
+}
+
+/// A deleted task's contents, kept by the undo stack. Plain values: the model object is gone after the delete.
+public struct DeletedTask: Sendable, Equatable {
+    public struct Item: Sendable, Equatable {
+        public var title: String
+        public var isCompleted: Bool
+        public var sortOrder: Double
+    }
+
+    public var id: UUID
+    public var title: String
+    public var notesMarkdown: String
+    public var priority: Int
+    public var dueDay: String?
+    public var dueMinute: Int?
+    public var durationMinutes: Int?
+    public var reminderOffsetsData: Data?
+    public var recurrence: Data?
+    public var isCompleted: Bool
+    public var completedAt: Date?
+    public var listID: UUID?
+    public var tagIDs: [UUID]
+    public var subtasks: [Item]
+    public var sortOrder: Double
+    public var createdAt: Date
+
+    @MainActor
+    public init(_ task: TodoTask) {
+        id = task.id
+        title = task.title
+        notesMarkdown = task.notesMarkdown
+        priority = task.priority
+        dueDay = task.dueDay
+        dueMinute = task.dueMinute
+        durationMinutes = task.durationMinutes
+        reminderOffsetsData = task.reminderOffsetsData
+        recurrence = task.recurrence
+        isCompleted = task.isCompleted
+        completedAt = task.completedAt
+        listID = task.list?.id
+        tagIDs = (task.tags ?? []).map(\.id)
+        subtasks = task.orderedSubtasks.map {
+            Item(title: $0.title, isCompleted: $0.isCompleted, sortOrder: $0.sortOrder)
+        }
+        sortOrder = task.sortOrder
+        createdAt = task.createdAt
     }
 }

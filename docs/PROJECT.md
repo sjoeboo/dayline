@@ -367,7 +367,11 @@ repeating task advances it with `RecurrenceEngine`, quick-add text goes through 
 rollover need the user's time zone and rollover hour, which are synced settings.
 
 **Accounts.** Isolated datasets, no sharing. The first run creates an admin from environment variables; others join by
-invite link. Tokens: device sync tokens, and MCP tokens scoped `read` or `write`.
+invite link. Tokens: device sync tokens, and MCP tokens scoped `read` or `write`. People delete their own account (and
+its data) from the apps (Settings → Sync, with the password; App Store 5.1.1(v)) or the Account page; the only
+administrator can't. Sign-in throttling is keyed on the normalized username. Pushed clock stamps more than a day
+ahead of the server, or with a counter past six digits, are refused: the server's clock is shared by every account.
+`compose.yaml` publishes the port on 127.0.0.1 only.
 
 **MCP.** Streamable HTTP at `/mcp`, off until the admin enables it; one JSON response per request (no server-sent
 events, nothing to push). Assistant tokens (`dlm_…`) only; a `read` token sees only the reading tools. Browser

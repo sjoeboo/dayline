@@ -147,6 +147,12 @@ public struct ServerClient: SyncTransport {
         _ = try await data("POST", "auth/logout", body: nil)
     }
 
+    /// Deletes the signed-in account and its data on the server (asks for the password again).
+    public func deleteAccount(password: String) async throws {
+        struct Body: Encodable { var password: String }
+        _ = try await data("POST", "account/delete", body: try WireCoding.encoder().encode(Body(password: password)))
+    }
+
     public func push(_ operations: [SyncOperation]) async throws -> Int {
         struct Body: Encodable { var operations: [SyncOperation] }
         struct Response: Decodable { var accepted: Int }

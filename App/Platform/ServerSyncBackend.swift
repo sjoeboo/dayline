@@ -163,6 +163,28 @@ final class ServerSyncBackend: SyncBackend {
         await syncNow()
     }
 
+    /// Deletes the account and its data on the server, then signs out here. Tasks stay on this device. Throws
+    /// `ServerError` with a message to show (a wrong password, the server's only administrator).
+    func deleteAccount(password: String) async throws {
+        guard let account, let token = ServerTokenKeychain.read() else { throw ServerError.signedOut }
+        do {
+            try await ServerClient(baseURL: account.url, token: token).deleteAccount(password: password)
+        } catch ServerError.rejected(status: 404, _) {
+            throw ServerError.rejected(
+                status: 404,
+                message: String(
+                    localized:
+                        "This server can't delete accounts from the app yet. Ask whoever runs it to update it or delete the account."
+                ))
+        }
+        forgetSession()
+        stateFile.delete()
+        defaults.removeObject(forKey: SettingsKey.serverUsername)
+        defaults.removeObject(forKey: SettingsKey.serverUserID)
+        self.account = nil
+        if isActive { status.needsSignIn(Self.signInMessage) }
+    }
+
     /// Signs out and forgets the sync state. Tasks stay on this device.
     func signOut() async {
         if let account, let token = ServerTokenKeychain.read() {

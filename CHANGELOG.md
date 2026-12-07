@@ -80,6 +80,17 @@ follow [Semantic Versioning](https://semver.org/).
   one after another.
 
 ### Fixed
+- Undo after deleting tasks: a "Deleted … Undo" bar appears, and ⌘Z works too. Deleting used to be immediate and
+  final, even for many tasks at once.
+- Quick add no longer crashes on out-of-range numbers ("for 1e400 hours", "in 9999 years"); Todoist import had
+  the same crash for such dates.
+- Mac: Import and Export can read and write the file you pick (the sandbox had refused it).
+- Reset Local Data keeps the device's sync choice; it used to turn iCloud sync back on at the next launch.
+- Dayline Server: delete your own account from Settings → Sync or the Account page.
+- Dayline Server: sign-in throttling can't be sidestepped by changing a username's case or spacing; a device with
+  a wildly wrong clock can no longer skew (or crash) the server's clock for every account; invite links are checked
+  before any password hashing; passwords over 72 bytes, which bcrypt would cut short, are refused; and
+  `compose.yaml` publishes the server on 127.0.0.1 only (set `DAYLINE_BIND=0.0.0.0` to reach it from elsewhere).
 - Mac: every Settings tab fits in the window again, so Sync, Data and About are reachable (they had fallen into
   an overflow menu that showed them greyed out).
 - The week and day grids open at the current time again instead of midnight.
