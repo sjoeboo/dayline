@@ -66,7 +66,7 @@ Dayline runs on **iOS 26, iPadOS 26 and macOS 26** or later.
    | `tomorrow`, `friday`, `dec 12`, `in 3 weeks` | a date |
    | `6pm`, `at 7`, `tomorrow morning` | a time |
    | `for 2h`, `9-10:30am` | a duration |
-   | `every weekday`, `every! 3 days` | a repeat (`!` counts from when you finish) |
+   | `weekdays`, `mon-fri`, `every! 3 days` | a repeat (`!` counts from when you finish) |
    | `#List`, `@tag`, `!1`–`!3` | a list, a tag, a priority |
 
 2. **Plan your day.** **Today** shows what's due and overdue; the **Agenda** shows it on a timeline with your

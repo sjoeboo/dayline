@@ -208,6 +208,34 @@ struct QuickAddParserTests {
         // A bare singular stays in the title; "this weekend" is still a date.
         ParseCase(input: "plan weekend trip", title: "plan weekend trip"),
         ParseCase(input: "plan trip this weekend", title: "plan trip", due: "2026-12-05"),
+        // Weekend dates need a cue; "next weekend" skips the coming one.
+        ParseCase(input: "paint fence on the weekend", title: "paint fence", due: "2026-12-05"),
+        ParseCase(input: "paint fence on weekend", title: "paint fence", due: "2026-12-05"),
+        ParseCase(input: "taxes by the weekend", title: "taxes", due: "2026-12-05"),
+        ParseCase(input: "visit mom next weekend", title: "visit mom", due: "2026-12-12"),
+        ParseCase(input: "plan the weekend", title: "plan the weekend"),
+        // Weekday ranges repeat on every day in them, wrapping past the weekend.
+        ParseCase(input: "gym mon-fri", title: "gym", due: "2026-12-01", rule: .everyWeekday),
+        ParseCase(input: "gym M-F 7am", title: "gym", due: "2026-12-01", time: "07:00", rule: .everyWeekday),
+        ParseCase(input: "gym monday through friday", title: "gym", due: "2026-12-01", rule: .everyWeekday),
+        ParseCase(input: "gym mon – fri", title: "gym", due: "2026-12-01", rule: .everyWeekday),
+        ParseCase(input: "gym every mon-fri", title: "gym", due: "2026-12-01", rule: .everyWeekday),
+        ParseCase(
+            input: "on call fri thru mon", title: "on call", due: "2026-12-04",
+            rule: .weekly(on: [.friday, .saturday, .sunday, .monday])),
+        ParseCase(
+            input: "lab every other tue-thu", title: "lab", due: "2026-12-01",
+            rule: .weekly(on: [.tuesday, .wednesday, .thursday], every: 2)),
+        ParseCase(input: "x mon-mon", title: "x mon-mon"),
+        ParseCase(input: "school monday to friday", title: "school", due: "2026-12-01", rule: .everyWeekday),
+        ParseCase(
+            input: "swim every tuesday until friday", title: "swim", due: "2026-12-01",
+            rule: Self.ended(.weekly(on: [.tuesday]), .until(LocalDay("2026-12-04")!))),
+        // A part of day right after a repeat is its time; elsewhere it stays in the title.
+        ParseCase(
+            input: "gym every weekday morning", title: "gym", due: "2026-12-01", time: "09:00", rule: .everyWeekday),
+        ParseCase(input: "run weekends evening", title: "run", due: "2026-12-05", time: "19:00", rule: .everyWeekend),
+        ParseCase(input: "morning pages daily", title: "morning pages", due: "2026-12-01", rule: .daily),
         ParseCase(input: "bins every mon", title: "bins", due: "2026-12-07", rule: .weekly(on: [.monday])),
         ParseCase(
             input: "gym every monday and thursday", title: "gym", due: "2026-12-03",
