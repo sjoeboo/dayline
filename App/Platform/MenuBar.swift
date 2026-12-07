@@ -1,0 +1,132 @@
+/// The main `WindowGroup`.
+enum MainWindow {
+    /// Its scene id. SwiftUI names its windows "main-AppWindow-1", "main-AppWindow-2", ….
+    static let id = "main"
+}
+
+#if os(macOS)
+    import AppKit
+    import DaylineCore
+    import DaylineModels
+    import DaylineRecurrence
+    import SwiftData
+    import SwiftUI
+
+    extension MainWindow {
+        /// Brings the main window forward, opening one if every window was closed (the app keeps running in the
+        /// menu bar), then follows `link`.
+        @MainActor
+        static func show(_ link: DeepLink? = nil, services: AppServices, openWindow: OpenWindowAction) {
+            NSApp.activate()
+            let windows = NSApp.windows.filter { $0.identifier?.rawValue.hasPrefix(id) == true }
+            if let window = windows.first(where: \.isVisible) ?? windows.first(where: \.isMiniaturized) {
+                window.deminiaturize(nil)
+                window.makeKeyAndOrderFront(nil)
+            } else {
+                openWindow(id: id)
+            }
+            if let link { services.open(link) }
+        }
+    }
+
+    /// The menu bar icon's Quick Add (D51, `MenuBarAction.quickAdd`): a small window under the icon with the Quick
+    /// Add field. Return adds and closes; ⌘Return adds and opens the task in Dayline.
+    struct MenuBarQuickAdd: View {
+        @Environment(AppServices.self) private var services
+        @Environment(SettingsStore.self) private var settings
+        @Environment(\.openWindow) private var openWindow
+
+        var body: some View {
+            VStack(alignment: .leading, spacing: 10) {
+                QuickAddField(
+                    placement: NewTaskPlacement(priority: settings.settings.defaultPriority), style: .sheet
+                ) { task, openDetail in
+                    close()
+                    if openDetail { MainWindow.show(.task(task.id), services: services, openWindow: openWindow) }
+                }
+                HStack {
+                    Text("Return adds · ⌘Return adds and opens")
+                        .font(.caption2)
+                        .foregroundStyle(.tertiary)
+                    Spacer()
+                    Button("Open Dayline") {
+                        close()
+                        MainWindow.show(services: services, openWindow: openWindow)
+                    }
+                    .controlSize(.small)
+                }
+            }
+            .padding(14)
+            .frame(width: 440)
+        }
+
+        /// `dismiss` doesn't close a menu bar extra's window; it's the key window while the field is focused.
+        private func close() {
+            NSApp.keyWindow?.close()
+        }
+    }
+
+    /// The menu bar icon's menu (`MenuBarAction.today`): today's open tasks (overdue first), New Task, Open Dayline.
+    struct MenuBarTodayMenu: View {
+        /// Opens the floating Quick Add panel (the global shortcut's).
+        let onNewTask: () -> Void
+        @Environment(AppState.self) private var appState
+
+        var body: some View {
+            MenuBarTodayItems(today: appState.today, onNewTask: onNewTask)
+        }
+    }
+
+    private struct MenuBarTodayItems: View {
+        let onNewTask: () -> Void
+        @Environment(AppState.self) private var appState
+        @Environment(AppServices.self) private var services
+        @Environment(\.openWindow) private var openWindow
+        @Query private var tasks: [TodoTask]
+
+        /// Enough to be useful without the menu growing past the screen.
+        private static let limit = 12
+
+        init(today: LocalDay, onNewTask: @escaping () -> Void) {
+            self.onNewTask = onNewTask
+            _tasks = Query(TaskQueries.today(today))
+        }
+
+        var body: some View {
+            Button("New Task…", action: onNewTask)
+                .keyboardShortcut("n")
+            Divider()
+            Section(tasks.isEmpty ? "Nothing due today" : "Today") {
+                ForEach(tasks.prefix(Self.limit)) { task in
+                    Button(label(for: task)) {
+                        MainWindow.show(.task(task.id), services: services, openWindow: openWindow)
+                    }
+                }
+                if tasks.count > Self.limit {
+                    Button("\(tasks.count - Self.limit) More in Today…") {
+                        MainWindow.show(.today, services: services, openWindow: openWindow)
+                    }
+                }
+            }
+            Divider()
+            Button("Open Dayline") { MainWindow.show(services: services, openWindow: openWindow) }
+                .keyboardShortcut("o")
+            SettingsLink { Text("Settings…") }
+                .keyboardShortcut(",")
+            Divider()
+            Button("Quit Dayline") { NSApp.terminate(nil) }
+                .keyboardShortcut("q")
+        }
+
+        /// "9:30 AM  Standup", "Overdue · Taxes", or just the title.
+        private func label(for task: TodoTask) -> String {
+            if let day = task.dueLocalDay, day < appState.today {
+                return String(localized: "Overdue · \(task.title)")
+            }
+            if let time = task.dueTime {
+                return "\(DueText.time(time, on: appState.today, calendar: appState.calendar))  \(task.title)"
+            }
+            return task.title
+        }
+    }
+#endif

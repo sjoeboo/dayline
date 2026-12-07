@@ -229,6 +229,10 @@ The sidebar, list and details sit side by side. Select several tasks with ⌘ or
 On the Mac, **⌃⌥Space** opens a small **global Quick Add** window over any app. Change or turn off the shortcut in
 Settings → General. Select text anywhere and choose **Services → Add to Dayline** to make it a task.
 
+**The menu bar icon** (✓ in the menu bar) is a Quick Add that's always there: click it, type, press Return. In
+Settings → General you can switch it to show today's tasks instead, or turn it off. Dayline keeps running in the
+menu bar after you close its windows; **Open Dayline** brings one back.
+
 | Shortcut | Action |
 | --- | --- |
 | ⌘N | New task |

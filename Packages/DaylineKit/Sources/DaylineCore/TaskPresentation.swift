@@ -52,6 +52,9 @@ public struct DaylineSettings: Equatable, Sendable {
     /// macOS: the system-wide shortcut for the floating Quick Add panel (a `GlobalShortcut` raw value).
     public var globalQuickAddShortcut = GlobalShortcut.controlOptionSpace.rawValue
     public var showListColorInRows = true
+    /// macOS: an icon in the menu bar, and what clicking it does.
+    public var showMenuBarIcon = true
+    public var menuBarAction = MenuBarAction.quickAdd
 
     public init() {}
 
@@ -107,6 +110,8 @@ public struct DaylineSettings: Equatable, Sendable {
             (value(SettingsKey.globalQuickAddShortcut) as String?).flatMap(GlobalShortcut.init)?.rawValue
             ?? globalQuickAddShortcut
         showListColorInRows = value(SettingsKey.showListColorInRows) ?? showListColorInRows
+        showMenuBarIcon = value(SettingsKey.showMenuBarIcon) ?? showMenuBarIcon
+        menuBarAction = (value(SettingsKey.menuBarAction) as String?).flatMap(MenuBarAction.init) ?? menuBarAction
     }
 
     /// Every setting as a stored value, keyed by `SettingsKey`.
@@ -137,6 +142,8 @@ public struct DaylineSettings: Equatable, Sendable {
             SettingsKey.compactRows: compactRows,
             SettingsKey.globalQuickAddShortcut: globalQuickAddShortcut,
             SettingsKey.showListColorInRows: showListColorInRows,
+            SettingsKey.showMenuBarIcon: showMenuBarIcon,
+            SettingsKey.menuBarAction: menuBarAction.rawValue,
         ]
     }
 

@@ -6,6 +6,8 @@ follow [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Mac: a **menu bar icon**. Click it for Quick Add under the icon, or choose a menu of today's tasks instead
+  (Settings → General). Turn it off there, or ⌘-drag it out of the menu bar.
 - **Dayline Server**: sync through a server you run instead of iCloud (Settings → Sync & Privacy → Sync With).
   One container, private accounts, invite links and a web admin page; your tasks come with you on the first sync.
   See [docs/SELF_HOSTING.md](docs/SELF_HOSTING.md).
@@ -80,6 +82,8 @@ follow [Semantic Versioning](https://semver.org/).
   one after another.
 
 ### Fixed
+- Mac: the sidebar keeps the width you drag it to in every view, and after hiding it or relaunching. It also
+  starts a little wider.
 - Quick add understands more ways to say when: `mon-fri`, `M-F`, `monday through friday` and `tue to thu` repeat on
   those days; `on the weekend` and `next weekend` are dates; and `every weekday morning` sets the time. "Monday
   through Friday" used to leave "monday through" in the title.

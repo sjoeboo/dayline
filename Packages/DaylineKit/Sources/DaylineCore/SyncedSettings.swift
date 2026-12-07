@@ -108,6 +108,10 @@ public enum SettingsKey {
     public static let hasSeenOnboarding = "hasSeenOnboarding"
     /// macOS global Quick Add shortcut; device-local (it's this Mac's keyboard).
     public static let globalQuickAddShortcut = "globalQuickAddShortcut"
+    /// macOS: whether Dayline has an icon in the menu bar; device-local (it's this Mac's menu bar).
+    public static let showMenuBarIcon = "showMenuBarIcon"
+    /// macOS: what clicking the menu bar icon does (a `MenuBarAction` raw value); device-local.
+    public static let menuBarAction = "menuBarAction"
     /// macOS split-view column widths by column name (`[String: Double]`); device-local (it's this Mac's window).
     public static let columnWidths = "columnWidths"
 }
@@ -126,6 +130,23 @@ public enum GlobalShortcut: String, CaseIterable, Sendable, Identifiable {
         case .controlSpace: "⌃Space"
         case .controlOptionN: "⌃⌥N"
         case .optionCommandN: "⌥⌘N"
+        }
+    }
+}
+
+/// What clicking Dayline's menu bar icon on the Mac does.
+public enum MenuBarAction: String, CaseIterable, Sendable, Identifiable {
+    /// A small window under the icon with the Quick Add field.
+    case quickAdd
+    /// A menu of today's tasks, with New Task and Open Dayline.
+    case today
+
+    public var id: String { rawValue }
+
+    public var title: String {
+        switch self {
+        case .quickAdd: "Quick Add"
+        case .today: "Today's Tasks"
         }
     }
 }
@@ -173,6 +194,8 @@ public enum SettingsRegistry {
         SettingsKey.hasSeenOnboarding: .device,
         SettingsKey.globalQuickAddShortcut: .device,
         SettingsKey.columnWidths: .device,
+        SettingsKey.showMenuBarIcon: .device,
+        SettingsKey.menuBarAction: .device,
     ]
 
     public static var syncedKeys: Set<String> { Set(scopes.filter { $0.value == .synced }.map(\.key)) }

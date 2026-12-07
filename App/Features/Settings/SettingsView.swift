@@ -137,6 +137,17 @@ private struct GeneralSettings: View {
             } footer: {
                 Text("Opens a small Quick Add window from any app while Dayline is running.")
             }
+            Section {
+                Toggle("Show in Menu Bar", isOn: $store.settings.showMenuBarIcon)
+                Picker("Clicking the Icon Shows", selection: $store.settings.menuBarAction) {
+                    ForEach(MenuBarAction.allCases) { Text($0.title).tag($0) }
+                }
+                .disabled(!store.settings.showMenuBarIcon)
+            } footer: {
+                Text(
+                    "Quick Add opens a field under the icon. Today's Tasks lists what's due, with New Task and Open Dayline. Dayline keeps running in the menu bar after you close its windows."
+                )
+            }
         #endif
         Section {
             Picker("Open To", selection: $store.settings.launchView) {
