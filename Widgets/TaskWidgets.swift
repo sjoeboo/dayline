@@ -17,6 +17,9 @@ struct TaskWidgetEntry: TimelineEntry {
     let filterName: String?
     let accent: String
     let showsListColor: Bool
+    /// Tasks completed on the logical day, for the Lock Screen ring. Nil when a filter is set: completions aren't
+    /// filtered by list or tag, so the ring would mix counts.
+    var doneToday: Int?
 
     /// Sample tasks for the widget gallery and redacted placeholders: an overdue one, times, priorities, list
     /// colours, and more than a medium widget holds, so the gallery shows what the widget does.
@@ -45,7 +48,7 @@ struct TaskWidgetEntry: TimelineEntry {
         ]
         return TaskWidgetEntry(
             date: date, today: today, overdue: overdue, dueToday: dueToday, upcoming: upcoming, filterName: nil,
-            accent: "", showsListColor: true)
+            accent: "", showsListColor: true, doneToday: 3)
     }
 }
 
@@ -78,7 +81,21 @@ struct TaskWidgetProvider: AppIntentTimelineProvider {
         return TaskWidgetEntry(
             date: .now, today: today, overdue: split.overdue, dueToday: split.today,
             upcoming: WidgetData.upcoming(tasks, from: today), filterName: configuration.filterName,
-            accent: settings.accentColor, showsListColor: settings.showListColorInRows)
+            accent: settings.accentColor, showsListColor: settings.showListColorInRows,
+            doneToday: configuration.filterName == nil ? doneToday(today, settings: settings) : nil)
+    }
+
+    /// Completions on the logical day, counted as the Today ring counts them.
+    @MainActor
+    private func doneToday(_ today: LocalDay, settings: DaylineSettings) -> Int {
+        // From yesterday's start covers any rollover hour; `CompletionStats` picks out the logical day.
+        let since = today.startDate(in: SharedStore.calendar).addingTimeInterval(-86_400)
+        let completions =
+            (try? SharedStore.container.mainContext.fetch(CompletionStats.descriptor(since: since))) ?? []
+        return CompletionStats(
+            completions.map(CompletionSnapshot.init), today: today, calendar: SharedStore.calendar,
+            dayEndsAtHour: settings.dayEndsAtHour
+        ).today
     }
 }
 
@@ -179,15 +196,33 @@ struct TodayWidgetView: View {
     }
 
     #if os(iOS)
+        /// A ring of done against still due, as at the top of Today, with what's left in the middle. With a filter
+        /// set (no matching done count) it's the plain count.
+        @ViewBuilder
         private var circular: some View {
-            ZStack {
-                AccessoryWidgetBackground()
-                VStack(spacing: 0) {
-                    Text("\(all.count)").font(.title2.bold())
-                    Image(systemName: "checklist").font(.caption2)
+            if let done = entry.doneToday {
+                let progress = TodayProgress(done: done, remaining: all.count)
+                Gauge(value: progress.fraction) {
+                    Image(systemName: "checklist")
+                } currentValueLabel: {
+                    if progress.isClear {
+                        Image(systemName: "checkmark").font(.title3.bold())
+                    } else {
+                        Text("\(all.count)").font(.title2.bold())
+                    }
                 }
+                .gaugeStyle(.accessoryCircularCapacity)
+                .widgetAccentable()
+            } else {
+                ZStack {
+                    AccessoryWidgetBackground()
+                    VStack(spacing: 0) {
+                        Text("\(all.count)").font(.title2.bold())
+                        Image(systemName: "checklist").font(.caption2)
+                    }
+                }
+                .widgetAccentable()
             }
-            .widgetAccentable()
         }
 
         private var rectangular: some View {
