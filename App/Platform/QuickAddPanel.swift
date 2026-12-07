@@ -98,7 +98,7 @@
             }
         }
 
-        private func show() {
+        func show() {
             let panel = self.panel ?? makePanel()
             self.panel = panel
             // Fresh content each time, so the field starts empty and focused.

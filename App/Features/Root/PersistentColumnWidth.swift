@@ -7,7 +7,9 @@ import SwiftUI
 /// split view whenever the selection moves in or out of the agenda, which also resets them. Each column records its
 /// width in the device-local `SettingsKey.columnWidths` dictionary and passes it back as the ideal width.
 /// The stored value is read once per view identity and written without invalidating the view, so a drag never fights
-/// the width it is setting.
+/// the width it is setting. Only widths reported while the mouse is down are kept: the split view also resizes the
+/// columns itself while laying out a rebuilt split view (switching to or from the agenda, a new list), and keeping
+/// those made the sidebar's width drift from view to view.
 enum SplitColumn: String {
     case sidebar, taskList, inspector, listWindow
 
@@ -22,7 +24,7 @@ enum SplitColumn: String {
 
     var defaultIdeal: CGFloat {
         switch self {
-        case .sidebar: 230
+        case .sidebar: 260
         case .taskList, .listWindow: 340
         case .inspector: 320
         }
@@ -67,6 +69,8 @@ private struct PersistentColumnWidth: ViewModifier {
                 .onGeometryChange(for: CGFloat.self) { proxy in
                     proxy.size.width
                 } action: { width in
+                    // A divider drag; not the split view's own layout passes.
+                    guard NSEvent.pressedMouseButtons & 1 == 1 else { return }
                     column.store(width)
                 }
         #else

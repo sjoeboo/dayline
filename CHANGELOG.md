@@ -6,6 +6,8 @@ follow [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Mac: a **menu bar icon**. Click it for Quick Add under the icon, or choose a menu of today's tasks instead
+  (Settings → General). Turn it off there, or ⌘-drag it out of the menu bar.
 - **Dayline Server**: sync through a server you run instead of iCloud (Settings → Sync & Privacy → Sync With).
   One container, private accounts, invite links and a web admin page; your tasks come with you on the first sync.
   See [docs/SELF_HOSTING.md](docs/SELF_HOSTING.md).
@@ -80,6 +82,8 @@ follow [Semantic Versioning](https://semver.org/).
   one after another.
 
 ### Fixed
+- Mac: the sidebar keeps the width you drag it to in every view, and after hiding it or relaunching. It also
+  starts a little wider.
 - Undo after deleting tasks: a "Deleted … Undo" bar appears, and ⌘Z works too. Deleting used to be immediate and
   final, even for many tasks at once.
 - Quick add no longer crashes on out-of-range numbers ("for 1e400 hours", "in 9999 years"); Todoist import had

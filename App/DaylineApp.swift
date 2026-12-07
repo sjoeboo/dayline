@@ -109,7 +109,7 @@ struct DaylineApp: App {
     }
 
     var body: some Scene {
-        WindowGroup {
+        WindowGroup(id: MainWindow.id) {
             RootView()
                 // A theme change rebuilds the window's views so every color re-resolves (D50). Navigation lives in
                 // AppState, so the selection survives; Settings is presented above this on iOS, so it stays open.
@@ -180,8 +180,44 @@ struct DaylineApp: App {
                     .environment(notifications)
                     .modelContainer(container)
             }
+
+            // The menu bar icon (D51): one scene per click action, so each gets its own style; at most one is shown.
+            MenuBarExtra(isInserted: menuBarIcon(.quickAdd)) {
+                MenuBarQuickAdd()
+                    .environment(appState)
+                    .environment(services)
+                    .environment(settings)
+                    .modelContainer(container)
+                    .preferredColorScheme(settings.settings.appearance.colorScheme)
+                    .tint(Color.daylineAccent(settings.settings.accentColor))
+            } label: {
+                Label("Dayline", systemImage: Self.menuBarSymbol)
+            }
+            .menuBarExtraStyle(.window)
+
+            MenuBarExtra(isInserted: menuBarIcon(.today)) {
+                MenuBarTodayMenu { quickAddPanel.show() }
+                    .environment(appState)
+                    .environment(services)
+                    .modelContainer(container)
+            } label: {
+                Label("Dayline", systemImage: Self.menuBarSymbol)
+            }
+            .menuBarExtraStyle(.menu)
         #endif
     }
+
+    #if os(macOS)
+        private static let menuBarSymbol = "checkmark.circle"
+
+        /// Shown when the icon is on and `action` is the chosen click. ⌘-dragging the icon out of the menu bar turns
+        /// it off, as for any menu bar extra.
+        private func menuBarIcon(_ action: MenuBarAction) -> Binding<Bool> {
+            Binding(
+                get: { settings.settings.showMenuBarIcon && settings.settings.menuBarAction == action },
+                set: { inserted in if !inserted { settings.settings.showMenuBarIcon = false } })
+        }
+    #endif
 
     /// CloudKit-backed store in the app group; falls back to local-only, then in-memory, so the app always launches.
     /// Launch arguments: `-DaylineLocalOnly` (no sync) and `-DaylineInMemory` (throwaway store, for UI tests). The

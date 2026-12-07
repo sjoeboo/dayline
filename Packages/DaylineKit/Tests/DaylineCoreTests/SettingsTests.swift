@@ -27,6 +27,8 @@ struct SettingsTests {
         #expect(s.accentColor.isEmpty)
         #expect(!s.compactRows)
         #expect(s.showListColorInRows)
+        #expect(s.showMenuBarIcon)
+        #expect(s.menuBarAction == .quickAdd)
     }
 
     @Test func everyStoredSettingHasAScope() {
@@ -39,6 +41,7 @@ struct SettingsTests {
         SettingsKey.syncService,
         SettingsKey.serverURL, SettingsKey.serverUsername, SettingsKey.serverUserID, SettingsKey.syncDeviceID,
         SettingsKey.hiddenCalendarIDs, SettingsKey.lastRolloverCheckDay, SettingsKey.sidebarArchivedExpanded,
+        SettingsKey.showMenuBarIcon, SettingsKey.menuBarAction,
     ])
     func deviceLocal(_ key: String) {
         #expect(!SyncedSettingsStore.syncedKeys.contains(key))
@@ -74,6 +77,8 @@ struct SettingsTests {
         s.accentColor = "green"
         s.compactRows = true
         s.showListColorInRows = false
+        s.showMenuBarIcon = false
+        s.menuBarAction = .today
         let stored = s.values()
         #expect(DaylineSettings(values: { stored[$0] }) == s)
     }
